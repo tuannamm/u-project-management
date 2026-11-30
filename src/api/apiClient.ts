@@ -3,6 +3,7 @@ interface Problem {
   code?: string;
   detail?: string;
   requestId?: string;
+  details?: unknown;
 }
 
 interface ApiErrorInit {
@@ -10,6 +11,7 @@ interface ApiErrorInit {
   code?: string;
   detail?: string;
   requestId?: string;
+  details?: unknown;
 }
 
 /** Lỗi từ gateway (problem+json) hoặc từ mạng (status 0). */
@@ -17,13 +19,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly requestId?: string;
+  /** Dữ liệu kèm theo mã lỗi (vd. MEMBER_HAS_TASKS -> { openTaskCount }). */
+  readonly details?: unknown;
 
-  constructor({ status, code, detail, requestId }: ApiErrorInit) {
+  constructor({ status, code, detail, requestId, details }: ApiErrorInit) {
     super(detail || `Request failed (${status})`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.details = details;
   }
 
   /** 503 AUTHZ_UNAVAILABLE / mất kết nối: lỗi tạm thời, KHÔNG phải bị từ chối quyền. */
@@ -44,6 +49,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     code: problem.code,
     detail: problem.detail,
     requestId: problem.requestId || response.headers.get('x-request-id') || undefined,
+    details: problem.details,
   });
 }
 
@@ -56,9 +62,14 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
 }
 
+export interface RequestOptions {
+  idempotencyKey?: string;
+}
+
 export interface ApiClient {
   get: <T = unknown>(path: string) => Promise<T>;
-  post: <T = unknown>(path: string, body?: unknown) => Promise<T>;
+  /** `idempotencyKey`: server trả lại đúng tài nguyên đã tạo nếu cùng key được gửi lại (thao tác tạo). */
+  post: <T = unknown>(path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
   patch: <T = unknown>(path: string, body?: unknown) => Promise<T>;
   put: <T = unknown>(path: string, body?: unknown) => Promise<T>;
   delete: <T = unknown>(path: string) => Promise<T>;
@@ -81,7 +92,7 @@ export function createApiClient({
 }: ApiClientOptions): ApiClient {
   const doFetch: typeof fetch = fetchImpl ?? ((...args) => fetch(...args));
 
-  async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  async function send(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<Response> {
     const token = await getToken();
     try {
       return await doFetch(`${baseUrl}${path}`, {
@@ -90,6 +101,7 @@ export function createApiClient({
           authorization: `Bearer ${token}`,
           accept: 'application/json',
           'x-request-id': crypto.randomUUID(),
+          ...(options?.idempotencyKey && { 'idempotency-key': options.idempotencyKey }),
           ...(body !== undefined && { 'content-type': 'application/json' }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -99,10 +111,10 @@ export function createApiClient({
     }
   }
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    let response = await send(method, path, body);
+  async function request<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    let response = await send(method, path, body, options);
     if (response.status === 401) {
-      if (await forceRefresh()) response = await send(method, path, body);
+      if (await forceRefresh()) response = await send(method, path, body, options);
       if (response.status === 401) {
         onUnauthorized?.();
         throw await toApiError(response);
@@ -118,7 +130,7 @@ export function createApiClient({
 
   return {
     get: (path) => request('GET', path),
-    post: (path, body) => request('POST', path, body),
+    post: (path, body, options) => request('POST', path, body, options),
     patch: (path, body) => request('PATCH', path, body),
     put: (path, body) => request('PUT', path, body),
     delete: (path) => request('DELETE', path),

@@ -11,7 +11,8 @@ export function fakeApi(handlers: Record<string, Handler>) {
   const run = (method: string) => async (path: string, body?: unknown) => {
     const route = `${method} ${path}`;
     calls.push({ route, body });
-    const handler = handlers[route];
+    // Khóa kết thúc bằng `*` khớp theo tiền tố (vd. 'GET /directory/users*').
+    const handler = handlers[route] ?? Object.entries(handlers).find(([key]) => key.endsWith('*') && route.startsWith(key.slice(0, -1)))?.[1];
     if (!handler) throw new Error(`Unexpected API call: ${route}`);
     return handler(body);
   };

@@ -8,12 +8,13 @@ import { ProtectedRoute } from './auth/ProtectedRoute';
 import { CallbackPage } from './pages/CallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/ForbiddenPage';
+import { MainNav } from './components/resource/MainNav';
+import { resourceRoutes } from './pages/resource/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
-import { PermissionsProvider, usePermissions } from './permissions/PermissionsProvider';
+import { PermissionsProvider } from './permissions/PermissionsProvider';
 
 function Header() {
   const { status, user, logout } = useAuth();
-  const { can } = usePermissions();
   return (
     <header className="top">
       <Link to="/app" className="brand">
@@ -22,7 +23,7 @@ function Header() {
       <nav aria-label="Tài khoản">
         {status === 'authenticated' && (
           <>
-            {(can('users:read') || can('roles:read')) && <Link to="/user-management">Quản lý người dùng</Link>}
+            <MainNav />
             <span>{user?.name}</span>
             <button type="button" className="btn" onClick={() => void logout()}>
               Đăng xuất
@@ -50,7 +51,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route element={<ProtectedRoute><Outlet /></ProtectedRoute>}>{userManagementRoutes}</Route>
+          <Route element={<ProtectedRoute><Outlet /></ProtectedRoute>}>{userManagementRoutes}{resourceRoutes}</Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

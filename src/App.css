@@ -53,3 +53,27 @@ h2 { font-size: 1.1rem; margin: 24px 0 14px; }
 .card h2 + .hint, .card h3 { margin-top: 0; }
 .permission-group { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; padding: 12px; }
 .permission-group legend { font-weight: 700; padding: 0 6px; }
+/* ---- Dự án / công việc / chấm công ---- */
+.toolbar { justify-content: flex-start; }
+textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; font: inherit; resize: vertical; }
+.panel { background: #f6f9fc; padding: 16px; border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; }
+.panel .row label, .toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.panel .check { flex-direction: row; align-items: center; gap: 8px; }
+.picker { display: flex; flex-direction: column; gap: 6px; }
+.picker > label { font-size: .9rem; }
+.confirm { display: inline-flex; gap: 6px; }
+.project-actions { margin: 12px 0 20px; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: .8rem; font-weight: 600; background: #f2f3f5; color: #41536b; }
+.badge--info { background: #e3f0fc; color: #134f8a; }
+.badge--success { background: #e4f5eb; color: #176743; }
+.badge--warning { background: #fdf0d3; color: #7a5200; }
+.badge--danger { background: #fde8e8; color: #9b1c1c; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 16px 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; }
+.week-strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 16px 0; }
+.week-strip li { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; }
+.week-strip li.has-time { background: #eef6fd; }
+.week-strip__day { font-weight: 700; }
+.week-strip__total { background: #f6f9fc; }
+@media (max-width: 700px) { .week-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -21,10 +21,28 @@ export function weekStartOf(date: string): string {
 /** 7 ngày của tuần, từ thứ Hai. */
 export const weekDays = (weekStart: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-/** Ngày hôm nay theo giờ máy người dùng. */
-export function today(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+export const APP_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+/** Ngày hôm nay (YYYY-MM-DD) theo múi giờ nghiệp vụ (mặc định Asia/Ho_Chi_Minh, khớp server). */
+export function today(now: Date = new Date(), timeZone: string = APP_TIMEZONE): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** Các ngày trong tuần có thể ghi giờ (<= hôm nay theo múi giờ nghiệp vụ). */
+export function loggableWeekDays(weekStart: string, todayDate: string = today()): string[] {
+  return weekDays(weekStart).filter((day) => day <= todayDate);
+}
+
+/** Cả tuần đều ở tương lai (chưa có ngày nào <= hôm nay). */
+export function isFutureWeek(weekStart: string, todayDate: string = today()): boolean {
+  return loggableWeekDays(weekStart, todayDate).length === 0;
 }
 
 export const isMonday = (date: string): boolean => new Date(toUtc(date)).getUTCDay() === 1;

@@ -8,7 +8,7 @@ import { EntriesTable, TimesheetStatusBadge, WeekSummary } from '../../component
 import { useEntryLabels } from '../../hooks/useEntryLabels';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useLoad } from '../../hooks/useLoad';
-import { addDays, formatDate, today, weekDays, weekStartOf, weekdayLabel } from '../../lib/week';
+import { addDays, formatDate, isFutureWeek, loggableWeekDays, today, weekStartOf, weekdayLabel } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 
 /** Tuần có thể sửa: nháp hoặc bị từ chối. Đã gửi/đã duyệt thì khóa (CONTRACT: lock rule). */
@@ -20,8 +20,9 @@ export function TimesheetPage() {
   const resource = useMemo(() => resourceApi(api), [api]);
   const [params, setParams] = useSearchParams();
   const requested = params.get('week');
+  const todayDate = today();
   // Tham số tuần sai (không phải ngày hợp lệ) thì quay về tuần hiện tại; ngày bất kỳ được chuẩn hóa về thứ Hai.
-  const weekStart = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? weekStartOf(requested) : weekStartOf(today());
+  const weekStart = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? weekStartOf(requested) : weekStartOf(todayDate);
   const goTo = (week: string) => setParams({ week }, { replace: true });
 
   const [editing, setEditing] = useState<TimeEntry | 'new' | null>(null);
@@ -52,6 +53,7 @@ export function TimesheetPage() {
   }
 
   const editable = !!sheet && isEditableWeek(sheet.status);
+  const futureWeek = isFutureWeek(weekStart, todayDate);
 
   return (
     <section className="card">
@@ -66,7 +68,7 @@ export function TimesheetPage() {
         <Button variant="secondary" size="sm" onClick={() => goTo(addDays(weekStart, 7))}>
           Tuần sau →
         </Button>
-        <Button variant="ghost" size="sm" disabled={weekStart === weekStartOf(today())} onClick={() => goTo(weekStartOf(today()))}>
+        <Button variant="ghost" size="sm" disabled={weekStart === weekStartOf(todayDate)} onClick={() => goTo(weekStartOf(todayDate))}>
           Tuần này
         </Button>
         {sheet && <TimesheetStatusBadge status={sheet.status} />}
@@ -97,11 +99,18 @@ export function TimesheetPage() {
             </p>
           )}
           <WeekSummary weekStart={sheet.weekStart} dailyMinutes={sheet.dailyMinutes} totalMinutes={sheet.totalMinutes} />
+          {editable && futureWeek && (
+            <p className="hint" role="note">
+              Chưa thể ghi giờ cho tuần tương lai
+            </p>
+          )}
           {editable && (
             <div className="actions">
-              <Button size="sm" onClick={() => setEditing('new')}>
-                Thêm bản ghi
-              </Button>
+              {!futureWeek && (
+                <Button size="sm" onClick={() => setEditing('new')}>
+                  Thêm bản ghi
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="secondary"
@@ -111,7 +120,7 @@ export function TimesheetPage() {
               </Button>
             </div>
           )}
-          {editing && (
+          {editing && (editing !== 'new' || !futureWeek) && (
             <EntryForm
               key={editing === 'new' ? 'new' : editing.id}
               weekStart={weekStart}
@@ -161,11 +170,11 @@ function EntryForm({ weekStart, entry, onSaved, onCancel }: { weekStart: string;
   const resource = useMemo(() => resourceApi(api), [api]);
   const idem = useIdempotencyKey();
   const todayDate = today();
-  const days = weekDays(weekStart).filter((day) => day <= todayDate || entry?.workDate === day);
+  const days = loggableWeekDays(weekStart, todayDate);
   const [form, setForm] = useState({
     projectId: entry?.projectId ?? '',
     taskId: entry?.taskId ?? '',
-    workDate: entry?.workDate ?? (days.includes(todayDate) ? todayDate : (days[days.length - 1] ?? weekStart)),
+    workDate: entry && days.includes(entry.workDate) ? entry.workDate : (days.includes(todayDate) ? todayDate : (days[days.length - 1] ?? '')),
     hours: entry ? String(Math.floor(entry.durationMinutes / 60)) : '',
     minutes: entry ? String(entry.durationMinutes % 60) : '',
     note: entry?.note ?? '',

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import type { Project, ProjectMember, Task, Timesheet } from '../../api/resourceApi';
+import * as week from '../../lib/week';
 import { fakeApi, renderWithAccess } from '../../testUtils';
 import { resourceRoutes } from './routes';
 
@@ -343,5 +344,53 @@ describe('my timesheet', () => {
     renderApp('/timesheet?week=2026-03-09', [], { ...handlers('rejected'), 'GET /me/timesheets/2026-03-09': () => ({ ...sheet('rejected'), reviewNote: 'Thiếu ngày thứ Ba' }) });
     expect(await screen.findByText(/Thiếu ngày thứ Ba/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Thêm bản ghi' })).toBeInTheDocument();
+  });
+
+  it('lists only days up to today in add and edit forms for the current week', async () => {
+    const spy = jest.spyOn(week, 'today').mockReturnValue('2026-03-11');
+    try {
+      renderApp('/timesheet?week=2026-03-09', [], {
+        ...handlers('draft'),
+        'GET /projects*': () => ({ items: [project()], total: 1, page: 1, limit: 100 }),
+        'GET /projects/p1/tasks*': () => ({ items: [], total: 0, page: 1, limit: 100 }),
+      });
+      userEvent.click(await screen.findByRole('button', { name: 'Thêm bản ghi' }));
+      await screen.findByRole('option', { name: 'PM · Dự án A' });
+      const addDate = screen.getByLabelText('Ngày') as HTMLSelectElement;
+      expect(Array.from(addDate.options).map((o) => o.value)).toEqual(['2026-03-09', '2026-03-10', '2026-03-11']);
+      expect(addDate.value).toBe('2026-03-11');
+
+      userEvent.click(screen.getByRole('button', { name: 'Sửa bản ghi 09/03/2026' }));
+      await screen.findByRole('option', { name: 'PM · Dự án A' });
+      const editDate = screen.getByLabelText('Ngày') as HTMLSelectElement;
+      expect(Array.from(editDate.options).map((o) => o.value)).toEqual(['2026-03-09', '2026-03-10', '2026-03-11']);
+      expect(editDate.value).toBe('2026-03-09');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('hides the add button and shows a note on a future week while keeping submit available', async () => {
+    const spy = jest.spyOn(week, 'today').mockReturnValue('2026-03-11');
+    try {
+      renderApp('/timesheet?week=2026-03-16', [], {
+        'GET /me/timesheets/2026-03-16': () => ({
+          id: null,
+          userId: 'me',
+          weekStart: '2026-03-16',
+          weekEnd: '2026-03-22',
+          status: 'draft',
+          totalMinutes: 0,
+          dailyMinutes: {},
+          entries: [],
+          version: 0,
+        }),
+      });
+      expect(await screen.findByRole('note')).toHaveTextContent('Chưa thể ghi giờ cho tuần tương lai');
+      expect(screen.queryByRole('button', { name: 'Thêm bản ghi' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Gửi duyệt tuần này' })).toBeEnabled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

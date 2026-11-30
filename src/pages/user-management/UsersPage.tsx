@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { errorMessage, identityApi, type UserAccount } from '../api/identityApi';
-import { DataTable } from '../components/kit/DataTable';
-import { Can, usePermissions } from '../permissions/PermissionsProvider';
+import { authorizationApi } from '../../api/authorizationApi';
+import { errorMessage } from '../../api/errorMessage';
+import { identityApi, type UserAccount } from '../../api/identityApi';
+import { DataTable } from '../../components/kit/DataTable';
+import { Can, usePermissions } from '../../permissions/PermissionsProvider';
 
 const PAGE_SIZE = 10;
 
@@ -10,8 +12,10 @@ type RoleMap = Record<string, string | undefined>;
 
 /** Danh sách user (users:read): tìm kiếm, phân trang, role của từng dòng. */
 export function UsersPage() {
-  const { api } = usePermissions();
+  const { api, can } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
+  const authz = useMemo(() => authorizationApi(api), [api]);
+  const canReadRoles = can('roles:read');
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
@@ -25,8 +29,9 @@ export function UsersPage() {
     try {
       const page = await identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined });
       setUsers(page.items);
-      // Danh sách của Keycloak không kèm role nên tra từng dòng; lỗi một dòng không làm hỏng cả trang.
-      const found = await Promise.allSettled(page.items.map((user) => identity.getUserRole(user.userId)));
+      // Danh sách của Keycloak không kèm role nên tra từng dòng (cần roles:read); lỗi một dòng không làm hỏng cả trang.
+      if (!canReadRoles) return;
+      const found = await Promise.allSettled(page.items.map((user) => authz.getUserRole(user.userId)));
       setRoles(
         Object.fromEntries(
           page.items.map((user, index) => {
@@ -38,7 +43,7 @@ export function UsersPage() {
     } catch (failure) {
       setError(errorMessage(failure));
     }
-  }, [identity, offset, search]);
+  }, [identity, authz, canReadRoles, offset, search]);
 
   useEffect(() => {
     void load();
@@ -51,11 +56,11 @@ export function UsersPage() {
   }
 
   return (
-    <section className="card">
+    <section>
       <div className="row">
-        <div><p className="eyebrow">QUẢN TRỊ TRUY CẬP</p><h1>Người dùng</h1><p className="hint">Quản lý tài khoản và vai trò của người dùng.</p></div>
+        <h2>Người dùng</h2>
         <Can permission="users:write">
-          <Link className="btn primary" to="/users/new">
+          <Link className="btn primary" to="/user-management/users/new">
             Tạo người dùng
           </Link>
         </Can>
@@ -81,9 +86,9 @@ export function UsersPage() {
       )}
       {!error && users === null && <p role="status">Đang tải…</p>}
       {users && <DataTable caption="Danh sách người dùng" rows={users} rowKey={user => user.userId} empty="Không có người dùng nào." columns={[
-        { key: 'username', header: 'Tên đăng nhập', render: user => <Link to={`/users/${encodeURIComponent(user.userId)}`}>{user.username}</Link> },
+        { key: 'username', header: 'Tên đăng nhập', render: user => <Link to={`/user-management/users/${encodeURIComponent(user.userId)}`}>{user.username}</Link> },
         { key: 'email', header: 'Email', render: user => user.email || '—' },
-        { key: 'role', header: 'Vai trò', render: user => roles[user.userId] ?? '—' },
+        ...(canReadRoles ? [{ key: 'role', header: 'Vai trò', render: (user: UserAccount) => roles[user.userId] ?? '—' }] : []),
         { key: 'status', header: 'Trạng thái', render: user => <span className={user.enabled ? 'status active' : 'status'}>{user.enabled ? 'Hoạt động' : 'Đã khóa'}</span> },
       ]} />}
       <div className="row">

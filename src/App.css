@@ -50,3 +50,6 @@ h2 { font-size: 1.1rem; margin: 24px 0 14px; }
 .status.active { color: #176743; background: #e4f5eb; }
 @media (max-width: 600px) { main { padding: 20px 12px; } .top { padding: 12px; align-items: flex-start; gap: 12px; flex-direction: column; } .top nav { gap: 12px; } .card { padding: 18px; } }
 .role-description { margin: 16px 0; }
+.card h2 + .hint, .card h3 { margin-top: 0; }
+.permission-group { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; padding: 12px; }
+.permission-group legend { font-weight: 700; padding: 0 6px; }

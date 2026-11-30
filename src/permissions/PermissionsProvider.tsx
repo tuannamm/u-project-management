@@ -8,20 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import { createApiClient, type ApiClient } from '../api/apiClient';
+import { type Access, type RoleRef } from '../api/authorizationApi';
 import { config } from '../config';
 import { useAuth } from '../auth/AuthProvider';
 
-/** Role như gateway trả về (schema Role trong OpenAPI); UI chỉ cần tên. */
-export interface RoleInfo {
-  name: string;
-}
-
-/** Phản hồi của GET /me/permissions (schema Access). */
-export interface AccessResponse {
-  userId: string;
-  role: RoleInfo | null;
-  permissions: string[];
-}
+/** Role như GET /me/access trả về: `key` để so sánh, `name` để hiển thị. */
+export type RoleInfo = RoleRef;
 
 type PermissionsState =
   | { status: 'idle' | 'loading'; role: RoleInfo | null; permissions: ReadonlySet<string> }
@@ -38,10 +30,10 @@ export interface PermissionsContextValue {
 }
 
 /**
- * Quyền của người dùng hiện tại, lấy từ GET /me/permissions sau khi đăng nhập.
+ * Quyền của người dùng hiện tại, lấy từ GET /me/access sau khi đăng nhập.
  * CHỈ để quyết định hiển thị: gateway và service mới là nơi chặn thật.
  */
-const PermissionsContext = createContext<PermissionsContextValue | null>(null);
+export const PermissionsContext = createContext<PermissionsContextValue | null>(null);
 const IDLE: PermissionsState = { status: 'idle', role: null, permissions: new Set() };
 
 interface PermissionsProviderProps {
@@ -80,7 +72,7 @@ export function PermissionsProvider({ children, fetchImpl, baseUrl = config.apiU
     let active = true;
     setState((current) => (current.status === 'error' ? IDLE : { ...current, status: 'loading' }));
     api
-      .get<AccessResponse>('/me/permissions')
+      .get<Access>('/me/access')
       .then((access) => {
         if (active) {
           setState({ status: 'ready', role: access.role ?? null, permissions: new Set(access.permissions ?? []) });

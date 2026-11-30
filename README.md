@@ -5,8 +5,8 @@ UI React + TypeScript (Create React App) cho hệ thống Project Management.
 ## Chạy local
 
 1. Chạy Keycloak, import `apps/w-identity/fixtures/pm-realm.json` (xem README của w-identity) và tạo một tài khoản thử trong realm `pm`.
-2. Chạy API Gateway với `GATEWAY_CORS_ORIGINS=http://localhost:3001` (xem `apps/api-gateway/.env.identity.example`).
-3. Từ thư mục này: `npm start` → http://localhost:3001 (cấu hình ở `.env.development`).
+2. Chạy API Gateway với `GATEWAY_CORS_ORIGINS=http://localhost:3002` (xem `apps/api-gateway/.env.identity.example`).
+3. Từ thư mục này: `npm start` → http://localhost:3002 (cấu hình ở `.env.development`).
 
 ## Đăng nhập và đăng xuất
 

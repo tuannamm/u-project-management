@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import {
-  errorMessage,
-  identityApi,
-  type UserAccount,
-  type RoleSummary,
-} from '../api/identityApi';
-import { usePermissions } from '../permissions/PermissionsProvider';
-import { useAuth } from '../auth/AuthProvider';
+import { authorizationApi, type Role } from '../../api/authorizationApi';
+import { errorMessage } from '../../api/errorMessage';
+import { identityApi, type UserAccount } from '../../api/identityApi';
+import { usePermissions } from '../../permissions/PermissionsProvider';
+import { useAuth } from '../../auth/AuthProvider';
 
 /** Chi tiết user: sửa hồ sơ, đổi role, khóa/mở khóa, gửi email đặt lại mật khẩu. */
 export function UserDetailPage() {
@@ -17,11 +14,13 @@ export function UserDetailPage() {
   const { api, can } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
   const canWrite = can('users:write');
-  const canAssign = can('roles:write');
+  const authz = useMemo(() => authorizationApi(api), [api]);
+  const canReadRoles = can('roles:read');
+  const canAssign = can('roles:assign') && canReadRoles;
 
   const [account, setAccount] = useState<UserAccount | null>(null);
-  const [roles, setRoles] = useState<RoleSummary[]>([]);
-  const [role, setRole] = useState<string>('user');
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [role, setRole] = useState<{ key: string; name: string } | null>(null);
   const [form, setForm] = useState({ email: '', firstName: '', lastName: '' });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
@@ -31,17 +30,20 @@ export function UserDetailPage() {
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [loaded, assigned] = await Promise.all([identity.getUser(id), identity.getUserRole(id)]);
+      const [loaded, assigned] = await Promise.all([
+        identity.getUser(id),
+        canReadRoles ? authz.getUserRole(id) : Promise.resolve(null),
+      ]);
       setAccount(loaded);
-      if (can('roles:read')) {
-        try { setRoles((await identity.listRoles()).items); } catch { setMessage('Không thể tải danh sách vai trò.'); }
+      if (canAssign) {
+        try { setRoles((await authz.listRoles()).items); } catch { setMessage('Không thể tải danh sách vai trò.'); }
       }
-      setRole(assigned.role.name);
+      setRole(assigned?.role ?? null);
       setForm({ email: loaded.email ?? '', firstName: loaded.firstName ?? '', lastName: loaded.lastName ?? '' });
     } catch (failure) {
       setLoadError(errorMessage(failure));
     }
-  }, [identity, id, can]);
+  }, [identity, authz, id, canReadRoles, canAssign]);
 
   useEffect(() => {
     void load();
@@ -76,9 +78,9 @@ export function UserDetailPage() {
 
   if (loadError)
     return (
-      <section className="card">
+      <section>
         <p role="alert">{loadError}</p>
-        <Link className="btn" to="/users">
+        <Link className="btn" to="/user-management/users">
           Về danh sách
         </Link>
       </section>
@@ -88,10 +90,10 @@ export function UserDetailPage() {
   const isSelf = me?.id === account.userId;
 
   return (
-    <section className="card">
+    <section>
       <div className="row">
-        <h1>{account.username}</h1>
-        <Link className="btn" to="/users">
+        <h2>{account.username}</h2>
+        <Link className="btn" to="/user-management/users">
           Về danh sách
         </Link>
       </div>
@@ -102,7 +104,7 @@ export function UserDetailPage() {
       {error && <p role="alert">{error}</p>}
 
       <form className="form" onSubmit={saveProfile}>
-        <h2>Thông tin</h2>
+        <h3>Thông tin</h3>
         <label>
           Email
           <input required type="email" maxLength={255} disabled={!canWrite} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -124,29 +126,32 @@ export function UserDetailPage() {
         )}
       </form>
 
-      <div className="form">
-        <h2>Role</h2>
-        <label>
-          Role hiện tại
-          <select
-            value={role}
-            disabled={!canAssign || busy || isSelf || roles.length === 0}
-            onChange={(event) => void act('Đã đổi role.', () => identity.assignRole(id, event.target.value))}
-          >
-            {Array.from(new Set([role, ...roles.map(item => item.name)])).map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {canAssign && !isSelf && roles.length === 0 && <p className="hint">Cần tải danh sách vai trò để thay đổi vai trò.</p>}
-        {isSelf && <p className="hint">Bạn không thể tự đổi role của chính mình.</p>}
-      </div>
+      {canReadRoles && (
+        <div className="form">
+          <h3>Vai trò</h3>
+          <label>
+            Vai trò hiện tại
+            <select
+              value={role?.key ?? ''}
+              disabled={!canAssign || busy || isSelf || roles.length === 0}
+              onChange={(event) => void act('Đã đổi vai trò.', () => authz.assignRole(id, event.target.value))}
+            >
+              {role && !roles.some((item) => item.key === role.key) && <option value={role.key}>{role.name}</option>}
+              {roles.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {role && <p className="hint">Đang có: <Link to={`/user-management/roles/${encodeURIComponent(role.key)}`}>{role.name}</Link></p>}
+          {isSelf && <p className="hint">Bạn không thể tự đổi vai trò của chính mình.</p>}
+        </div>
+      )}
 
       {canWrite && (
         <div className="form">
-          <h2>Tài khoản</h2>
+          <h3>Tài khoản</h3>
           <div className="row">
             <button
               type="button"

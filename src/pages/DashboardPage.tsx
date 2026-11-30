@@ -20,7 +20,7 @@ function describe(error: unknown): { message: string; code?: string; requestId?:
 }
 
 /**
- * Trang minh họa luồng: hiển thị role/permission của mình (từ /me/permissions) và thử một lời gọi
+ * Trang minh họa luồng: hiển thị role/permission của mình (từ /me/access) và thử một lời gọi
  * bị chặn ở gateway/service để thấy 403 hoạt động ra sao.
  */
 export function DashboardPage() {

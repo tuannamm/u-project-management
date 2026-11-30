@@ -41,7 +41,7 @@ export function renderWithAccess(
   };
   return { value, element: (
     <PermissionsContext.Provider value={value}>
-      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</MemoryRouter>
     </PermissionsContext.Provider>
   ) };
 }

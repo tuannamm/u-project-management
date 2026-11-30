@@ -93,8 +93,8 @@ function ProjectActions({
     setError(null);
     try {
       await action();
-      after?.();
-      onChanged();
+      if (after) after();
+      else onChanged();
     } catch (failure) {
       setError(errorMessage(failure));
     }

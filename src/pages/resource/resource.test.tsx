@@ -218,6 +218,63 @@ describe('project tabs and actions by permission', () => {
     await screen.findByRole('tab', { name: 'Công việc' });
     expect(screen.queryByRole('group', { name: 'Thao tác dự án' })).not.toBeInTheDocument();
   });
+
+  it('navigates to project list after delete without refetching the deleted project', async () => {
+    let deleted = false;
+    const view = renderApp('/projects/p1/tasks', ['projects:delete'], {
+      'GET /projects/p1': () => {
+        if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
+        return project({ status: 'archived' });
+      },
+      'GET /projects/p1/members': () => {
+        if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
+        return members;
+      },
+      'GET /projects/p1/tasks?page=1&limit=10': () => {
+        if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
+        return { items: [], total: 0, page: 1, limit: 10 };
+      },
+      'DELETE /projects/p1': () => {
+        deleted = true;
+        return null;
+      },
+      'GET /projects?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Xóa dự án' }));
+    userEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+    expect(await screen.findByRole('heading', { name: 'Dự án' })).toBeInTheDocument();
+    const deleteAt = view.calls.findIndex((c) => c.route === 'DELETE /projects/p1');
+    expect(deleteAt).toBeGreaterThan(-1);
+    const afterDelete = view.calls.slice(deleteAt + 1);
+    expect(afterDelete.filter((c) => c.route.startsWith('GET /projects/p1'))).toEqual([]);
+  });
+});
+
+describe('task detail: delete without refetch', () => {
+  it('navigates to project tasks after delete without refetching the deleted task', async () => {
+    mockMe = 'boss';
+    let deleted = false;
+    const view = renderApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => {
+        if (deleted) throw new ApiError({ status: 404, code: 'TASK_NOT_FOUND' });
+        return task();
+      },
+      'GET /projects/p1': () => project({ myRole: 'manager' }),
+      'GET /projects/p1/members': () => members,
+      'GET /projects/p1/tasks?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+      'DELETE /tasks/t1': () => {
+        deleted = true;
+        return null;
+      },
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+    userEvent.click(screen.getByRole('button', { name: 'Xóa công việc' }));
+    expect(await screen.findByText('Chưa có công việc nào.')).toBeInTheDocument();
+    const deleteAt = view.calls.findIndex((c) => c.route === 'DELETE /tasks/t1');
+    expect(deleteAt).toBeGreaterThan(-1);
+    const afterDelete = view.calls.slice(deleteAt + 1);
+    expect(afterDelete.filter((c) => c.route === 'GET /tasks/t1')).toEqual([]);
+  });
 });
 
 describe('timesheet review', () => {

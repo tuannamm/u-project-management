@@ -1,0 +1,87 @@
+/* ---------- base (adapted from front-end-kit) ---------- */
+.dtx-root, body.dtx-root {
+  margin: 0;
+  background: var(--dtx-bg);
+  color: var(--dtx-fg);
+  font: 400 var(--dtx-text-base)/1.5 var(--dtx-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.dtx-root *, .dtx-root *::before, .dtx-root *::after {
+  box-sizing: border-box;
+}
+
+/* A themed subtree must re-resolve inherited text colour. */
+[data-theme] {
+  color: var(--dtx-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--dtx-focus);
+  outline-offset: 2px;
+}
+
+.dtx-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.dtx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* ---------- skeleton ---------- */
+.dtx-skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--dtx-border);
+}
+
+.dtx-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--dtx-shimmer), transparent);
+  animation: dtx-shimmer 1.3s var(--dtx-ease-standard) infinite;
+}
+
+.dtx-skeleton-stack {
+  display: grid;
+  gap: 8px;
+}
+
+/* ---------- keyframes ---------- */
+@keyframes dtx-fade { from { opacity: 0; } }
+@keyframes dtx-fade-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes dtx-scale-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes dtx-slide-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes dtx-ping { to { transform: scale(2.8); opacity: 0; } }
+@keyframes dtx-pop { from { transform: scale(.5); opacity: 0; } }
+@keyframes dtx-shimmer { to { transform: translateX(100%); } }
+
+/* Reduced motion: keep state changes, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}

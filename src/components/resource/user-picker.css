@@ -1,0 +1,24 @@
+.pm-user-picker__controls {
+  display: grid;
+  gap: 8px;
+}
+
+.pm-user-picker__search {
+  position: relative;
+  min-width: 0;
+}
+
+.pm-user-picker__search > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--dtx-fg-muted);
+  pointer-events: none;
+}
+
+.pm-user-picker__search .dtx-input {
+  padding-left: 34px;
+}

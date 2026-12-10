@@ -1,0 +1,22 @@
+/* ---------- avatar ---------- */
+.dtx-avatar {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--dtx-radius-md);
+  background: var(--dtx-navy);
+  color: var(--dtx-on-primary);
+  font-size: var(--dtx-text-xs);
+  font-weight: 700;
+} /* theme-fixed: navy tile with white initials is a fixed pair */
+
+.dtx-avatar--sm { width: 28px; height: 28px; }
+.dtx-avatar--lg { width: 64px; height: 64px; font-size: var(--dtx-text-lg); }
+.dtx-avatar--circle { border-radius: 50%; }
+.dtx-avatar[data-initials]::before { content: attr(data-initials); }
+.dtx-avatar svg { width: 55%; height: 55%; }
+.dtx-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

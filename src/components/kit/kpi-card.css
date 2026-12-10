@@ -1,0 +1,47 @@
+/* ---------- kpi ---------- */
+.dtx-kpi {
+  display: grid;
+  grid-template-rows: auto auto 28px auto;
+  gap: 8px;
+  padding: 16px;
+}
+
+.dtx-kpi__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.dtx-kpi__label {
+  min-width: 0;
+  font-size: var(--dtx-text-xs);
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: var(--dtx-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dtx-kpi__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dtx-kpi__value small {
+  margin-left: 2px;
+  font-size: var(--dtx-text-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--dtx-fg-muted);
+}
+
+.dtx-kpi__viz { align-self: center; min-width: 0; }
+.dtx-kpi__cap { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--dtx-text-xs); color: var(--dtx-fg-muted); }
+.dtx-kpi__cap b { color: var(--dtx-fg); font-weight: 500; }
+.dtx-kpi__cap svg { width: 14px; height: 14px; flex: none; color: var(--t); }

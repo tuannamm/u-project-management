@@ -1,0 +1,86 @@
+/* ---------- badge ---------- */
+.dtx-badge {
+  --t: var(--dtx-tone-brand);
+  --t-bg: var(--dtx-tone-brand-bg);
+  --t-subtle: var(--dtx-tone-brand-subtle);
+  --t-border: var(--dtx-tone-brand-border);
+  --t-outline: var(--dtx-tone-brand-outline);
+  --t-hover: var(--dtx-tone-brand-hover);
+  --t-solid: var(--dtx-tone-brand-solid);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  flex: none;
+  font: 500 12px/1 var(--dtx-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-radius: var(--dtx-radius-sm);
+  background: var(--t-bg);
+  color: var(--t);
+}
+
+.dtx-tone-brand { --t: var(--dtx-tone-brand); --t-bg: var(--dtx-tone-brand-bg); --t-subtle: var(--dtx-tone-brand-subtle); --t-border: var(--dtx-tone-brand-border); --t-outline: var(--dtx-tone-brand-outline); --t-hover: var(--dtx-tone-brand-hover); --t-solid: var(--dtx-tone-brand-solid); }
+.dtx-tone-ok { --t: var(--dtx-tone-ok); --t-bg: var(--dtx-tone-ok-bg); --t-subtle: var(--dtx-tone-ok-subtle); --t-border: var(--dtx-tone-ok-border); --t-outline: var(--dtx-tone-ok-outline); --t-hover: var(--dtx-tone-ok-hover); --t-solid: var(--dtx-tone-ok-solid); }
+.dtx-tone-warn { --t: var(--dtx-tone-warn); --t-bg: var(--dtx-tone-warn-bg); --t-subtle: var(--dtx-tone-warn-subtle); --t-border: var(--dtx-tone-warn-border); --t-outline: var(--dtx-tone-warn-outline); --t-hover: var(--dtx-tone-warn-hover); --t-solid: var(--dtx-tone-warn-solid); }
+.dtx-tone-err { --t: var(--dtx-tone-err); --t-bg: var(--dtx-tone-err-bg); --t-subtle: var(--dtx-tone-err-subtle); --t-border: var(--dtx-tone-err-border); --t-outline: var(--dtx-tone-err-outline); --t-hover: var(--dtx-tone-err-hover); --t-solid: var(--dtx-tone-err-solid); }
+.dtx-tone-neutral { --t: var(--dtx-tone-neutral); --t-bg: var(--dtx-tone-neutral-bg); --t-subtle: var(--dtx-tone-neutral-subtle); --t-border: var(--dtx-tone-neutral-border); --t-outline: var(--dtx-tone-neutral-outline); --t-hover: var(--dtx-tone-neutral-hover); --t-solid: var(--dtx-tone-neutral-solid); }
+.dtx-tone-violet { --t: var(--dtx-tone-violet); --t-bg: var(--dtx-tone-violet-bg); --t-subtle: var(--dtx-tone-violet-subtle); --t-border: var(--dtx-tone-violet-border); --t-outline: var(--dtx-tone-violet-outline); --t-hover: var(--dtx-tone-violet-hover); --t-solid: var(--dtx-tone-violet-solid); }
+
+.dtx-badge--surface { box-shadow: inset 0 0 0 1px var(--t-border); }
+.dtx-badge--outline { background: transparent; box-shadow: inset 0 0 0 1px var(--t-outline); }
+.dtx-badge--solid { background: var(--t-solid); color: var(--dtx-on-primary); }
+.dtx-badge--solid.dtx-tone-brand { background: var(--dtx-blue-strong); }
+.dtx-badge--solid.dtx-tone-err { background: var(--dtx-red); }
+.dtx-badge--solid.dtx-tone-ok,
+.dtx-badge--solid.dtx-tone-warn { color: var(--dtx-ink); } /* theme-fixed: ink text on solid lime/amber fill */
+
+.dtx-badge--sm { height: 18px; padding: 0 6px; font-size: 11px; gap: 4px; }
+.dtx-badge--lg { height: 26px; padding: 0 10px; font-size: 13px; }
+.dtx-badge--pill { border-radius: 999px; }
+.dtx-badge--counter { min-width: 20px; height: 18px; padding: 0 5px; justify-content: center; font-weight: 600; font-size: 11px; }
+.dtx-badge svg { width: 12px; height: 12px; flex: none; }
+
+.dtx-dot { position: relative; width: 6px; height: 6px; flex: none; border-radius: 1px; background: var(--t-solid, var(--dtx-tone-brand-solid)); }
+.dtx-badge--solid .dtx-dot { background: currentColor; }
+.dtx-dot--live::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: dtx-ping 1.4s var(--dtx-ease-exit) infinite; }
+
+.dtx-badge__remove {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.dtx-badge__remove::before { content: ""; position: absolute; inset: -4px; }
+.dtx-badge__remove:hover { background: var(--t-hover); }
+
+.dtx-ring circle + circle { transition: stroke-dashoffset var(--dtx-dur-page) var(--dtx-ease-standard); }
+.dtx-kbd {
+  display: inline-block;
+  font: 500 10px/1.4 var(--dtx-font);
+  color: var(--dtx-fg-muted);
+  border: 1px solid var(--dtx-border-strong);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.dtx-icon-tile {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--dtx-radius-sm);
+  background: var(--t-bg, var(--dtx-tone-brand-bg));
+  color: var(--t);
+}
+.dtx-icon-tile svg { width: 13px; height: 13px; }

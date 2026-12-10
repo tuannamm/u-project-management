@@ -1,0 +1,146 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { fakeApi, renderWithAccess } from '../../testUtils';
+import { ThemeProvider } from '../kit/ThemeProvider';
+import { Avatar } from '../kit/Avatar';
+import { NotificationsProvider } from '../../realtime/NotificationsProvider';
+import { AppShell } from './AppShell';
+
+const mockLogout = jest.fn().mockResolvedValue(undefined);
+const mockGetToken = jest.fn().mockResolvedValue('test-token');
+
+jest.mock('centrifuge', () => ({
+  Centrifuge: class {
+    on() {}
+    newSubscription() { return { on() {}, subscribe() {} }; }
+    connect() {}
+    disconnect() {}
+  },
+}));
+
+jest.mock('../../auth/AuthProvider', () => ({
+  useAuth: () => ({
+    status: 'authenticated',
+    user: { id: 'u1', username: 'alice', name: 'Alice Fallback' },
+    logout: mockLogout,
+    getToken: mockGetToken,
+  }),
+}));
+
+function renderShell(
+  permissions: string[],
+  {
+    path = '/projects',
+    unread = 0,
+    me = {
+      userId: 'u1',
+      username: 'alice',
+      firstName: 'Nguyễn',
+      lastName: 'Lan',
+      enabled: true,
+      emailVerified: true,
+      profile: null,
+    },
+  } = {},
+) {
+  const fake = fakeApi({
+    'GET /me': () => me,
+    'GET /notifications/unread-count': () => ({ count: unread }),
+    'GET /notifications?limit=5': () => ({ items: [{ id: 'n1', title: 'Thông báo mới', body: 'Nội dung', readAt: null }], pageInfo: {} }),
+  });
+  const { element } = renderWithAccess(
+    <ThemeProvider>
+      <NotificationsProvider>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/projects" element={<h1>Trang dự án</h1>} />
+          <Route path="/approvals" element={<h1>Trang phê duyệt</h1>} />
+          <Route path="/activities" element={<h1>Trang hoạt động</h1>} />
+          <Route path="/notifications" element={<h1>Trang thông báo</h1>} />
+        </Route>
+      </Routes>
+      </NotificationsProvider>
+    </ThemeProvider>,
+    { permissions, api: fake.api, path },
+  );
+  render(element);
+  return fake;
+}
+
+describe('AppShell', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockLogout.mockResolvedValue(undefined);
+    mockGetToken.mockResolvedValue('test-token');
+  });
+
+  it('renders skip-to-content link, breadcrumb, user name from /me, and logout', async () => {
+    renderShell([]);
+    expect(screen.getByRole('link', { name: 'Chuyển tới nội dung chính' })).toHaveAttribute('href', '#main-content');
+    const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(crumbs).getByText('Dự án')).toBeInTheDocument();
+
+    const userBtn = await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    expect(userBtn.textContent).toBe('Nguyễn Lan');
+    const decorativeAvatar = userBtn.querySelector('.dtx-avatar');
+    expect(decorativeAvatar).toHaveAttribute('aria-hidden', 'true');
+    expect(decorativeAvatar).toHaveAttribute('data-initials', 'NL');
+    userEvent.click(userBtn);
+    userEvent.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps standalone Avatar accessible while exposing initials via data attribute', () => {
+    render(<Avatar name="Nguyễn Lan" />);
+    const img = screen.getByRole('img', { name: 'Nguyễn Lan' });
+    expect(img).toHaveAttribute('data-initials', 'NL');
+    expect(img.textContent).toBe('');
+  });
+
+  it('shows sidebar items gated by permission and always includes Phê duyệt', async () => {
+    renderShell([]);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).getByRole('link', { name: 'Dự án' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Công việc của tôi' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Chấm công' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Phê duyệt' })).toHaveAttribute('href', '/approvals');
+    expect(within(nav).queryByRole('link', { name: 'Duyệt chấm công' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Hoạt động' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
+  });
+
+  it('shows Hoạt động, Duyệt chấm công, and Quản lý người dùng when permitted', async () => {
+    renderShell(['activities:read-all', 'timesheets:read-all', 'roles:read']);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');
+    expect(within(nav).getByRole('link', { name: 'Duyệt chấm công' })).toHaveAttribute('href', '/timesheet-review');
+    expect(within(nav).getByRole('link', { name: 'Quản lý người dùng' })).toHaveAttribute('href', '/user-management');
+  });
+
+  it('wires notification bell unread badge from GET /notifications/unread-count', async () => {
+    renderShell([], { unread: 120 });
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const bell = await screen.findByRole('button', { name: 'Thông báo, 120 chưa đọc' });
+    expect(within(bell).getByText('99+')).toBeInTheDocument();
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    userEvent.click(bell);
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: /Thông báo mới/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/notifications');
+  });
+
+  it('opens and closes mobile drawer via button and Escape key', async () => {
+    renderShell(['activities:read-all']);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const menuBtn = screen.getByRole('button', { name: 'Mở menu điều hướng' });
+    userEvent.click(menuBtn);
+    const dialog = await screen.findByRole('dialog', { name: 'Menu điều hướng' });
+    expect(within(dialog).getByRole('link', { name: 'Hoạt động' })).toBeInTheDocument();
+
+    userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu điều hướng' })).not.toBeInTheDocument());
+  });
+});

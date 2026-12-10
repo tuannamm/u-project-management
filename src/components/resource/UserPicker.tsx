@@ -1,6 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { directoryApi, type DirectoryUser } from '../../api/directoryApi';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { Field, Input } from '../kit/Field';
+import { Select, type SelectOption } from '../kit/Select';
+import { IconSearch } from '../kit/icons';
+import './user-picker.css';
 
 /**
  * Chọn người dùng từ danh bạ: gõ để tìm, chọn trong danh sách. Chỉ hiện user đang hoạt động.
@@ -11,11 +15,17 @@ export function UserPicker({
   onChange,
   exclude = [],
   required,
+  description,
+  error,
+  placeholder = '— Chọn người dùng —',
 }: {
   label: string;
   onChange: (user: DirectoryUser | null) => void;
   exclude?: string[];
   required?: boolean;
+  description?: string;
+  error?: string;
+  placeholder?: string;
 }) {
   const { api } = usePermissions();
   const directory = useMemo(() => directoryApi(api), [api]);
@@ -23,19 +33,20 @@ export function UserPicker({
   const [results, setResults] = useState<DirectoryUser[]>([]);
   const [selected, setSelected] = useState<DirectoryUser | null>(null);
   const [failed, setFailed] = useState(false);
-  const id = useId();
-  const excluded = exclude.join(',');
+  const searchId = useId();
+  const excludedKey = exclude.join(',');
 
   useEffect(() => {
     let active = true;
+    const excludedSet = new Set(excludedKey ? excludedKey.split(',') : []);
     // Chờ người dùng ngừng gõ một chút để không gọi API ở mỗi phím.
     const timer = setTimeout(() => {
       directory
-        .search(query.trim(), 1, 10)
+        .search(query.trim(), 1, 20)
         .then((page) => {
           if (!active) return;
           setFailed(false);
-          setResults(page.items.filter((user) => !excluded.split(',').includes(user.userId)));
+          setResults(page.items.filter((user) => !excludedSet.has(user.userId)));
         })
         .catch(() => active && setFailed(true));
     }, 250);
@@ -43,41 +54,69 @@ export function UserPicker({
       active = false;
       clearTimeout(timer);
     };
-  }, [directory, query, excluded]);
+  }, [directory, query, excludedKey]);
 
-  function choose(userId: string) {
-    const user = results.find((item) => item.userId === userId) ?? null;
+  const options = useMemo<SelectOption[]>(() => {
+    const items: SelectOption[] = [];
+    if (selected && !results.some((user) => user.userId === selected.userId)) {
+      items.push({
+        value: selected.userId,
+        label: selected.displayName,
+        description: `@${selected.username}`,
+      });
+    }
+    for (const user of results) {
+      items.push({
+        value: user.userId,
+        label: user.displayName,
+        description: `@${user.username}`,
+      });
+    }
+    return items;
+  }, [results, selected]);
+
+  function handleSelect(nextId: string | null) {
+    if (!nextId) {
+      setSelected(null);
+      onChange(null);
+      return;
+    }
+    const user =
+      results.find((item) => item.userId === nextId) ??
+      (selected?.userId === nextId ? selected : null);
     setSelected(user);
     onChange(user);
   }
 
   return (
-    <div className="picker">
-      <label htmlFor={`${id}-q`}>{label}</label>
-      <input
-        id={`${id}-q`}
-        type="search"
-        placeholder="Tìm theo tên, tên đăng nhập, email…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        autoComplete="off"
-      />
-      <select
-        aria-label={`${label} — kết quả`}
-        value={selected?.userId ?? ''}
-        required={required}
-        onChange={(event) => choose(event.target.value)}
-      >
-        <option value="">{failed ? 'Không tải được danh bạ' : results.length ? '— Chọn người dùng —' : 'Không có kết quả'}</option>
-        {selected && !results.some((user) => user.userId === selected.userId) && (
-          <option value={selected.userId}>{selected.displayName}</option>
-        )}
-        {results.map((user) => (
-          <option key={user.userId} value={user.userId}>
-            {user.displayName} ({user.username})
-          </option>
-        ))}
-      </select>
-    </div>
+    <Field
+      label={required ? `${label} *` : label}
+      description={description}
+      error={error}
+      className="pm-user-picker"
+    >
+      <div className="pm-user-picker__controls">
+        <div className="pm-user-picker__search">
+          <IconSearch aria-hidden="true" />
+          <Input
+            id={searchId}
+            type="search"
+            aria-label={`Tìm ${label}`}
+            placeholder="Tìm theo tên, tên đăng nhập, email…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoComplete="off"
+          />
+        </div>
+        <Select
+          aria-label={label}
+          items={options}
+          value={selected?.userId ?? null}
+          placeholder={failed ? 'Không tải được danh bạ' : placeholder}
+          emptyText={failed ? 'Không tải được danh bạ' : 'Không có người dùng phù hợp'}
+          onValueChange={handleSelect}
+        />
+      </div>
+    </Field>
   );
 }

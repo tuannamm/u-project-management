@@ -1,60 +1,47 @@
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import './components/kit/theme.css';
-import './components/kit/button.css';
-import './components/kit/tabs.css';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import './components/kit/kit.css';
 import './App.css';
-import { useAuth } from './auth/AuthProvider';
 import { ProtectedRoute } from './auth/ProtectedRoute';
+import { AppShell } from './components/layout/AppShell';
+import { ToastProvider } from './components/kit/Overlays';
+import { ThemeProvider } from './components/kit/ThemeProvider';
 import { CallbackPage } from './pages/CallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/ForbiddenPage';
-import { MainNav } from './components/resource/MainNav';
+import { activityRoutes } from './pages/activities/routes';
+import { approvalRoutes } from './pages/approvals/routes';
+import { notificationRoutes } from './pages/notifications/routes';
 import { resourceRoutes } from './pages/resource/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
+import { NotificationsProvider } from './realtime/NotificationsProvider';
 import { PermissionsProvider } from './permissions/PermissionsProvider';
-
-function Header() {
-  const { status, user, logout } = useAuth();
-  return (
-    <header className="top">
-      <Link to="/app" className="brand">
-        Project Management
-      </Link>
-      <nav aria-label="Tài khoản">
-        {status === 'authenticated' && (
-          <>
-            <MainNav />
-            <span>{user?.name}</span>
-            <button type="button" className="btn" onClick={() => void logout()}>
-              Đăng xuất
-            </button>
-          </>
-        )}
-      </nav>
-    </header>
-  );
-}
 
 export default function App() {
   return (
-    <PermissionsProvider>
-      <Header />
-      <main>
-        <Routes>
-          <Route path="/" element={<Navigate to="/app" replace />} />
-          <Route path="/callback" element={<CallbackPage />} />
-          <Route
-            path="/app"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route element={<ProtectedRoute><Outlet /></ProtectedRoute>}>{userManagementRoutes}{resourceRoutes}</Route>
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </main>
-    </PermissionsProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <PermissionsProvider>
+          <NotificationsProvider><Routes>
+            <Route path="/" element={<Navigate to="/app" replace />} />
+            <Route path="/callback" element={<CallbackPage />} />
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppShell />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/app" element={<DashboardPage />} />
+              {userManagementRoutes}
+              {resourceRoutes}
+              {approvalRoutes}
+              {notificationRoutes}
+              {activityRoutes}
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes></NotificationsProvider>
+        </PermissionsProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }

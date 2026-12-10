@@ -1,4 +1,5 @@
 import type { Timesheet, TimeEntry } from '../../api/resourceApi';
+import type { Entry } from '../../api/timesheetApi';
 import { formatDate, formatMinutes, weekDays, weekdayLabel } from '../../lib/week';
 import { DataTable, type Column } from '../kit/DataTable';
 import { TIMESHEET_STATUS_LABEL } from './labels';
@@ -52,6 +53,7 @@ export function EntriesTable({
         { key: 'note', header: 'Ghi chú', render: (entry) => entry.note || '—' },
         { key: 'billable', header: 'Tính phí', render: (entry) => (entry.billable ? 'Có' : 'Không') },
         { key: 'duration', header: 'Thời lượng', align: 'right', render: (entry) => formatMinutes(entry.durationMinutes) },
+        { key: 'approval', header: 'Duyệt', render: (entry) => (entry as Entry).approval ? 'Đã duyệt' : 'Chưa duyệt' },
         ...extra,
       ]}
     />

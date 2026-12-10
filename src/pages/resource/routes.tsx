@@ -2,6 +2,7 @@ import { Navigate, Route } from 'react-router-dom';
 import { RequirePermission } from '../../permissions/RequirePermission';
 import { CreateProjectPage } from './CreateProjectPage';
 import { MyTasksPage } from './MyTasksPage';
+import { ProjectActivitiesTab } from './project/ProjectActivitiesTab';
 import { ProjectDetailPage } from './ProjectDetailPage';
 import { ProjectMembersTab } from './ProjectMembersTab';
 import { ProjectsPage } from './ProjectsPage';
@@ -24,6 +25,7 @@ export const resourceRoutes = (
       <Route path="tasks" element={<ProjectTasksTab />} />
       <Route path="members" element={<ProjectMembersTab />} />
       <Route path="time" element={<ProjectTimeTab />} />
+      <Route path="activities" element={<ProjectActivitiesTab />} />
     </Route>
     <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
     <Route path="/my-tasks" element={<MyTasksPage />} />

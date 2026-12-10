@@ -1,101 +1,307 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { resourceApi, type ProjectStatus } from '../../api/resourceApi';
-import { Pager } from '../../components/resource/Pager';
-import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
-import { StatusBadge } from '../../components/resource/StatusBadge';
+import { Alert } from '../../components/kit/Alert';
+import { Avatar } from '../../components/kit/Avatar';
 import { Button } from '../../components/kit/Button';
-import { LinkButton } from '../../components/resource/LinkButton';
+import { Card } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
+import { EmptyState } from '../../components/kit/EmptyState';
+import { Input } from '../../components/kit/Field';
+import { CursorPagination, Pagination } from '../../components/kit/Pagination';
+import { Select, type SelectOption } from '../../components/kit/Select';
+import { shortTime } from '../../components/kit/time';
+import { IconFolderKanban, IconPlus, IconSearch } from '../../components/kit/icons';
+import { LinkButton } from '../../components/resource/LinkButton';
+import { StatusBadge } from '../../components/resource/StatusBadge';
+import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
-import { Can, usePermissions } from '../../permissions/PermissionsProvider';
 import { formatDate } from '../../lib/week';
+import { Can, usePermissions } from '../../permissions/PermissionsProvider';
+import './project/resource-pages.css';
 
 const LIMIT = 10;
+
+type ProjectSortKey =
+  | 'createdAt:desc'
+  | 'createdAt:asc'
+  | 'name:asc'
+  | 'name:desc'
+  | 'key:asc'
+  | 'key:desc';
+
+const STATUS_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Mọi trạng thái' },
+  { value: 'active', label: PROJECT_STATUS_LABEL.active },
+  { value: 'archived', label: PROJECT_STATUS_LABEL.archived },
+];
+
+const SORT_OPTIONS: SelectOption[] = [
+  { value: 'createdAt:desc', label: 'Ngày tạo mới nhất' },
+  { value: 'createdAt:asc', label: 'Ngày tạo cũ nhất' },
+  { value: 'name:asc', label: 'Tên dự án (A → Z)' },
+  { value: 'name:desc', label: 'Tên dự án (Z → A)' },
+  { value: 'key:asc', label: 'Mã dự án (A → Z)' },
+  { value: 'key:desc', label: 'Mã dự án (Z → A)' },
+];
 
 /** Danh sách dự án: ai cũng thấy dự án mình tham gia, projects:read-all thấy tất cả (gateway/service lọc). */
 export function ProjectsPage() {
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<ProjectStatus | ''>('');
+  const [sortKey, setSortKey] = useState<ProjectSortKey>('createdAt:desc');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
-  const [page, setPage] = useState(1);
+  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const [legacyPage, setLegacyPage] = useState(1);
+
+  const currentCursor = cursorStack[cursorStack.length - 1];
+  const [sort, order] = sortKey.split(':') as ['createdAt' | 'name' | 'key', 'asc' | 'desc'];
 
   const load = useCallback(
-    () => resource.listProjects({ status: status || undefined, search: search || undefined, page, limit: LIMIT }),
-    [resource, status, search, page],
+    () =>
+      resource.listProjects({
+        status: status || undefined,
+        search: search || undefined,
+        sort,
+        order,
+        limit: LIMIT,
+        cursor: currentCursor,
+      }),
+    [resource, status, search, sort, order, currentCursor],
   );
   const { data, error, loading, reload } = useLoad(load);
-  const nameOf = useUserNames(data?.items.map((project) => project.managerId) ?? []);
+
+  const missingManagerIds = useMemo(
+    () => (data?.items ?? []).filter((p) => !p.managerName?.trim()).map((p) => p.managerId),
+    [data?.items],
+  );
+  const nameOf = useUserNames(missingManagerIds);
+
+  const hasFilters = Boolean(status || search || draft || sortKey !== 'createdAt:desc');
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setPage(1);
+    setCursorStack([]);
+    setLegacyPage(1);
     setSearch(draft.trim());
   }
 
+  function clearFilters() {
+    setDraft('');
+    setSearch('');
+    setStatus('');
+    setSortKey('createdAt:desc');
+    setCursorStack([]);
+    setLegacyPage(1);
+  }
+
+  const pageInfo = data?.pageInfo;
+
+  const emptyNode =
+    status || search ? (
+      <EmptyState
+        icon={<IconFolderKanban />}
+        title="Không tìm thấy dự án phù hợp"
+        action={
+          <Button variant="secondary" size="sm" onClick={clearFilters}>
+            Xóa bộ lọc
+          </Button>
+        }
+      >
+        Thử điều chỉnh từ khóa hoặc chọn trạng thái khác.
+      </EmptyState>
+    ) : (
+      <EmptyState
+        icon={<IconFolderKanban />}
+        title="Chưa có dự án nào"
+        action={
+          <Can permission="projects:create">
+            <LinkButton to="/projects/new" size="sm">
+              <IconPlus aria-hidden="true" />
+              Tạo dự án
+            </LinkButton>
+          </Can>
+        }
+      >
+        Các dự án bạn quản lý hoặc tham gia sẽ hiển thị tại đây.
+      </EmptyState>
+    );
+
   return (
-    <section className="card">
-      <div className="row">
-        <h1>Dự án</h1>
+    <div className="pm-page">
+      <div className="pm-page-head">
+        <div>
+          <h1>Dự án</h1>
+          <p className="hint">Theo dõi tiến độ, thành viên và thời gian của các dự án.</p>
+        </div>
         <Can permission="projects:create">
-          <LinkButton to="/projects/new">Tạo dự án</LinkButton>
+          <LinkButton to="/projects/new">
+            <IconPlus aria-hidden="true" />
+            Tạo dự án
+          </LinkButton>
         </Can>
       </div>
-      <form className="row toolbar" role="search" onSubmit={submit}>
-        <input aria-label="Tìm dự án" placeholder="Mã hoặc tên dự án…" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <select
-          aria-label="Lọc theo trạng thái"
-          value={status}
-          onChange={(e) => {
-            setPage(1);
-            setStatus(e.target.value as ProjectStatus | '');
-          }}
-        >
-          <option value="">Mọi trạng thái</option>
-          <option value="active">{PROJECT_STATUS_LABEL.active}</option>
-          <option value="archived">{PROJECT_STATUS_LABEL.archived}</option>
-        </select>
-        <Button type="submit" variant="secondary">
-          Tìm
-        </Button>
-      </form>
-      {error && (
-        <p role="alert">
-          {error}{' '}
-          <Button variant="secondary" size="sm" onClick={reload}>
-            Thử lại
-          </Button>
-        </p>
-      )}
-      {loading && !data && <p role="status">Đang tải…</p>}
-      {data && (
-        <>
+
+      <Card>
+        <form className="pm-toolbar" role="search" onSubmit={submit}>
+          <div className="pm-toolbar__search">
+            <IconSearch aria-hidden="true" />
+            <Input
+              aria-label="Tìm dự án"
+              placeholder="Mã hoặc tên dự án…"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </div>
+          <div className="pm-toolbar__select">
+            <Select
+              aria-label="Lọc theo trạng thái"
+              items={STATUS_OPTIONS}
+              value={status}
+              onValueChange={(next) => {
+                setCursorStack([]);
+                setLegacyPage(1);
+                setStatus((next ?? '') as ProjectStatus | '');
+              }}
+            />
+          </div>
+          <div className="pm-toolbar__select">
+            <Select
+              aria-label="Sắp xếp dự án"
+              items={SORT_OPTIONS}
+              value={sortKey}
+              onValueChange={(next) => {
+                setCursorStack([]);
+                setLegacyPage(1);
+                setSortKey((next ?? 'createdAt:desc') as ProjectSortKey);
+              }}
+            />
+          </div>
+          <div className="pm-toolbar__actions">
+            <Button type="submit" variant="secondary">
+              Tìm kiếm
+            </Button>
+            {hasFilters && (
+              <Button type="button" variant="ghost" onClick={clearFilters}>
+                Xóa bộ lọc
+              </Button>
+            )}
+          </div>
+        </form>
+
+        {error && (
+          <div className="pm-alert-wrap">
+            <Alert
+              tone="err"
+              title="Không tải được danh sách dự án"
+              action={
+                <Button variant="secondary" size="sm" onClick={reload}>
+                  Thử lại
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
+          </div>
+        )}
+
+        {!error && (
           <DataTable
             caption="Danh sách dự án"
-            rows={data.items}
+            loading={loading && !data}
+            loadingRows={5}
+            rows={data?.items ?? []}
             rowKey={(project) => project.id}
-            empty="Chưa có dự án nào."
+            empty={emptyNode}
             columns={[
-              { key: 'key', header: 'Mã', render: (project) => <strong>{project.key}</strong> },
-              { key: 'name', header: 'Tên dự án', render: (project) => <Link to={`/projects/${project.id}`}>{project.name}</Link> },
-              { key: 'manager', header: 'Quản lý', render: (project) => nameOf(project.managerId) },
-              { key: 'members', header: 'Thành viên', align: 'right', render: (project) => project.memberCount },
-              { key: 'dates', header: 'Thời gian', render: (project) => `${formatDate(project.startDate)} → ${formatDate(project.endDate)}` },
+              {
+                key: 'key',
+                header: 'Mã',
+                render: (project) => (
+                  <Link className="dtx-id" to={`/projects/${project.id}`}>
+                    {project.key}
+                  </Link>
+                ),
+              },
+              {
+                key: 'name',
+                header: 'Tên dự án',
+                render: (project) => <Link to={`/projects/${project.id}`}>{project.name}</Link>,
+              },
+              {
+                key: 'manager',
+                header: 'Quản lý',
+                render: (project) => {
+                  const managerLabel = project.managerName?.trim() || nameOf(project.managerId);
+                  return (
+                    <span className="pm-user-cell">
+                      <Avatar size="sm" shape="circle" name={managerLabel} title="" />
+                      <span className="pm-user-cell__name">{managerLabel}</span>
+                    </span>
+                  );
+                },
+              },
+              {
+                key: 'members',
+                header: 'Thành viên',
+                align: 'right',
+                render: (project) => <span className="dtx-num">{project.memberCount}</span>,
+              },
+              {
+                key: 'createdAt',
+                header: 'Ngày tạo',
+                render: (project) => (
+                  <span className="dtx-num" title={shortTime(project.createdAt)}>
+                    {formatDate(project.createdAt.slice(0, 10))}
+                  </span>
+                ),
+              },
               {
                 key: 'status',
                 header: 'Trạng thái',
                 render: (project) => (
-                  <StatusBadge tone={project.status === 'active' ? 'success' : 'neutral'}>{PROJECT_STATUS_LABEL[project.status]}</StatusBadge>
+                  <StatusBadge tone={project.status === 'active' ? 'success' : 'neutral'} dot>
+                    {PROJECT_STATUS_LABEL[project.status]}
+                  </StatusBadge>
                 ),
               },
             ]}
           />
-          <Pager page={data.page} limit={data.limit} total={data.total} onPage={setPage} />
-        </>
-      )}
-    </section>
+        )}
+
+        {!error && data && (data.items.length > 0 || cursorStack.length > 0) && (
+          <div className="pm-card-foot">
+            {pageInfo ? (
+              <CursorPagination
+                hasPrev={cursorStack.length > 0}
+                hasNext={Boolean(pageInfo.hasNext && pageInfo.nextCursor)}
+                loading={loading}
+                pageLabel={`Trang ${cursorStack.length + 1}`}
+                summary={`Đang hiển thị ${data.items.length} dự án`}
+                onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
+                onNext={() => {
+                  const next = pageInfo.nextCursor;
+                  if (next) setCursorStack((stack) => [...stack, next]);
+                }}
+              />
+            ) : (
+              data.total !== undefined &&
+              data.limit !== undefined && (
+                <Pagination
+                  page={data.page ?? legacyPage}
+                  total={data.total}
+                  pageSize={data.limit}
+                  itemLabel="dự án"
+                  onPageChange={setLegacyPage}
+                />
+              )
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

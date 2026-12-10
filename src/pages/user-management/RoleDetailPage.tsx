@@ -10,10 +10,24 @@ import {
 } from '../../api/authorizationApi';
 import { errorMessage } from '../../api/errorMessage';
 import { identityApi } from '../../api/identityApi';
+import { useBreadcrumbs } from '../../components/layout/breadcrumbs';
+import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
+import { Card, CardBody, CardHeader } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
+import { Field, Input } from '../../components/kit/Field';
+import { useToast } from '../../components/kit/Overlays';
+import { Pagination } from '../../components/kit/Pagination';
+import { SkeletonText } from '../../components/kit/Skeleton';
+import { shortTime } from '../../components/kit/time';
+import { LinkButton } from '../../components/resource/LinkButton';
+import { StatusBadge } from '../../components/resource/StatusBadge';
 import { usePermissions } from '../../permissions/PermissionsProvider';
-import { KIND_LABEL } from './RolesPage';
+import { ConfirmDialog } from './ConfirmDialog';
+import { KIND_LABEL, KIND_TONE } from './RolesPage';
+import { roleNameError } from './validation';
+import '../resource/project/resource-pages.css';
+import './user-management.css';
 
 const USERS_PAGE_SIZE = 10;
 
@@ -33,9 +47,21 @@ export function RoleDetailPage() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [info, setInfo] = useState({ name: '', description: '' });
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useBreadcrumbs(
+    role
+      ? [
+          { label: 'Quản lý người dùng', to: '/user-management' },
+          { label: 'Vai trò', to: '/user-management/roles' },
+          { label: role.name },
+        ]
+      : null,
+  );
 
   /** Đồng bộ form với role vừa lấy từ server. */
   const adopt = useCallback((next: Role) => {
@@ -61,10 +87,9 @@ export function RoleDetailPage() {
   async function act(success: string, action: () => Promise<void>) {
     setBusy(true);
     setError(null);
-    setMessage(null);
     try {
       await action();
-      setMessage(success);
+      toast({ title: success, tone: 'ok' });
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -74,12 +99,26 @@ export function RoleDetailPage() {
 
   if (loadError)
     return (
-      <section>
-        <p role="alert">{loadError}</p>
-        <Link className="btn" to="/user-management/roles">Về danh sách</Link>
-      </section>
+      <div className="pm-page">
+        <Alert
+          tone="err"
+          title="Không tải được vai trò"
+          action={
+            <div className="pm-alert-inline-actions">
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                Thử lại
+              </Button>
+              <LinkButton to="/user-management/roles" variant="ghost" size="sm">
+                Về danh sách
+              </LinkButton>
+            </div>
+          }
+        >
+          {loadError}
+        </Alert>
+      </div>
     );
-  if (!role) return <p role="status">Đang tải…</p>;
+  if (!role) return <SkeletonText lines={5} label="Đang tải vai trò…" />;
 
   const isSystem = role.kind === 'system';
   const editable = canWrite && !isSystem;
@@ -90,6 +129,8 @@ export function RoleDetailPage() {
 
   function saveInfo(event: FormEvent) {
     event.preventDefault();
+    setSubmitted(true);
+    if (roleNameError(info.name)) return;
     const description = info.description.trim();
     void act('Đã lưu thông tin.', async () => {
       adopt(await authz.updateRole(key, { name: info.name.trim(), description }));
@@ -112,12 +153,15 @@ export function RoleDetailPage() {
   }
 
   function remove() {
-    if (!window.confirm(`Xoá vai trò ${role?.name}?`)) return;
+    setConfirming(false);
     setBusy(true);
     setError(null);
     authz
       .deleteRole(key)
-      .then(() => navigate('/user-management/roles', { replace: true }))
+      .then(() => {
+        toast({ title: 'Đã xoá vai trò.', tone: 'ok' });
+        navigate('/user-management/roles', { replace: true });
+      })
       .catch((failure: unknown) => {
         setError(errorMessage(failure));
         setBusy(false);
@@ -137,90 +181,118 @@ export function RoleDetailPage() {
   const matrix = groupPermissions(canReadPermissions ? catalog : role.permissionKeys.map((permissionKey) => ({ key: permissionKey })));
 
   return (
-    <section>
-      <div className="row">
-        <h2>{role.name}</h2>
-        <Link className="btn" to="/user-management/roles">Về danh sách</Link>
-      </div>
-      <p className="hint">
-        <code>{role.key}</code> · <span className="status">{KIND_LABEL[role.kind]}</span> · {role.userCount} người dùng
-      </p>
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
-
-      <form className="form" onSubmit={saveInfo}>
-        <h3>Thông tin</h3>
-        <label>
-          Tên hiển thị
-          <input required maxLength={100} disabled={!editable} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} />
-        </label>
-        <label>
-          Mô tả
-          <input maxLength={255} disabled={!editable} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
-        </label>
-        {isSystem && <p className="hint">Vai trò hệ thống không thể chỉnh sửa.</p>}
-        {editable && (
-          <div className="row">
-            <Button type="submit" disabled={busy}>Lưu thông tin</Button>
+    <div className="pm-page">
+      <div className="pm-page-head">
+        <div className="um-head-text">
+          <h1>{role.name}</h1>
+          <div className="pm-meta-strip">
+            <code className="um-key">{role.key}</code>
+            <StatusBadge tone={KIND_TONE[role.kind]}>{KIND_LABEL[role.kind]}</StatusBadge>
+            <span>{role.userCount} người dùng</span>
           </div>
-        )}
-      </form>
+        </div>
+        <LinkButton to="/user-management/roles" variant="secondary">
+          Về danh sách
+        </LinkButton>
+      </div>
+      {error && <Alert tone="err" title="Thao tác không thành công">{error}</Alert>}
 
-      <div className="form">
-        <h3>Quyền hạn</h3>
-        {isSystem ? (
-          <p><strong>Toàn bộ quyền</strong> <span className="hint">(chỉ đọc: vai trò này luôn có mọi quyền trong danh mục)</span></p>
-        ) : (
-          <>
-            {matrix.length === 0 && <p className="hint">Chưa có quyền nào.</p>}
-            {matrix.map((group) => (
-              <fieldset key={group.resource} className="permission-group">
-                <legend>{group.resource}</legend>
-                <div className="permission-list">
-                  {group.items.map((permission) => (
-                    <label key={permission.key}>
-                      <input
-                        type="checkbox"
-                        disabled={!editable || busy || !canReadPermissions}
-                        checked={selected.has(permission.key)}
-                        onChange={(event) => toggle(permission.key, event.target.checked)}
-                      />
-                      <span>
-                        <code>{permission.key}</code>
-                        {permission.description && <small>{permission.description}</small>}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
-            {editable && canReadPermissions && (
-              <div className="row">
-                <span className="hint" role="status">
-                  {changes === 0 ? 'Chưa có thay đổi' : `${changes} thay đổi chưa lưu (+${toAdd.length} / −${toRemove.length})`}
-                </span>
-                <div className="actions">
-                  <Button variant="secondary" disabled={busy || changes === 0} onClick={() => setSelected(new Set(role.permissionKeys))}>Huỷ</Button>
-                  <Button disabled={busy || changes === 0} onClick={savePermissions}>Lưu quyền</Button>
-                </div>
+      <Card aria-labelledby="um-role-info">
+        <CardHeader id="um-role-info" title="Thông tin" />
+        <CardBody>
+          <form className="pm-form" noValidate onSubmit={saveInfo}>
+            <Field label="Tên hiển thị" error={submitted && roleNameError(info.name)} description={isSystem ? 'Vai trò hệ thống không thể chỉnh sửa.' : undefined}>
+              <Input required maxLength={100} disabled={!editable} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} />
+            </Field>
+            <Field label="Mô tả">
+              <Input maxLength={255} disabled={!editable} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
+            </Field>
+            {editable && (
+              <div className="pm-form-actions">
+                <Button type="submit" disabled={busy}>Lưu thông tin</Button>
               </div>
             )}
-          </>
-        )}
-      </div>
+          </form>
+        </CardBody>
+      </Card>
+
+      <Card aria-labelledby="um-role-permissions">
+        <CardHeader id="um-role-permissions" title="Quyền hạn" />
+        <CardBody>
+          {isSystem ? (
+            <>
+              <p><strong>Toàn bộ quyền</strong></p>
+              <p className="hint">Chỉ đọc: vai trò này luôn có mọi quyền trong danh mục.</p>
+            </>
+          ) : (
+            <>
+              {matrix.length === 0 && <p className="hint">Chưa có quyền nào.</p>}
+              <div className="um-groups">
+                {matrix.map((group) => (
+                  <fieldset key={group.resource} className="permission-group">
+                    <legend>{group.resource}</legend>
+                    <div className="permission-list">
+                      {group.items.map((permission) => (
+                        <label key={permission.key}>
+                          <input
+                            type="checkbox"
+                            disabled={!editable || busy || !canReadPermissions}
+                            checked={selected.has(permission.key)}
+                            onChange={(event) => toggle(permission.key, event.target.checked)}
+                          />
+                          <span className="um-key">
+                            <code className="um-key">{permission.key}</code>
+                            {permission.description && <small>{permission.description}</small>}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+              {editable && canReadPermissions && (
+                <div className="um-save-bar">
+                  <span className="hint" role="status">
+                    {changes === 0 ? 'Chưa có thay đổi' : `${changes} thay đổi chưa lưu (+${toAdd.length} / −${toRemove.length})`}
+                  </span>
+                  <div className="actions">
+                    <Button variant="secondary" disabled={busy || changes === 0} onClick={() => setSelected(new Set(role.permissionKeys))}>Huỷ</Button>
+                    <Button disabled={busy || changes === 0} onClick={savePermissions}>Lưu quyền</Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </CardBody>
+      </Card>
 
       <RoleUsers roleKey={key} userCount={role.userCount} canReadUsers={canReadUsers} authz={authz} identity={identity} />
 
       {canDelete && (
-        <div className="form">
-          <h3>Xoá vai trò</h3>
-          <div className="row">
-            <Button variant="danger" disabled={busy || inUse} onClick={remove}>Xoá vai trò</Button>
-            {inUse && <span className="hint">Không thể xoá khi vẫn còn {role.userCount} người dùng thuộc vai trò này.</span>}
-          </div>
-        </div>
+        <Card aria-labelledby="um-role-delete">
+          <CardHeader id="um-role-delete" title="Vùng nguy hiểm" />
+          <CardBody className="um-action">
+            <p className="hint">
+              {inUse
+                ? `Không thể xoá khi vẫn còn ${role.userCount} người dùng thuộc vai trò này.`
+                : 'Xoá vai trò là thao tác không thể hoàn tác.'}
+            </p>
+            <Button variant="danger" disabled={busy || inUse} onClick={() => setConfirming(true)}>Xoá vai trò</Button>
+          </CardBody>
+        </Card>
       )}
-    </section>
+
+      {confirming && (
+        <ConfirmDialog
+          title={`Xoá vai trò ${role.name}?`}
+          description="Vai trò và các quyền đã gán cho nó sẽ bị xoá vĩnh viễn."
+          confirmLabel="Xoá"
+          danger
+          onConfirm={remove}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -241,6 +313,7 @@ function RoleUsers({
   const [data, setData] = useState<RoleUserPage | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -269,43 +342,53 @@ function RoleUsers({
     return () => {
       active = false;
     };
-  }, [authz, identity, roleKey, page, canReadUsers, userCount]);
-
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  }, [authz, identity, roleKey, page, canReadUsers, userCount, attempt]);
 
   return (
-    <div className="form">
-      <h3>Người dùng thuộc vai trò</h3>
-      {error && <p role="alert">{error}</p>}
-      {!error && !data && <p role="status">Đang tải…</p>}
-      {data && (
-        <>
-          <DataTable
-            caption="Người dùng của vai trò"
-            rows={data.items}
-            rowKey={(item) => item.userId}
-            empty="Chưa có người dùng nào."
-            columns={[
-              {
-                key: 'user',
-                header: 'Người dùng',
-                render: (item) =>
-                  canReadUsers ? (
-                    <Link to={`/user-management/users/${encodeURIComponent(item.userId)}`}>{names[item.userId] ?? item.userId}</Link>
-                  ) : (
-                    <code>{item.userId}</code>
-                  ),
-              },
-              { key: 'assignedAt', header: 'Gán lúc', render: (item) => new Date(item.assignedAt).toLocaleString('vi-VN') },
-            ]}
-          />
-          <div className="row">
-            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</Button>
-            <span className="hint">Trang {data.page} / {pages} · {data.total} người dùng</span>
-            <Button variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sau</Button>
-          </div>
-        </>
+    <Card aria-labelledby="um-role-users">
+      <CardHeader id="um-role-users" title="Người dùng thuộc vai trò" />
+      {error ? (
+        <div className="pm-alert-wrap">
+          <Alert
+            tone="err"
+            title="Không tải được người dùng của vai trò"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+                Thử lại
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        </div>
+      ) : (
+        <DataTable
+          caption="Người dùng của vai trò"
+          loading={!data}
+          loadingRows={3}
+          rows={data?.items ?? []}
+          rowKey={(item) => item.userId}
+          empty="Chưa có người dùng nào."
+          columns={[
+            {
+              key: 'user',
+              header: 'Người dùng',
+              render: (item) =>
+                canReadUsers ? (
+                  <Link to={`/user-management/users/${encodeURIComponent(item.userId)}`}>{names[item.userId] ?? item.userId}</Link>
+                ) : (
+                  <code className="um-key">{item.userId}</code>
+                ),
+            },
+            { key: 'assignedAt', header: 'Gán lúc', render: (item) => <span className="dtx-num">{shortTime(item.assignedAt)}</span> },
+          ]}
+        />
       )}
-    </div>
+      {!error && data && data.total > data.limit && (
+        <div className="pm-card-foot">
+          <Pagination page={data.page} total={data.total} pageSize={data.limit} itemLabel="người dùng" onPageChange={setPage} />
+        </div>
+      )}
+    </Card>
   );
 }

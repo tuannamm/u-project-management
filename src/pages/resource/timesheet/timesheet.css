@@ -1,0 +1,9 @@
+.ts-grid { display: grid; gap: 12px; }
+.ts-task { border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-md); padding: 12px; min-width: 0; }
+.ts-task h2 { margin: 0; }
+.ts-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px; }
+.ts-days label { display: grid; gap: 4px; min-width: 0; font-size: var(--dtx-text-sm); }
+.ts-days input { width: 100%; box-sizing: border-box; }
+.ts-toolbar > * { min-width: 0; max-width: 100%; }
+.ts-toolbar label { min-width: 0; max-width: 100%; }
+.ts-toolbar select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }

@@ -1,4 +1,5 @@
 import type { ApiClient } from './apiClient';
+import type { PageInfo } from './pagination';
 
 // Kiểu dữ liệu và route theo CONTRACT mục 3–4 (w-resource-management qua gateway).
 
@@ -7,6 +8,13 @@ export interface Paged<T> {
   total: number;
   page: number;
   limit: number;
+}
+
+export interface ProjectTaskCounts {
+  todo: number;
+  in_progress: number;
+  in_review: number;
+  done: number;
 }
 
 export type ProjectStatus = 'active' | 'archived';
@@ -22,12 +30,27 @@ export interface Project {
   memberCount: number;
   startDate?: string;
   endDate?: string;
-  createdBy: string;
+  createdBy?: string;
   createdAt: string;
-  updatedAt: string;
-  version: number;
+  updatedAt?: string;
+  version?: number;
   /** Vai trò của người đang xem trong dự án này. */
   myRole: ProjectRole | null;
+  /** Trường từ read-model GET /projects (OpenAPI ProjectListItem). */
+  managerName?: string | null;
+  taskCounts?: ProjectTaskCounts;
+  lastActivityAt?: string;
+  budgetMinutes?: number | null;
+  consumedMinutes?: number;
+  reservedMinutes?: number;
+}
+
+export interface ProjectListResponse {
+  items: Project[];
+  pageInfo?: PageInfo;
+  total?: number;
+  page?: number;
+  limit?: number;
 }
 
 export interface ProjectMember {
@@ -56,10 +79,47 @@ export interface Task {
   dueDate?: string;
   estimateMinutes?: number;
   labels: string[];
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
   createdAt: string;
   updatedAt: string;
   version: number;
 }
+
+export interface TaskApprovalView {
+  pending: boolean;
+  approverIds: string[];
+}
+
+export interface TaskListItem {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  projectName?: string;
+  key: string;
+  number: number;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate?: string | null;
+  assigneeId: string | null;
+  assigneeName?: string | null;
+  approval?: TaskApprovalView | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface TaskListResponse {
+  items: TaskListItem[];
+  pageInfo?: PageInfo;
+  total?: number;
+  page?: number;
+  limit?: number;
+}
+
+export type TaskSort = 'number' | 'createdAt';
+export type SortOrder = 'asc' | 'desc';
 
 export interface TimeEntry {
   id: string;
@@ -101,6 +161,7 @@ export interface CreateProjectInput {
   managerId: string;
   startDate?: string;
   endDate?: string;
+  budgetHours?: number;
 }
 
 export interface UpdateProjectInput {
@@ -116,8 +177,20 @@ export interface TaskFilters {
   assigneeId?: string;
   priority?: TaskPriority;
   search?: string;
-  page?: number;
+  sort?: TaskSort;
+  order?: SortOrder;
   limit?: number;
+  cursor?: string;
+  anchor?: string;
+}
+
+export interface MyTaskFilters {
+  status?: TaskStatus;
+  sort?: TaskSort;
+  order?: SortOrder;
+  limit?: number;
+  cursor?: string;
+  anchor?: string;
 }
 
 export interface CreateTaskInput {
@@ -145,14 +218,6 @@ export interface TimeEntryInput {
 
 export type UpdateTimeEntryInput = Partial<TimeEntryInput>;
 
-export interface TimesheetFilters {
-  status?: TimesheetStatus;
-  weekStart?: string;
-  userId?: string;
-  page?: number;
-  limit?: number;
-}
-
 const enc = encodeURIComponent;
 
 /** Chuỗi query từ object; bỏ qua giá trị rỗng/undefined. */
@@ -169,8 +234,18 @@ export function toQuery(params: object): string {
 export function resourceApi(api: ApiClient) {
   return {
     // Dự án
-    listProjects: (params: { status?: ProjectStatus; search?: string; page?: number; limit?: number } = {}) =>
-      api.get<Paged<Project>>(`/projects${toQuery(params)}`),
+    listProjects: (
+      params: {
+        status?: ProjectStatus;
+        search?: string;
+        sort?: 'createdAt' | 'name' | 'key';
+        order?: 'asc' | 'desc';
+        limit?: number;
+        cursor?: string;
+        anchor?: string;
+        page?: number;
+      } = {},
+    ) => api.get<ProjectListResponse>(`/projects${toQuery(params)}`),
     getProject: (id: string) => api.get<Project>(`/projects/${enc(id)}`),
     createProject: (input: CreateProjectInput, idempotencyKey?: string) =>
       api.post<Project>('/projects', input, { idempotencyKey }),
@@ -192,9 +267,9 @@ export function resourceApi(api: ApiClient) {
 
     // Công việc
     listTasks: (projectId: string, filters: TaskFilters = {}) =>
-      api.get<Paged<Task>>(`/projects/${enc(projectId)}/tasks${toQuery(filters)}`),
-    listMyTasks: (params: { status?: TaskStatus; page?: number; limit?: number } = {}) =>
-      api.get<Paged<Task>>(`/me/tasks${toQuery(params)}`),
+      api.get<TaskListResponse>(`/projects/${enc(projectId)}/tasks${toQuery(filters)}`),
+    listMyTasks: (params: MyTaskFilters = {}) =>
+      api.get<TaskListResponse>(`/me/tasks${toQuery(params)}`),
     createTask: (projectId: string, input: CreateTaskInput, idempotencyKey?: string) =>
       api.post<Task>(`/projects/${enc(projectId)}/tasks`, input, { idempotencyKey }),
     getTask: (id: string) => api.get<Task>(`/tasks/${enc(id)}`),
@@ -205,24 +280,10 @@ export function resourceApi(api: ApiClient) {
     deleteTask: (id: string) => api.delete<null>(`/tasks/${enc(id)}`),
 
     // Chấm công (của tôi)
-    listMyEntries: (from: string, to: string) =>
-      api.get<{ items: TimeEntry[] }>(`/me/time-entries${toQuery({ from, to })}`),
     createEntry: (input: TimeEntryInput, idempotencyKey?: string) =>
       api.post<TimeEntry>('/me/time-entries', input, { idempotencyKey }),
     updateEntry: (id: string, patch: UpdateTimeEntryInput) => api.patch<TimeEntry>(`/time-entries/${enc(id)}`, patch),
     deleteEntry: (id: string) => api.delete<null>(`/time-entries/${enc(id)}`),
-    listProjectEntries: (projectId: string, params: { from: string; to: string; userId?: string }) =>
-      api.get<{ items: TimeEntry[] }>(`/projects/${enc(projectId)}/time-entries${toQuery(params)}`),
-
-    // Bảng chấm công tuần
-    getMyTimesheet: (weekStart: string) => api.get<Timesheet>(`/me/timesheets/${enc(weekStart)}`),
-    submitTimesheet: (weekStart: string) => api.post<Timesheet>(`/me/timesheets/${enc(weekStart)}/submit`),
-    listTimesheets: (filters: TimesheetFilters = {}) => api.get<Paged<Timesheet>>(`/timesheets${toQuery(filters)}`),
-    getTimesheet: (id: string) => api.get<Timesheet>(`/timesheets/${enc(id)}`),
-    approveTimesheet: (id: string, note?: string) =>
-      api.post<Timesheet>(`/timesheets/${enc(id)}/approve`, note ? { note } : {}),
-    rejectTimesheet: (id: string, note: string) => api.post<Timesheet>(`/timesheets/${enc(id)}/reject`, { note }),
-    reopenTimesheet: (id: string) => api.post<Timesheet>(`/timesheets/${enc(id)}/reopen`, {}),
   };
 }
 

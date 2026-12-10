@@ -1,34 +1,98 @@
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import {
+  IconActivity,
+  IconCheckSquare,
+  IconClipboardCheck,
+  IconClock,
+  IconFolderKanban,
+  IconStamp,
+  IconUsers,
+} from '../kit/icons';
+
+export type NavIconKey =
+  | 'projects'
+  | 'my-tasks'
+  | 'timesheet'
+  | 'approvals'
+  | 'timesheet-review'
+  | 'activities'
+  | 'users';
 
 export interface NavEntry {
   to: string;
   label: string;
+  group: 'workspace' | 'admin';
+  icon: NavIconKey;
 }
 
+const ICONS: Record<NavIconKey, ReactNode> = {
+  projects: <IconFolderKanban aria-hidden="true" />,
+  'my-tasks': <IconCheckSquare aria-hidden="true" />,
+  timesheet: <IconClock aria-hidden="true" />,
+  approvals: <IconStamp aria-hidden="true" />,
+  'timesheet-review': <IconClipboardCheck aria-hidden="true" />,
+  activities: <IconActivity aria-hidden="true" />,
+  users: <IconUsers aria-hidden="true" />,
+};
+
 /**
- * Menu chính theo quyền (chỉ ẩn/hiện; gateway mới chặn thật). Dự án / Công việc của tôi / Chấm công cho mọi người,
- * "Duyệt chấm công" cần timesheets:read-all, "Quản lý người dùng" cần users:read hoặc roles:read.
+ * Menu chính theo quyền (chỉ ẩn/hiện; gateway mới chặn thật).
+ * - Mọi người: Dự án, Công việc của tôi, Chấm công, Phê duyệt.
+ * - Duyệt chấm công: timesheets:read-all.
+ * - Hoạt động: activities:read-all.
+ * - Quản lý người dùng: users:read hoặc roles:read.
  */
 export function navEntries(can: (permission: string) => boolean): NavEntry[] {
   return [
-    { to: '/projects', label: 'Dự án' },
-    { to: '/my-tasks', label: 'Công việc của tôi' },
-    { to: '/timesheet', label: 'Chấm công' },
-    ...(can('timesheets:read-all') ? [{ to: '/timesheet-review', label: 'Duyệt chấm công' }] : []),
-    ...(can('users:read') || can('roles:read') ? [{ to: '/user-management', label: 'Quản lý người dùng' }] : []),
+    { to: '/projects', label: 'Dự án', group: 'workspace', icon: 'projects' },
+    { to: '/my-tasks', label: 'Công việc của tôi', group: 'workspace', icon: 'my-tasks' },
+    { to: '/timesheet', label: 'Chấm công', group: 'workspace', icon: 'timesheet' },
+    { to: '/approvals', label: 'Phê duyệt', group: 'workspace', icon: 'approvals' },
+    ...(can('timesheets:read-all')
+      ? [{ to: '/timesheet-review', label: 'Duyệt chấm công', group: 'workspace' as const, icon: 'timesheet-review' as const }]
+      : []),
+    ...(can('activities:read-all')
+      ? [{ to: '/activities', label: 'Hoạt động', group: 'admin' as const, icon: 'activities' as const }]
+      : []),
+    ...(can('users:read') || can('roles:read')
+      ? [{ to: '/user-management', label: 'Quản lý người dùng', group: 'admin' as const, icon: 'users' as const }]
+      : []),
   ];
 }
 
-export function MainNav() {
+export function MainNav({ onNavigate }: { onNavigate?: () => void }) {
   const { can } = usePermissions();
+  const entries = navEntries(can);
+  const workspace = entries.filter((e) => e.group === 'workspace');
+  const admin = entries.filter((e) => e.group === 'admin');
+
+  const renderGroup = (heading: string, items: NavEntry[]) =>
+    items.length > 0 && (
+      <div className="pm-nav__group">
+        <p className="pm-nav__label">{heading}</p>
+        <ul className="pm-nav__list">
+          {items.map((entry) => (
+            <li key={entry.to}>
+              <NavLink
+                to={entry.to}
+                className="dtx-sidebar__item"
+                onClick={() => onNavigate?.()}
+              >
+                {ICONS[entry.icon]}
+                <span>{entry.label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+
   return (
     <>
-      {navEntries(can).map((entry) => (
-        <NavLink key={entry.to} to={entry.to}>
-          {entry.label}
-        </NavLink>
-      ))}
+      {renderGroup('Không gian làm việc', workspace)}
+      {renderGroup('Quản trị', admin)}
     </>
   );
 }

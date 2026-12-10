@@ -2,8 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
-import type { Project, ProjectMember, Task, Timesheet } from '../../api/resourceApi';
-import * as week from '../../lib/week';
+import type { Project, ProjectMember, Task } from '../../api/resourceApi';
 import { fakeApi, renderWithAccess } from '../../testUtils';
 import { resourceRoutes } from './routes';
 
@@ -22,6 +21,11 @@ const task = (over: Partial<Task> = {}): Task => ({
   assigneeId: 'me', reporterId: 'boss', labels: [], createdAt: '', updatedAt: '', version: 3, ...over,
 });
 
+const emptyTaskPage = () => ({
+  items: [],
+  pageInfo: { limit: 10, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+});
+
 function renderApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
   const fake = fakeApi({ 'GET /directory/users*': directory, ...handlers });
   const { element } = renderWithAccess(<Routes>{resourceRoutes}<Route path="*" element={null} /></Routes>, { permissions, api: fake.api, path });
@@ -38,7 +42,7 @@ describe('idempotency key on create forms', () => {
     const fake = renderApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => project(),
       'GET /projects/p1/members': () => members,
-      'GET /projects/p1/tasks*': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+      'GET /projects/p1/tasks*': emptyTaskPage,
     });
     const seen: Array<string | undefined> = [];
     let fail = true;
@@ -48,11 +52,12 @@ describe('idempotency key on create forms', () => {
       if (fail) throw new ApiError({ status: 0 });
       return original(path, body, options);
     }) as typeof fake.api.post;
-    userEvent.click(await screen.findByRole('button', { name: 'Thêm công việc' }));
-    userEvent.type(screen.getByLabelText('Tiêu đề', { selector: 'form[aria-label="Thêm công việc"] input' }), 'Việc mới');
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
-    await screen.findByRole('alert');
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
+    userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
+    const dialog1 = await screen.findByRole('dialog', { name: 'Thêm công việc' });
+    userEvent.type(within(dialog1).getByLabelText('Tiêu đề *'), 'Việc mới');
+    userEvent.click(within(dialog1).getByRole('button', { name: 'Tạo công việc' }));
+    await within(dialog1).findByRole('alert');
+    userEvent.click(within(dialog1).getByRole('button', { name: 'Tạo công việc' }));
     await waitFor(() => expect(seen).toHaveLength(2));
     expect(seen[0]).toBeTruthy();
     expect(seen[1]).toBe(seen[0]);
@@ -63,12 +68,14 @@ describe('idempotency key on create forms', () => {
       seen.push(options?.idempotencyKey);
       return task();
     }) as typeof fake.api.post;
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
+    userEvent.click(within(dialog1).getByRole('button', { name: 'Tạo công việc' }));
     await waitFor(() => expect(seen).toHaveLength(3));
     expect(seen[2]).toBe(seen[0]); // lần thử lại thành công vẫn dùng key cũ
-    userEvent.click(await screen.findByRole('button', { name: 'Thêm công việc' }));
-    userEvent.type(screen.getByLabelText('Tiêu đề', { selector: 'form[aria-label="Thêm công việc"] input' }), 'Việc 2');
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm công việc' })).not.toBeInTheDocument());
+    userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
+    const dialog2 = await screen.findByRole('dialog', { name: 'Thêm công việc' });
+    userEvent.type(within(dialog2).getByLabelText('Tiêu đề *'), 'Việc 2');
+    userEvent.click(within(dialog2).getByRole('button', { name: 'Tạo công việc' }));
     await waitFor(() => expect(seen).toHaveLength(4));
     expect(seen[3]).not.toBe(seen[0]);
   });
@@ -79,18 +86,19 @@ describe('IDEMPOTENCY_KEY_USED', () => {
     const fake = renderApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => project(),
       'GET /projects/p1/members': () => members,
-      'GET /projects/p1/tasks*': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+      'GET /projects/p1/tasks*': emptyTaskPage,
     });
     const seen: Array<string | undefined> = [];
     fake.api.post = (async (_p: string, _b?: unknown, options?: { idempotencyKey?: string }) => {
       seen.push(options?.idempotencyKey);
       throw new ApiError({ status: 409, code: 'IDEMPOTENCY_KEY_USED' });
     }) as typeof fake.api.post;
-    userEvent.click(await screen.findByRole('button', { name: 'Thêm công việc' }));
-    userEvent.type(screen.getByLabelText('Tiêu đề', { selector: 'form[aria-label="Thêm công việc"] input' }), 'X');
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
-    await screen.findByText(/đã bị xóa/);
-    userEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
+    userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm công việc' });
+    userEvent.type(within(dialog).getByLabelText('Tiêu đề *'), 'X');
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    await within(dialog).findByText(/đã bị xóa/);
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
     await waitFor(() => expect(seen).toHaveLength(2));
     expect(seen[1]).not.toBe(seen[0]);
   });
@@ -101,12 +109,19 @@ describe('task detail: legal status buttons', () => {
     'GET /tasks/t1': () => t,
     'GET /projects/p1': () => p,
     'GET /projects/p1/members': () => members,
+    'GET /approvals*': () => ({
+      items: [],
+      pageInfo: { limit: 50, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+    }),
   });
 
   it('offers only the next states for a member (no reopen of a done task)', async () => {
     renderApp('/tasks/t1', [], handlers(task({ status: 'in_progress' }), project()));
     const group = await screen.findByRole('group', { name: 'Chuyển trạng thái' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['→ Cần làm', '→ Chờ duyệt']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Đưa về Cần làm',
+      'Gửi yêu cầu duyệt',
+    ]);
   });
 
   it('hides all status buttons on a done task for a plain member', async () => {
@@ -116,11 +131,31 @@ describe('task detail: legal status buttons', () => {
     expect(view.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
   });
 
-  it('shows reopen to the project manager and sends the version', async () => {
+  it('hides manual status buttons on done and in_review tasks even for the project manager', async () => {
     mockMe = 'boss';
-    const view = renderApp('/tasks/t1', [], { ...handlers(task({ status: 'done' }), project({ myRole: 'manager' })), 'POST /tasks/t1/status': () => task({ status: 'in_progress' }) });
-    userEvent.click(await screen.findByRole('button', { name: 'Mở lại → Đang làm' }));
-    await waitFor(() => expect(view.calls.find((c) => c.route === 'POST /tasks/t1/status')?.body).toEqual({ status: 'in_progress', version: 3 }));
+    const doneView = renderApp('/tasks/t1', [], handlers(task({ status: 'done' }), project({ myRole: 'manager' })));
+    await screen.findByRole('heading', { name: 'Làm việc' });
+    expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
+    expect(doneView.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+
+    renderApp('/tasks/t1', [], handlers(task({ status: 'in_review' }), project({ myRole: 'manager' })));
+    expect(await screen.findByText('Đang chờ phê duyệt')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
+  });
+
+  it('sends the version when changing task status', async () => {
+    mockMe = 'boss';
+    const view = renderApp('/tasks/t1', [], {
+      ...handlers(task({ status: 'todo' }), project({ myRole: 'manager' })),
+      'POST /tasks/t1/status': () => task({ status: 'in_progress', version: 4 }),
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Bắt đầu làm' }));
+    await waitFor(() =>
+      expect(view.calls.find((c) => c.route === 'POST /tasks/t1/status')?.body).toEqual({
+        status: 'in_progress',
+        version: 3,
+      }),
+    );
   });
 
   it('lets a member take an unassigned task but not pick another assignee', async () => {
@@ -131,7 +166,7 @@ describe('task detail: legal status buttons', () => {
 
   it('is read-only on an archived project', async () => {
     renderApp('/tasks/t1', [], handlers(task(), project({ status: 'archived' })));
-    await screen.findByText(/Dự án đã lưu trữ/);
+    await screen.findByText('Dự án đã lưu trữ nên công việc chỉ xem được.');
     expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sửa công việc' })).not.toBeInTheDocument();
   });
@@ -141,7 +176,7 @@ describe('remove member requires a reassignee', () => {
   const base = {
     'GET /projects/p1': () => project({ myRole: 'manager' }),
     'GET /projects/p1/members': () => members,
-    'GET /projects/p1/tasks?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+    'GET /projects/p1/tasks*': emptyTaskPage,
   };
 
   it('retries with reassignTo after MEMBER_HAS_TASKS and blocks submit until one is chosen', async () => {
@@ -155,14 +190,15 @@ describe('remove member requires a reassignee', () => {
       },
     });
     userEvent.click(await screen.findByRole('button', { name: 'Gỡ Bob' }));
-    userEvent.click(screen.getByRole('button', { name: 'Gỡ thành viên' }));
-    expect(await screen.findByText(/còn 2 công việc chưa hoàn thành/)).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Chuyển việc và gỡ' });
+    const dialog = await screen.findByRole('dialog', { name: 'Gỡ thành viên khỏi dự án' });
+    userEvent.click(within(dialog).getByRole('button', { name: 'Gỡ thành viên' }));
+    expect(await within(dialog).findByText(/còn 2 công việc chưa hoàn thành/)).toBeInTheDocument();
+    const submit = within(dialog).getByRole('button', { name: 'Chuyển việc và gỡ' });
     expect(submit).toBeDisabled();
-    const picker = screen.getByLabelText('Chuyển việc cho');
+    userEvent.click(within(dialog).getByRole('combobox', { name: 'Chuyển việc cho' }));
     // Không thể chọn chính người bị gỡ.
-    expect(within(picker).queryByRole('option', { name: 'Bob' })).not.toBeInTheDocument();
-    userEvent.selectOptions(picker, 'me');
+    expect(within(dialog).queryByRole('option', { name: 'Bob' })).not.toBeInTheDocument();
+    userEvent.click(within(dialog).getByRole('option', { name: 'Tôi' }));
     expect(submit).toBeEnabled();
     userEvent.click(submit);
     expect(await screen.findByText('Đã gỡ thành viên và chuyển 2 công việc.')).toBeInTheDocument();
@@ -177,14 +213,15 @@ describe('remove member requires a reassignee', () => {
 });
 
 describe('project tabs and actions by permission', () => {
-  const tasksEmpty = { 'GET /projects/p1/tasks?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }) };
+  const tasksEmpty = { 'GET /projects/p1/tasks*': emptyTaskPage };
   const common = { 'GET /projects/p1/members': () => members, ...tasksEmpty };
 
   it('shows the time tab only for the PM, read-all or timesheets:read-all', async () => {
     const view = renderApp('/projects/p1', [], { ...common, 'GET /projects/p1': () => project({ myRole: 'member' }) });
     await screen.findByRole('tab', { name: 'Công việc' });
-    expect(screen.queryByRole('tab', { name: 'Thời gian' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Chấm công' })).not.toBeInTheDocument();
     expect(view.calls.length).toBeGreaterThan(0);
+    expect(view.calls.some((c) => c.route.includes('page='))).toBe(false);
   });
 
   it.each([
@@ -193,7 +230,7 @@ describe('project tabs and actions by permission', () => {
     ['timesheets:read-all', ['timesheets:read-all'], null],
   ])('shows the time tab for %s', async (_name, permissions, myRole) => {
     renderApp('/projects/p1', permissions, { ...common, 'GET /projects/p1': () => project({ myRole }) });
-    expect(await screen.findByRole('tab', { name: 'Thời gian' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Chấm công' })).toBeInTheDocument();
   });
 
   it('shows archive/restore only to manage-all and delete only to projects:delete on archived projects', async () => {
@@ -205,7 +242,7 @@ describe('project tabs and actions by permission', () => {
 
   it('treats projects:manage-all as permission to see project time', async () => {
     renderApp('/projects/p1', ['projects:manage-all'], { ...common, 'GET /projects/p1': () => project({ myRole: null }) });
-    expect(await screen.findByRole('tab', { name: 'Thời gian' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Chấm công' })).toBeInTheDocument();
   });
 
   it('shows delete to projects:delete only when archived', async () => {
@@ -231,15 +268,18 @@ describe('project tabs and actions by permission', () => {
         if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
         return members;
       },
-      'GET /projects/p1/tasks?page=1&limit=10': () => {
+      'GET /projects/p1/tasks*': () => {
         if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
-        return { items: [], total: 0, page: 1, limit: 10 };
+        return emptyTaskPage();
       },
       'DELETE /projects/p1': () => {
         deleted = true;
         return null;
       },
-      'GET /projects?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+      'GET /projects*': () => ({
+        items: [],
+        pageInfo: { limit: 10, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+      }),
     });
     userEvent.click(await screen.findByRole('button', { name: 'Xóa dự án' }));
     userEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
@@ -262,7 +302,7 @@ describe('task detail: delete without refetch', () => {
       },
       'GET /projects/p1': () => project({ myRole: 'manager' }),
       'GET /projects/p1/members': () => members,
-      'GET /projects/p1/tasks?page=1&limit=10': () => ({ items: [], total: 0, page: 1, limit: 10 }),
+      'GET /projects/p1/tasks*': emptyTaskPage,
       'DELETE /tasks/t1': () => {
         deleted = true;
         return null;
@@ -278,119 +318,3 @@ describe('task detail: delete without refetch', () => {
   });
 });
 
-describe('timesheet review', () => {
-  const sheet = (over: Partial<Timesheet> = {}): Timesheet => ({
-    id: 'ts1', userId: 'bob', weekStart: '2026-03-09', weekEnd: '2026-03-15', status: 'submitted', totalMinutes: 0,
-    dailyMinutes: {}, entries: [], version: 1, ...over,
-  });
-
-  it('lets an approver approve or reject someone else', async () => {
-    renderApp('/timesheet-review/ts1', ['timesheets:read-all', 'timesheets:approve'], { 'GET /timesheets/ts1': () => sheet() });
-    expect(await screen.findByRole('button', { name: 'Duyệt' })).toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
-    expect(screen.getByRole('button', { name: 'Xác nhận từ chối' })).toBeDisabled(); // ghi chú bắt buộc
-  });
-
-  it('never offers actions on your own timesheet', async () => {
-    renderApp('/timesheet-review/ts1', ['timesheets:read-all', 'timesheets:approve'], { 'GET /timesheets/ts1': () => sheet({ userId: 'me' }) });
-    await screen.findByText(/không thể duyệt hoặc mở lại bảng chấm công của chính mình/);
-    expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Từ chối' })).not.toBeInTheDocument();
-  });
-
-  it('is view-only without timesheets:approve, and reopen shows for approved sheets', async () => {
-    renderApp('/timesheet-review/ts1', ['timesheets:read-all'], { 'GET /timesheets/ts1': () => sheet({ status: 'approved' }) });
-    await screen.findByRole('heading');
-    expect(screen.queryByRole('button', { name: 'Mở lại' })).not.toBeInTheDocument();
-  });
-
-  it('shows Mở lại for an approved sheet to an approver', async () => {
-    renderApp('/timesheet-review/ts1', ['timesheets:read-all', 'timesheets:approve'], { 'GET /timesheets/ts1': () => sheet({ status: 'approved' }) });
-    expect(await screen.findByRole('button', { name: 'Mở lại' })).toBeInTheDocument();
-  });
-
-  it('is forbidden without timesheets:read-all', async () => {
-    renderApp('/timesheet-review', [], {});
-    expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument();
-  });
-});
-
-describe('my timesheet', () => {
-  const sheet = (status: Timesheet['status']): Timesheet => ({
-    id: 'ts1', userId: 'me', weekStart: '2026-03-09', weekEnd: '2026-03-15', status, totalMinutes: 90,
-    dailyMinutes: { '2026-03-09': 90 }, version: 2,
-    entries: [{ id: 'e1', userId: 'me', projectId: 'p1', taskId: null, workDate: '2026-03-09', durationMinutes: 90, billable: false, createdAt: '', updatedAt: '' }],
-  });
-  const handlers = (status: Timesheet['status']) => ({
-    'GET /me/timesheets/2026-03-09': () => sheet(status),
-    'GET /projects/p1': () => project(),
-  });
-
-  it('makes a submitted week read-only', async () => {
-    renderApp('/timesheet?week=2026-03-09', [], handlers('submitted'));
-    await screen.findByText(/đã gửi chờ duyệt nên chỉ xem được/);
-    expect(screen.queryByRole('button', { name: 'Thêm bản ghi' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Gửi duyệt tuần này' })).not.toBeInTheDocument();
-  });
-
-  it('lets a draft week be edited and submitted, and shows the daily totals', async () => {
-    renderApp('/timesheet?week=2026-03-11', [], handlers('draft')); // thứ Tư -> chuẩn hóa về thứ Hai 2026-03-09
-    expect(await screen.findByRole('button', { name: 'Thêm bản ghi' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gửi duyệt tuần này' })).toBeEnabled();
-    expect(screen.getByRole('list', { name: 'Tổng thời gian theo ngày' })).toHaveTextContent('T209/031g 30p');
-  });
-
-  it('shows the rejection note and keeps the week editable', async () => {
-    renderApp('/timesheet?week=2026-03-09', [], { ...handlers('rejected'), 'GET /me/timesheets/2026-03-09': () => ({ ...sheet('rejected'), reviewNote: 'Thiếu ngày thứ Ba' }) });
-    expect(await screen.findByText(/Thiếu ngày thứ Ba/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Thêm bản ghi' })).toBeInTheDocument();
-  });
-
-  it('lists only days up to today in add and edit forms for the current week', async () => {
-    const spy = jest.spyOn(week, 'today').mockReturnValue('2026-03-11');
-    try {
-      renderApp('/timesheet?week=2026-03-09', [], {
-        ...handlers('draft'),
-        'GET /projects*': () => ({ items: [project()], total: 1, page: 1, limit: 100 }),
-        'GET /projects/p1/tasks*': () => ({ items: [], total: 0, page: 1, limit: 100 }),
-      });
-      userEvent.click(await screen.findByRole('button', { name: 'Thêm bản ghi' }));
-      await screen.findByRole('option', { name: 'PM · Dự án A' });
-      const addDate = screen.getByLabelText('Ngày') as HTMLSelectElement;
-      expect(Array.from(addDate.options).map((o) => o.value)).toEqual(['2026-03-09', '2026-03-10', '2026-03-11']);
-      expect(addDate.value).toBe('2026-03-11');
-
-      userEvent.click(screen.getByRole('button', { name: 'Sửa bản ghi 09/03/2026' }));
-      await screen.findByRole('option', { name: 'PM · Dự án A' });
-      const editDate = screen.getByLabelText('Ngày') as HTMLSelectElement;
-      expect(Array.from(editDate.options).map((o) => o.value)).toEqual(['2026-03-09', '2026-03-10', '2026-03-11']);
-      expect(editDate.value).toBe('2026-03-09');
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
-  it('hides the add button and shows a note on a future week while keeping submit available', async () => {
-    const spy = jest.spyOn(week, 'today').mockReturnValue('2026-03-11');
-    try {
-      renderApp('/timesheet?week=2026-03-16', [], {
-        'GET /me/timesheets/2026-03-16': () => ({
-          id: null,
-          userId: 'me',
-          weekStart: '2026-03-16',
-          weekEnd: '2026-03-22',
-          status: 'draft',
-          totalMinutes: 0,
-          dailyMinutes: {},
-          entries: [],
-          version: 0,
-        }),
-      });
-      expect(await screen.findByRole('note')).toHaveTextContent('Chưa thể ghi giờ cho tuần tương lai');
-      expect(screen.queryByRole('button', { name: 'Thêm bản ghi' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Gửi duyệt tuần này' })).toBeEnabled();
-    } finally {
-      spy.mockRestore();
-    }
-  });
-});

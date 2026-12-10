@@ -1,0 +1,190 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import * as week from '../../../lib/week';
+import { fakeApi, renderWithAccess } from '../../../testUtils';
+import { resourceRoutes } from '../routes';
+
+jest.mock('../../../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
+const pageInfo = { limit: 100, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null };
+const project = { id: 'p1', key: 'PM', name: 'Dự án A', status: 'active', managerId: 'boss', memberCount: 1, createdAt: '', myRole: 'member' };
+const task = { id: 't1', projectId: 'p1', key: 'PM-1', title: 'Làm việc' };
+const entry = { id: 'e1', userId: 'bob', projectId: 'p1', taskId: 't1', workDate: '2026-03-09', durationMinutes: 60, billable: false, createdAt: '', updatedAt: '', approval: null, addedBySm: false, editedBySm: false, pendingChange: false };
+const sheet = (status = 'draft') => ({ id: 'ts1', projectId: 'p1', weekStart: '2026-03-09', weekEnd: '2026-03-15', status, totalMinutes: 60, dailyMinutes: { '2026-03-09': 60 }, entries: [entry], version: 1, round: 1, includeApproved: false, currentApprovalRequestId: 'approval1' });
+const member = { userId: 'bob', role: 'member', addedBy: 'boss', addedAt: '' };
+const budget = { budgetMinutes: 60, consumedMinutes: 60, reservedMinutes: 0, remainingMinutes: 0, shortfallMinutes: 30, exceedsBudget: true };
+
+function setup(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
+  const fake = fakeApi({ 'GET /directory/users*': () => ({ items: [] }), ...handlers });
+  const { element } = renderWithAccess(<Routes>{resourceRoutes}<Route path="*" element={null} /></Routes>, { api: fake.api, permissions, path });
+  render(element);
+  return fake;
+}
+const memberHandlers = () => ({
+  'GET /projects?status=active*': () => ({ items: [project], pageInfo }),
+  'GET /projects/p1/tasks*': () => ({ items: [task], pageInfo }),
+  'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(),
+  'POST /me/time-entries': () => entry,
+});
+
+beforeEach(() => { jest.spyOn(week, 'today').mockReturnValue('2026-03-11'); });
+afterEach(() => jest.restoreAllMocks());
+
+test('member logs quarter hours, future days are disabled, and approval is read only', async () => {
+  const fake = setup('/timesheet', [], memberHandlers());
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
+  expect(input).toHaveAttribute('step', '0.25');
+  expect(screen.getByLabelText('PM-1, 12/03/2026, giờ')).toBeDisabled();
+  fireEvent.change(input, { target: { value: '1.25' } });
+  fireEvent.blur(input);
+  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /me/time-entries', body: { projectId: 'p1', taskId: 't1', workDate: '2026-03-09', durationMinutes: 75, billable: false } }));
+  expect(await screen.findByRole('link', { name: 'Xem yêu cầu duyệt' })).toHaveAttribute('href', '/approvals/approval1');
+  expect(screen.queryByRole('button', { name: /^(Duyệt|Mở lại|Gửi duyệt tuần này)$/ })).not.toBeInTheDocument();
+});
+
+test('member sees rejection reason, approved marker, and cannot edit approved entries', async () => {
+  setup('/timesheet', [], {
+    ...memberHandlers(),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => ({
+      ...sheet('rejected'), reviewNote: 'Thiếu thông tin',
+      entries: [{ ...entry, userId: 'me', approval: { approvedAt: '', approvedBy: 'sm', approvedMinutes: 60 } }],
+    }),
+  });
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  expect(await screen.findByText(/Thiếu thông tin/)).toBeInTheDocument();
+  expect(screen.getByText('Đã duyệt')).toBeInTheDocument();
+  expect(screen.getByLabelText('PM-1, 09/03/2026, giờ')).toBeDisabled();
+  expect(screen.getByLabelText('PM-1, 10/03/2026, giờ')).toBeEnabled();
+});
+
+test('invalid quarter hours are rejected', async () => {
+  const handlers = memberHandlers();
+  const fake = setup('/timesheet', [], handlers);
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
+  fireEvent.change(input, { target: { value: '0.1' } });
+  fireEvent.blur(input);
+  expect(await screen.findByRole('alert')).toHaveTextContent('bội số của 0,25');
+  expect(fake.calls.some(call => call.route === 'POST /me/time-entries')).toBe(false);
+});
+
+test('submitted week prevents member edits', async () => {
+  setup('/timesheet', [], { ...memberHandlers(), 'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet('submitted') });
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeDisabled();
+});
+
+test.each(['draft', 'approved'])('PM submits project week from %s with approved-entry option', async status => {
+  const fake = setup('/projects/p1/time', [], {
+    'GET /projects/p1': () => ({ ...project, myRole: 'manager', managerId: 'me' }),
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(status),
+    'POST /projects/p1/timesheets/2026-03-09/submit': () => sheet('submitted'),
+  });
+  userEvent.click(await screen.findByLabelText('Bao gồm bản ghi đã duyệt'));
+  userEvent.click(screen.getByRole('button', { name: status === 'draft' ? 'Gửi duyệt bảng công' : 'Gửi lại bảng công' }));
+  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /projects/p1/timesheets/2026-03-09/submit', body: { includeApproved: true } }));
+  expect(screen.queryByRole('button', { name: /^(Duyệt|Mở lại)$/ })).not.toBeInTheDocument();
+});
+
+test('senior manager adjusts entry, sees budget warning and approval link', async () => {
+  const fake = setup('/timesheet-review/ts1', ['timesheets:read-all', 'approvals:decide'], {
+    'GET /timesheets/ts1': () => sheet('submitted'),
+    'GET /timesheets/ts1/budget-impact': () => budget,
+    'GET /projects/p1': () => project,
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/tasks*': () => ({ items: [task], pageInfo }),
+    'GET /tasks/t1': () => task,
+    'PATCH /timesheets/ts1/entries/e1': () => ({ entry, budgetImpact: budget }),
+  });
+  expect(await screen.findByText('Vượt ngân sách')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Xem yêu cầu duyệt' })).toHaveAttribute('href', '/approvals/approval1');
+  userEvent.click(screen.getByRole('button', { name: 'Điều chỉnh' }));
+  const hours = screen.getByLabelText('Giờ');
+  fireEvent.change(hours, { target: { value: '1.5' } });
+  userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'PATCH /timesheets/ts1/entries/e1', body: { taskId: 't1', workDate: '2026-03-09', durationMinutes: 90, note: '', billable: false } }));
+  expect(screen.queryByRole('button', { name: /^(Duyệt|Từ chối|Mở lại)$/ })).not.toBeInTheDocument();
+  await waitFor(() => expect(fake.calls.filter(call => call.route === 'GET /timesheets/ts1/budget-impact').length).toBeGreaterThan(1));
+});
+
+test.each(['add', 'adjust'])('senior manager cannot submit %s twice while pending', async mode => {
+  let finish!: (value: unknown) => void;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const route = mode === 'add' ? 'POST /timesheets/ts1/entries' : 'PATCH /timesheets/ts1/entries/e1';
+  const fake = setup('/timesheet-review/ts1', ['timesheets:read-all', 'approvals:decide'], {
+    'GET /timesheets/ts1': () => sheet('submitted'),
+    'GET /timesheets/ts1/budget-impact': () => budget,
+    'GET /projects/p1': () => project,
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/tasks*': () => ({ items: [task], pageInfo }),
+    'GET /tasks/t1': () => task,
+    [route]: () => pending,
+  });
+  await screen.findByText('Vượt ngân sách');
+  userEvent.click(screen.getByRole('button', { name: mode === 'add' ? 'Thêm bản ghi' : 'Điều chỉnh' }));
+  if (mode === 'add') {
+    userEvent.selectOptions(await screen.findByLabelText('Công việc'), 't1');
+    userEvent.selectOptions(screen.getByLabelText('Ngày'), '2026-03-09');
+    fireEvent.change(screen.getByLabelText('Giờ'), { target: { value: '1' } });
+  }
+  const button = screen.getByRole('button', { name: 'Lưu' });
+  const form = button.closest('form') as HTMLFormElement;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(button).toBeDisabled();
+  expect(fake.calls.filter(call => call.route === route)).toHaveLength(1);
+  await act(async () => { finish({ entry, budgetImpact: budget }); await pending; });
+});
+
+test('PM cannot submit the same week twice while pending', async () => {
+  let finish!: (value: unknown) => void;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const route = 'POST /projects/p1/timesheets/2026-03-09/submit';
+  const fake = setup('/projects/p1/time', [], {
+    'GET /projects/p1': () => ({ ...project, myRole: 'manager', managerId: 'me' }),
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(),
+    [route]: () => pending,
+  });
+  const button = await screen.findByRole('button', { name: 'Gửi duyệt bảng công' });
+  fireEvent.click(button); fireEvent.click(button);
+  expect(button).toBeDisabled();
+  expect(fake.calls.filter(call => call.route === route)).toHaveLength(1);
+  await act(async () => { finish(sheet('submitted')); await pending; });
+});
+
+test('member cannot submit the same entry twice while pending', async () => {
+  let finish!: (value: unknown) => void;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const fake = setup('/timesheet', [], { ...memberHandlers(), 'POST /me/time-entries': () => pending });
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
+  fireEvent.change(input, { target: { value: '1' } });
+  fireEvent.blur(input); fireEvent.blur(input);
+  expect(input).toBeDisabled();
+  expect(fake.calls.filter(call => call.route === 'POST /me/time-entries')).toHaveLength(1);
+  await act(async () => { finish(entry); await pending; });
+});
+
+test('review list requires read-all permission', async () => {
+  setup('/timesheet-review', [], {});
+  expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument();
+});
+
+test('project and task pickers fetch later cursor pages on demand', async () => {
+  const fake = setup('/timesheet', [], {
+    ...memberHandlers(),
+    'GET /projects?status=active&limit=100': () => ({ items: [], pageInfo: { ...pageInfo, hasNext: true, nextCursor: 'pnext' } }),
+    'GET /projects?status=active&limit=100&cursor=pnext': () => ({ items: [project], pageInfo }),
+    'GET /projects/p1/tasks?limit=100': () => ({ items: [], pageInfo: { ...pageInfo, hasNext: true, nextCursor: 'tnext' } }),
+    'GET /projects/p1/tasks?limit=100&cursor=tnext': () => ({ items: [task], pageInfo }),
+  });
+  userEvent.click(await screen.findByRole('button', { name: 'Tải thêm dự án' }));
+  await screen.findByRole('option', { name: 'PM · Dự án A' });
+  userEvent.selectOptions(screen.getByLabelText('Dự án'), 'p1');
+  userEvent.click(await screen.findByRole('button', { name: 'Tải thêm công việc' }));
+  expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeInTheDocument();
+  expect(fake.calls.some(call => call.route.endsWith('cursor=tnext'))).toBe(true);
+});

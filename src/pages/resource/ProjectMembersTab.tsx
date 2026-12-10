@@ -1,12 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/apiClient';
-import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type ProjectMember } from '../../api/resourceApi';
+import { Alert } from '../../components/kit/Alert';
+import { Avatar } from '../../components/kit/Avatar';
 import { Button } from '../../components/kit/Button';
 import { DataTable } from '../../components/kit/DataTable';
+import { Field } from '../../components/kit/Field';
+import { Dialog } from '../../components/kit/Overlays';
+import { Select } from '../../components/kit/Select';
+import { IconPlus } from '../../components/kit/icons';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { UserPicker } from '../../components/resource/UserPicker';
+import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
+import { useMeId } from '../../hooks/useMe';
 import { useUserNames } from '../../hooks/useUserNames';
 import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
@@ -15,79 +22,157 @@ import { useProject } from './projectContext';
 /** Tab Thành viên: thêm qua danh bạ, gỡ (bắt buộc chọn người nhận thay nếu còn việc chưa xong). */
 export function ProjectMembersTab() {
   const { project, members, canManage, reload } = useProject();
-  const { api } = usePermissions();
+  const { api, can } = usePermissions();
+  const meId = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);
   const nameOf = useUserNames(members.flatMap((m) => [m.userId, m.addedBy]));
   const idem = useIdempotencyKey();
   const [adding, setAdding] = useState(false);
   const [newUserId, setNewUserId] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ProjectMember | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const editable = canManage && project.status === 'active';
 
+  const excludedAddIds = useMemo(() => {
+    const ids = members.map((m) => m.userId);
+    if (can('approvals:decide') && meId) ids.push(meId);
+    return ids;
+  }, [members, can, meId]);
+
+  function openAddDialog(next: boolean) {
+    setAdding(next);
+    if (next) {
+      setNewUserId('');
+      setAddError(null);
+      idem.renew();
+    }
+  }
+
   async function add(event: FormEvent) {
     event.preventDefault();
-    setError(null);
+    if (!newUserId) return;
+    setAddBusy(true);
+    setAddError(null);
+    setNotice(null);
     try {
       await resource.addMember(project.id, newUserId, idem.key());
       idem.renew();
       setAdding(false);
       setNewUserId('');
+      setNotice('Đã thêm thành viên vào dự án.');
       reload();
     } catch (failure) {
       idem.onError(failure);
-      setError(errorMessage(failure));
+      setAddError(resourceErrorMessage(failure));
+    } finally {
+      setAddBusy(false);
     }
   }
 
   return (
     <div>
-      <div className="row">
+      <div className="pm-tab-head">
         <h2>Thành viên</h2>
         {editable && (
-          <Button size="sm" aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+          <Button size="sm" onClick={() => openAddDialog(true)}>
+            <IconPlus aria-hidden="true" />
             Thêm thành viên
           </Button>
         )}
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
-      {adding && (
-        <form className="form panel" aria-label="Thêm thành viên" onSubmit={add}>
-          <UserPicker label="Người dùng" required exclude={members.map((m) => m.userId)} onChange={(user) => { idem.renew(); setNewUserId(user?.userId ?? ''); }} />
-          <div className="actions">
-            <Button type="submit" size="sm" disabled={!newUserId}>
-              Thêm
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              Hủy
-            </Button>
-          </div>
-        </form>
+
+      {notice && (
+        <div style={{ marginBottom: 12 }}>
+          <Alert tone="ok" onClose={() => setNotice(null)}>
+            {notice}
+          </Alert>
+        </div>
       )}
+
       <DataTable
         caption="Thành viên dự án"
         rows={members}
         rowKey={(m) => m.userId}
+        empty="Chưa có thành viên nào."
         columns={[
-          { key: 'name', header: 'Thành viên', render: (m) => nameOf(m.userId) },
-          { key: 'role', header: 'Vai trò', render: (m) => (m.role === 'manager' ? <StatusBadge tone="info">Quản lý</StatusBadge> : 'Thành viên') },
+          {
+            key: 'name',
+            header: 'Thành viên',
+            render: (m) => {
+              const display = nameOf(m.userId);
+              return (
+                <span className="pm-user-cell">
+                  <Avatar size="sm" shape="circle" name={display} title="" />
+                  <span className="pm-user-cell__name">{display}</span>
+                </span>
+              );
+            },
+          },
+          {
+            key: 'role',
+            header: 'Vai trò',
+            render: (m) =>
+              m.role === 'manager' ? <StatusBadge tone="info">Quản lý</StatusBadge> : 'Thành viên',
+          },
           { key: 'addedBy', header: 'Thêm bởi', render: (m) => nameOf(m.addedBy) },
-          { key: 'addedAt', header: 'Ngày thêm', render: (m) => formatDate(m.addedAt.slice(0, 10)) },
+          {
+            key: 'addedAt',
+            header: 'Ngày thêm',
+            render: (m) => <span className="dtx-num">{formatDate(m.addedAt.slice(0, 10))}</span>,
+          },
           {
             key: 'actions',
             header: <span className="dtx-sr">Thao tác</span>,
+            mobileLabel: 'Thao tác',
             align: 'right',
             render: (m) =>
               editable && m.role !== 'manager' ? (
-                <Button variant="danger" size="sm" aria-label={`Gỡ ${nameOf(m.userId)}`} onClick={() => { setRemoving(m); setNotice(null); setError(null); }}>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  aria-label={`Gỡ ${nameOf(m.userId)}`}
+                  onClick={() => {
+                    setRemoving(m);
+                    setNotice(null);
+                  }}
+                >
                   Gỡ
                 </Button>
               ) : null,
           },
         ]}
       />
+
+      <Dialog
+        open={adding}
+        onOpenChange={openAddDialog}
+        title="Thêm thành viên"
+        description="Quản lý cấp cao không thể trở thành thành viên hoặc quản lý dự án."
+      >
+        <form className="pm-dialog-form" aria-label="Thêm thành viên" onSubmit={add}>
+          {addError && <Alert tone="err">{addError}</Alert>}
+          <UserPicker
+            label="Người dùng"
+            required
+            exclude={excludedAddIds}
+            onChange={(user) => {
+              idem.renew();
+              setNewUserId(user?.userId ?? '');
+            }}
+          />
+          <div className="dtx-dialog__foot">
+            <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" size="sm" disabled={!newUserId || addBusy}>
+              {addBusy ? 'Đang thêm…' : 'Thêm'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
       {removing && (
         <RemoveMemberForm
           member={removing}
@@ -107,7 +192,15 @@ export function ProjectMembersTab() {
  * Gỡ thành viên. Lần đầu gọi không kèm reassignTo; nếu service trả MEMBER_HAS_TASKS thì hiện ô chọn người
  * nhận thay (bắt buộc) rồi gọi lại. Cách này đúng cả khi số việc thay đổi giữa lúc mở form và lúc bấm.
  */
-export function RemoveMemberForm({ member, onCancel, onDone }: { member: ProjectMember; onCancel: () => void; onDone: (reassigned: number) => void }) {
+export function RemoveMemberForm({
+  member,
+  onCancel,
+  onDone,
+}: {
+  member: ProjectMember;
+  onCancel: () => void;
+  onDone: (reassigned: number) => void;
+}) {
   const { project, members } = useProject();
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -116,8 +209,14 @@ export function RemoveMemberForm({ member, onCancel, onDone }: { member: Project
   const [reassignTo, setReassignTo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
   const candidates = members.filter((m) => m.userId !== member.userId);
   const needsReassign = openTasks !== null;
+
+  const candidateOptions = useMemo(
+    () => candidates.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
+    [candidates, nameOf],
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -131,44 +230,49 @@ export function RemoveMemberForm({ member, onCancel, onDone }: { member: Project
         const details = failure.details as { openTaskCount?: number } | undefined;
         setOpenTasks(details?.openTaskCount ?? 0);
       } else {
-        setError(errorMessage(failure));
+        setError(resourceErrorMessage(failure));
       }
       setBusy(false);
     }
   }
 
   return (
-    <form className="form panel" aria-label="Gỡ thành viên" onSubmit={submit}>
-      <p>
-        Gỡ <strong>{nameOf(member.userId)}</strong> khỏi dự án?
-      </p>
-      {needsReassign && (
-        <>
-          <p role="alert">
-            Thành viên này còn {openTasks} công việc chưa hoàn thành. Hãy chọn người nhận thay; các việc đã hoàn thành giữ nguyên người thực hiện.
-          </p>
-          <label>
-            Chuyển việc cho
-            <select required value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
-              <option value="">— Chọn người nhận —</option>
-              {candidates.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {nameOf(m.userId)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="actions">
-        <Button type="submit" variant="danger" size="sm" disabled={busy || (needsReassign && !reassignTo)}>
-          {needsReassign ? 'Chuyển việc và gỡ' : 'Gỡ thành viên'}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
-          Hủy
-        </Button>
-      </div>
-    </form>
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
+      title="Gỡ thành viên khỏi dự án"
+      description={`Bạn đang thao tác gỡ ${nameOf(member.userId)} khỏi dự án ${project.key}.`}
+    >
+      <form className="pm-dialog-form" aria-label="Gỡ thành viên" onSubmit={submit}>
+        {needsReassign && (
+          <>
+            <Alert tone="warn" title="Thành viên còn công việc chưa hoàn thành">
+              Thành viên này còn {openTasks} công việc chưa hoàn thành. Hãy chọn người nhận thay; các việc đã hoàn
+              thành giữ nguyên người thực hiện.
+            </Alert>
+            <Field label="Chuyển việc cho *">
+              <Select
+                aria-label="Chuyển việc cho"
+                items={candidateOptions}
+                value={reassignTo || null}
+                placeholder="— Chọn người nhận —"
+                onValueChange={(next) => setReassignTo(next ?? '')}
+              />
+            </Field>
+          </>
+        )}
+        {error && <Alert tone="err">{error}</Alert>}
+        <div className="dtx-dialog__foot">
+          <Button variant="ghost" size="sm" onClick={onCancel}>
+            Hủy
+          </Button>
+          <Button type="submit" variant="danger" size="sm" disabled={busy || (needsReassign && !reassignTo)}>
+            {needsReassign ? 'Chuyển việc và gỡ' : 'Gỡ thành viên'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

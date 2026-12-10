@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from '../../api/authorizationApi';
+import { ToastProvider } from '../../components/kit/Overlays';
 import { fakeApi, renderWithAccess } from '../../testUtils';
 import { userManagementRoutes } from './routes';
 
@@ -22,7 +23,7 @@ const noUsers = { items: [], total: 0, page: 1, limit: 10 };
 
 function renderModule(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0] = {}) {
   const fake = fakeApi({ 'GET /users?offset=0&limit=10': () => ({ items: [], offset: 0, limit: 10 }), 'GET /roles': () => ({ items: [role()] }), 'GET /users/abc': () => ({ userId: 'abc', username: 'abc', enabled: true, emailVerified: true }), ...handlers });
-  const { element } = renderWithAccess(<><Routes>{userManagementRoutes}<Route path="*" element={null} /></Routes><Where /></>, { permissions, api: fake.api, path });
+  const { element } = renderWithAccess(<ToastProvider><Routes>{userManagementRoutes}<Route path="*" element={null} /></Routes><Where /></ToastProvider>, { permissions, api: fake.api, path });
   render(element);
   return fake;
 }
@@ -137,7 +138,6 @@ describe('role detail', () => {
   });
 
   it('allows delete for an empty custom role and returns to the list', async () => {
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
     const fake = renderModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
@@ -145,6 +145,8 @@ describe('role detail', () => {
       'DELETE /roles/editor': () => null,
     });
     userEvent.click(await screen.findByRole('button', { name: 'Xoá vai trò' }));
+    expect(fake.calls.some((c) => c.route === 'DELETE /roles/editor')).toBe(false);
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xoá' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/user-management/roles'));
     expect(fake.calls.some((c) => c.route === 'DELETE /roles/editor')).toBe(true);
   });
@@ -161,7 +163,6 @@ describe('role detail', () => {
 
   it('maps a business error code to its message', async () => {
     const { ApiError } = await import('../../api/apiClient');
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
     renderModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
@@ -169,6 +170,75 @@ describe('role detail', () => {
       'DELETE /roles/editor': () => { throw new ApiError({ status: 409, code: 'ROLE_IN_USE' }); },
     });
     userEvent.click(await screen.findByRole('button', { name: 'Xoá vai trò' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xoá' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vai trò đang được gán cho người dùng');
+  });
+});
+
+describe('user account actions', () => {
+  const account = { userId: 'abc', username: 'abc', email: 'abc@dtx.vn', enabled: true, emailVerified: true };
+
+  it('locks the account only after confirmation', async () => {
+    const fake = renderModule('/user-management/users/abc', ['users:read', 'users:write'], {
+      'GET /users/abc': () => account,
+      'PATCH /users/abc/status': () => ({ ...account, enabled: false }),
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Khóa tài khoản' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Không' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fake.calls.some((c) => c.route === 'PATCH /users/abc/status')).toBe(false);
+    userEvent.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận khóa' }));
+    expect(await screen.findByText('Đã khóa tài khoản.')).toBeInTheDocument();
+    expect(fake.calls).toContainEqual({ route: 'PATCH /users/abc/status', body: { enabled: false } });
+  });
+
+  it('sends the password reset email only after confirmation', async () => {
+    const fake = renderModule('/user-management/users/abc', ['users:read', 'users:write'], {
+      'GET /users/abc': () => account,
+      'POST /users/abc/password-reset-email': () => null,
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Gửi email đặt lại mật khẩu' }));
+    expect(fake.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi email' }));
+    expect(await screen.findByText('Đã gửi email đặt lại mật khẩu.')).toBeInTheDocument();
+  });
+});
+
+describe('create forms', () => {
+  it('shows inline errors and does not call the API for an invalid user', async () => {
+    const fake = renderModule('/user-management/users/new', ['users:read', 'users:write']);
+    userEvent.type(await screen.findByLabelText('Email'), 'sai');
+    userEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    expect(screen.getByText('Nhập tên đăng nhập.')).toBeInTheDocument();
+    expect(screen.getByText('Email không đúng định dạng.')).toBeInTheDocument();
+    expect(fake.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+  });
+
+  it('goes to the created account when only the initial password failed', async () => {
+    const { ApiError } = await import('../../api/apiClient');
+    renderModule('/user-management/users/new', ['users:read', 'users:write'], {
+      'POST /users': () => { throw new ApiError({ status: 502, code: 'ACCOUNT_CREATED_PASSWORD_FAILED', details: { userId: 'abc' } }); },
+    });
+    userEvent.type(await screen.findByLabelText('Tên đăng nhập'), 'abc');
+    userEvent.type(screen.getByLabelText('Email'), 'abc@dtx.vn');
+    userEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    expect(await screen.findByText(/chưa đặt được mật khẩu/)).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/user-management/users/abc');
+  });
+
+  it('keeps typing focus in the create-role dialog and flags a duplicate key', async () => {
+    const { ApiError } = await import('../../api/apiClient');
+    renderModule('/user-management/roles', ['roles:read', 'roles:write'], {
+      'POST /roles': () => { throw new ApiError({ status: 409, code: 'ROLE_CONFLICT' }); },
+    });
+    userEvent.click(await screen.findByRole('link', { name: 'Tạo vai trò' }));
+    const key = await screen.findByLabelText('Mã vai trò');
+    userEvent.type(key, 'editor');
+    expect(key).toHaveValue('editor');
+    expect(key).toHaveFocus();
+    userEvent.type(screen.getByLabelText('Tên hiển thị'), 'Biên tập');
+    userEvent.click(screen.getByRole('button', { name: 'Tạo vai trò' }));
+    expect(await screen.findByText('Mã vai trò đã tồn tại.')).toBeInTheDocument();
   });
 });

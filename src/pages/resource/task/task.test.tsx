@@ -1,0 +1,361 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { ApiError } from '../../../api/apiClient';
+import type { ApprovalRequest } from '../../../api/approvalApi';
+import { resourceApi } from '../../../api/resourceApi';
+import type { Project, ProjectMember, Task } from '../../../api/resourceApi';
+import { Breadcrumb } from '../../../components/kit/Breadcrumb';
+import { BreadcrumbContext, type CrumbDef } from '../../../components/layout/breadcrumbs';
+import { fakeApi, renderWithAccess } from '../../../testUtils';
+import { resourceRoutes } from '../routes';
+import { parseTaskLabels, validateTaskForm } from './taskValidation';
+
+let mockMe = 'dev1';
+jest.mock('../../../auth/AuthProvider', () => ({
+  useAuth: () => ({ status: 'authenticated', user: { id: mockMe }, logout: jest.fn() }),
+}));
+
+const makeProject = (over: Partial<Project> = {}): Project => ({
+  id: 'p1',
+  key: 'DXPM',
+  name: 'Cổng quản lý dự án',
+  status: 'active',
+  managerId: 'boss',
+  memberCount: 3,
+  createdBy: 'boss',
+  createdAt: '2026-04-01T00:00:00Z',
+  updatedAt: '2026-04-01T00:00:00Z',
+  version: 1,
+  myRole: 'member',
+  ...over,
+});
+
+const membersPayload: { items: ProjectMember[] } = {
+  items: [
+    { userId: 'boss', role: 'manager', addedBy: 'boss', addedAt: '2026-04-01T00:00:00Z' },
+    { userId: 'dev1', role: 'member', addedBy: 'boss', addedAt: '2026-04-01T00:00:00Z' },
+    { userId: 'bob', role: 'member', addedBy: 'boss', addedAt: '2026-04-01T00:00:00Z' },
+  ],
+};
+
+const directoryPayload = () => ({
+  items: [
+    { userId: 'boss', username: 'boss', displayName: 'Nguyễn Minh' },
+    { userId: 'dev1', username: 'dev1', displayName: 'Trần Anh' },
+    { userId: 'bob', username: 'bob', displayName: 'Lê Bob' },
+    { userId: 'newu', username: 'newu', displayName: 'Phạm Mới' },
+  ],
+  total: 4,
+  page: 1,
+  limit: 20,
+});
+
+const makeTask = (over: Partial<Task> = {}): Task => ({
+  id: 't1',
+  projectId: 'p1',
+  projectKey: 'DXPM',
+  number: 12,
+  key: 'DXPM-12',
+  title: 'Hoàn thiện màn chi tiết công việc',
+  description: 'Chi tiết nghiệp vụ duyệt qua approval.',
+  status: 'in_progress',
+  priority: 'high',
+  assigneeId: 'dev1',
+  reporterId: 'boss',
+  labels: ['frontend'],
+  createdAt: '2026-04-02T00:00:00Z',
+  updatedAt: '2026-04-03T00:00:00Z',
+  version: 3,
+  ...over,
+});
+
+function BreadcrumbHost({ children }: { children: ReactNode }) {
+  const [crumbs, setCrumbs] = useState<CrumbDef[] | null>(null);
+  const ctx = useMemo(() => ({ setCrumbs }), []);
+  return (
+    <BreadcrumbContext.Provider value={ctx}>
+      {crumbs && <Breadcrumb items={crumbs.map((c) => ({ label: c.label, href: c.to }))} />}
+      {children}
+    </BreadcrumbContext.Provider>
+  );
+}
+
+function renderTaskApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
+  const fake = fakeApi({ 'GET /directory/users*': directoryPayload, ...handlers });
+  const { element } = renderWithAccess(
+    <BreadcrumbHost>
+      <Routes>
+        {resourceRoutes}
+        <Route path="*" element={null} />
+      </Routes>
+    </BreadcrumbHost>,
+    { permissions, api: fake.api, path },
+  );
+  render(element);
+  return fake;
+}
+
+beforeEach(() => {
+  mockMe = 'dev1';
+});
+
+describe('taskValidation', () => {
+  it('validates title, estimateMinutes, and label limits', () => {
+    expect(parseTaskLabels(' ui , api , ')).toEqual(['ui', 'api']);
+    expect(
+      validateTaskForm({
+        title: '   ',
+        description: '',
+        estimate: '12.5',
+        labels: '1,2,3,4,5,6,7,8,9,10,11',
+      }),
+    ).toEqual({
+      title: 'Vui lòng nhập tiêu đề công việc.',
+      estimate: 'Ước lượng phải là số nguyên từ 1 đến 100.000 phút.',
+      labels: 'Tối đa 10 nhãn cho mỗi công việc.',
+    });
+    expect(
+      validateTaskForm({
+        title: 'Tạo API',
+        description: 'OK',
+        estimate: '90',
+        labels: 'backend',
+      }),
+    ).toEqual({});
+  });
+});
+
+describe('resourceApi task queries', () => {
+  it('uses cursor query without page param on listTasks and listMyTasks', async () => {
+    const fake = fakeApi({
+      'GET /projects/p1/tasks*': () => ({ items: [] }),
+      'GET /me/tasks*': () => ({ items: [] }),
+    });
+    const r = resourceApi(fake.api);
+    await r.listTasks('p1', { sort: 'number', order: 'desc', limit: 10, cursor: 'c1' });
+    await r.listMyTasks({ status: 'in_progress', sort: 'createdAt', order: 'asc', limit: 10 });
+    expect(fake.calls[0].route).toBe('GET /projects/p1/tasks?sort=number&order=desc&limit=10&cursor=c1');
+    expect(fake.calls[1].route).toBe('GET /me/tasks?status=in_progress&sort=createdAt&order=asc&limit=10');
+  });
+});
+
+describe('ProjectTasksTab & CreateTaskDialog', () => {
+  it('uses cursor pagination (never sends page=) and creates task via dialog with idempotency retry/renew', async () => {
+    let fail = true;
+    const postKeys: Array<string | undefined> = [];
+    const view = renderTaskApp('/projects/p1/tasks', [], {
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /projects/p1/tasks*': () => ({
+        items: [makeTask()],
+        pageInfo: { limit: 10, hasNext: true, hasPrev: false, nextCursor: 'task-c2', prevCursor: null },
+      }),
+    });
+    const origPost = view.api.post;
+    view.api.post = (async (path: string, body?: unknown, options?: { idempotencyKey?: string }) => {
+      postKeys.push(options?.idempotencyKey);
+      if (fail) throw new ApiError({ status: 0 });
+      return origPost(path, body, options);
+    }) as typeof view.api.post;
+
+    expect(await screen.findByRole('link', { name: 'DXPM-12' })).toBeInTheDocument();
+    const firstList = view.calls.find((c) => c.route.startsWith('GET /projects/p1/tasks'))?.route;
+    expect(firstList).toContain('sort=number&order=desc&limit=10');
+    expect(firstList).not.toContain('page=');
+
+    userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await waitFor(() =>
+      expect(view.calls.some((c) => c.route.includes('cursor=task-c2'))).toBe(true),
+    );
+
+    userEvent.click(screen.getByRole('button', { name: 'Thêm công việc' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm công việc' });
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    expect(await within(dialog).findByText('Vui lòng nhập tiêu đề công việc.')).toBeInTheDocument();
+
+    userEvent.type(within(dialog).getByLabelText('Tiêu đề *'), 'Việc mới từ dialog');
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    expect(await within(dialog).findByText(/Không kết nối|Có lỗi|tạm thời/)).toBeInTheDocument();
+
+    fail = false;
+    view.api.post = (async (_path: string, _body?: unknown, options?: { idempotencyKey?: string }) => {
+      postKeys.push(options?.idempotencyKey);
+      return makeTask({ id: 't2', number: 13, key: 'DXPM-13', title: 'Việc mới từ dialog' });
+    }) as typeof view.api.post;
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm công việc' })).not.toBeInTheDocument());
+    expect(postKeys).toHaveLength(2);
+    expect(postKeys[0]).toBeTruthy();
+    expect(postKeys[1]).toBe(postKeys[0]);
+  });
+});
+
+describe('MyTasksPage', () => {
+  it('calls GET /me/tasks with cursor/sort params (no page=) and links to project', async () => {
+    const view = renderTaskApp('/my-tasks', [], {
+      'GET /me/tasks*': () => ({
+        items: [{ ...makeTask(), projectName: 'Cổng quản lý dự án' }],
+        pageInfo: { limit: 10, hasNext: true, hasPrev: false, nextCursor: 'my-c2', prevCursor: null },
+      }),
+    });
+
+    expect(await screen.findByRole('link', { name: 'DXPM · Cổng quản lý dự án' })).toHaveAttribute(
+      'href',
+      '/projects/p1/tasks',
+    );
+    const firstCall = view.calls.find((c) => c.route.startsWith('GET /me/tasks'))?.route;
+    expect(firstCall).toContain('sort=number&order=desc&limit=10');
+    expect(firstCall).not.toContain('page=');
+
+    userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await waitFor(() =>
+      expect(view.calls.some((c) => c.route.startsWith('GET /me/tasks') && c.route.includes('cursor=my-c2'))).toBe(true),
+    );
+  });
+});
+
+describe('TaskDetailPage', () => {
+  it('renders task breadcrumb, sends in_review via confirmation dialog, and links pending approval', async () => {
+    let currentStatus: Task['status'] = 'in_progress';
+    const pendingApproval: ApprovalRequest = {
+      id: 'apr-1',
+      subject: { type: 'task', id: 't1', label: 'DXPM-12' },
+      scope: { projectId: 'p1', label: 'Cổng quản lý dự án' },
+      requestedBy: { type: 'user', id: 'dev1' },
+      sourceEventId: 'ev1',
+      source: 'w-resource-management',
+      approvers: ['boss'],
+      status: 'pending',
+      createdAt: '2026-04-03T10:00:00Z',
+      updatedAt: '2026-04-03T10:00:00Z',
+      version: 1,
+    };
+
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => makeTask({ status: currentStatus }),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'POST /tasks/t1/status': () => {
+        currentStatus = 'in_review';
+        return makeTask({ status: 'in_review', version: 4 });
+      },
+      'GET /approvals*': () => ({
+        items: currentStatus === 'in_review' ? [pendingApproval] : [],
+        pageInfo: { limit: 50, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+      }),
+    });
+
+    await screen.findByRole('heading', { name: 'Hoàn thiện màn chi tiết công việc' });
+    const crumbs = await screen.findByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(crumbs).getByText('DXPM')).toBeInTheDocument();
+    expect(within(crumbs).getByText('DXPM-12')).toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
+    const confirmDialog = await screen.findByRole('dialog', { name: 'Gửi yêu cầu duyệt công việc' });
+    userEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận gửi duyệt' }));
+
+    await waitFor(() =>
+      expect(view.calls.find((c) => c.route === 'POST /tasks/t1/status')?.body).toEqual({
+        status: 'in_review',
+        version: 3,
+      }),
+    );
+
+    expect(await screen.findByText('Đang chờ phê duyệt')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Mở yêu cầu phê duyệt' })).toHaveAttribute('href', '/approvals/apr-1');
+    expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
+  });
+
+  it('hides status transitions on done tasks and shows review decision details', async () => {
+    renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () =>
+        makeTask({
+          status: 'done',
+          reviewedBy: 'boss',
+          reviewedAt: '2026-04-04T09:30:00Z',
+          reviewNote: 'Đạt tiêu chuẩn',
+        }),
+      'GET /projects/p1': () => makeProject({ myRole: 'manager' }),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /approvals*': () => ({
+        items: [],
+        pageInfo: { limit: 50, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+      }),
+    });
+
+    expect(await screen.findByText('Đã phê duyệt hoàn thành')).toBeInTheDocument();
+    expect(screen.getByText(/Đạt tiêu chuẩn/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
+  });
+
+  it('deletes task without refetching it', async () => {
+    mockMe = 'boss';
+    let deleted = false;
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => {
+        if (deleted) throw new ApiError({ status: 404, code: 'TASK_NOT_FOUND' });
+        return makeTask();
+      },
+      'GET /projects/p1': () => makeProject({ myRole: 'manager' }),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /projects/p1/tasks*': () => ({
+        items: [],
+        pageInfo: { limit: 10, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+      }),
+      'DELETE /tasks/t1': () => {
+        deleted = true;
+        return null;
+      },
+    });
+
+    userEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+    userEvent.click(screen.getByRole('button', { name: 'Xóa công việc' }));
+    expect(await screen.findByText('Chưa có công việc nào.')).toBeInTheDocument();
+    const deleteIdx = view.calls.findIndex((c) => c.route === 'DELETE /tasks/t1');
+    expect(deleteIdx).toBeGreaterThan(-1);
+    expect(view.calls.slice(deleteIdx + 1).filter((c) => c.route === 'GET /tasks/t1')).toEqual([]);
+  });
+});
+
+describe('ProjectMembersTab', () => {
+  it('supports adding member with SENIOR_MANAGER_NOT_ALLOWED feedback and 2-step MEMBER_HAS_TASKS removal', async () => {
+    mockMe = 'boss';
+    const removeCalls: unknown[] = [];
+    renderTaskApp('/projects/p1/members', [], {
+      'GET /projects/p1': () => makeProject({ myRole: 'manager' }),
+      'GET /projects/p1/members': () => membersPayload,
+      'POST /projects/p1/members': () => {
+        throw new ApiError({ status: 409, code: 'SENIOR_MANAGER_NOT_ALLOWED' });
+      },
+      'POST /projects/p1/members/bob/remove': (body) => {
+        removeCalls.push(body);
+        if (!(body as { reassignTo?: string }).reassignTo) {
+          throw new ApiError({ status: 409, code: 'MEMBER_HAS_TASKS', details: { openTaskCount: 2 } });
+        }
+        return { reassignedTaskCount: 2 };
+      },
+    });
+
+    const panel = await screen.findByRole('tabpanel');
+    userEvent.click(within(panel).getByRole('button', { name: 'Thêm thành viên' }));
+    const addDialog = await screen.findByRole('dialog', { name: 'Thêm thành viên' });
+    userEvent.click(within(addDialog).getByRole('combobox', { name: 'Người dùng' }));
+    userEvent.click(await screen.findByRole('option', { name: /Phạm Mới/ }));
+    userEvent.click(within(addDialog).getByRole('button', { name: 'Thêm' }));
+    expect(await within(addDialog).findByText(/Quản lý cấp cao không thể/)).toBeInTheDocument();
+    userEvent.click(within(addDialog).getByRole('button', { name: 'Hủy' }));
+
+    userEvent.click(screen.getByRole('button', { name: 'Gỡ Lê Bob' }));
+    const removeDialog = await screen.findByRole('dialog', { name: 'Gỡ thành viên khỏi dự án' });
+    userEvent.click(within(removeDialog).getByRole('button', { name: 'Gỡ thành viên' }));
+    expect(await within(removeDialog).findByText(/còn 2 công việc chưa hoàn thành/)).toBeInTheDocument();
+
+    userEvent.click(within(removeDialog).getByRole('combobox', { name: 'Chuyển việc cho' }));
+    userEvent.click(await screen.findByRole('option', { name: 'Trần Anh' }));
+    userEvent.click(within(removeDialog).getByRole('button', { name: 'Chuyển việc và gỡ' }));
+    expect(await screen.findByText('Đã gỡ thành viên và chuyển 2 công việc.')).toBeInTheDocument();
+    expect(removeCalls).toEqual([{}, { reassignTo: 'dev1' }]);
+  });
+});

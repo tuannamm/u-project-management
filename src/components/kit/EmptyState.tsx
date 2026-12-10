@@ -1,6 +1,45 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { cx } from '../cx';
+import { toneIcon } from './Badge';
 
-// Adapted from front-end-kit/core/empty-state for the local table component.
-export function EmptyState({ title }: { size?: 'sm' | 'md'; title: ReactNode }) {
-  return <div className="dtx-empty" role="status"><p>{title}</p></div>;
+export type EmptyStateProps = Omit<ComponentProps<'div'>, 'title'> & {
+  title: ReactNode;
+  children?: ReactNode;
+  icon?: ReactNode;
+  action?: ReactNode;
+  tone?: 'neutral' | 'err';
+  size?: 'sm' | 'md';
+  className?: string;
+};
+
+/**
+ * What a list, table or page shows when it has nothing to show.
+ */
+export function EmptyState({
+  title,
+  children,
+  icon,
+  action,
+  tone = 'neutral',
+  size = 'md',
+  className,
+  ...rest
+}: EmptyStateProps) {
+  const art = icon ?? (tone === 'err' ? toneIcon.err : null);
+  return (
+    <div
+      role={tone === 'err' ? 'alert' : 'status'}
+      className={cx('dtx-empty', `dtx-empty--${size}`, tone === 'err' && 'dtx-empty--err', className)}
+      {...rest}
+    >
+      {art && (
+        <span className="dtx-empty__icon" aria-hidden="true">
+          {art}
+        </span>
+      )}
+      <p className="dtx-empty__title">{title}</p>
+      {children && <div className="dtx-empty__desc">{children}</div>}
+      {action && <div className="dtx-empty__actions">{action}</div>}
+    </div>
+  );
 }

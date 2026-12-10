@@ -1,0 +1,39 @@
+/* ---------- menu ---------- */
+.dtx-menu-root {
+  position: relative;
+  display: inline-flex;
+}
+
+.dtx-menu {
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+.dtx-menu__icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  flex: none;
+  color: var(--dtx-fg-muted);
+}
+
+.dtx-menu__icon svg { width: 16px; height: 16px; }
+.dtx-menu .dtx-select-item:hover .dtx-menu__icon { color: var(--dtx-fg); }
+.dtx-menu .dtx-select-item .dtx-kbd { flex: none; }
+.dtx-menu a.dtx-select-item { color: inherit; text-decoration: none; }
+
+.dtx-menu__mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--dtx-primary);
+}
+.dtx-menu__mark svg { width: 16px; height: 16px; animation: dtx-pop var(--dtx-dur-base) var(--dtx-ease-emphasis); }
+.dtx-menu__mark .dtx-menu__dot { width: 8px; height: 8px; fill: currentColor; }
+
+.dtx-menu__danger,
+.dtx-menu__danger .dtx-menu__icon { color: var(--dtx-tone-err); }
+.dtx-menu__danger:hover { background: var(--dtx-tone-err-bg); }
+.dtx-menu__danger:hover .dtx-menu__icon { color: var(--dtx-tone-err); }

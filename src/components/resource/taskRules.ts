@@ -1,19 +1,21 @@
 import type { Task, TaskStatus } from '../../api/resourceApi';
 
 /**
- * Trạng thái tiếp theo hợp lệ (CONTRACT mục 5). Mở lại việc đã xong chỉ dành cho PM / manage-all.
- * UI chỉ ẩn nút; service vẫn kiểm tra và trả INVALID_TRANSITION.
+ * Trạng thái tiếp theo hợp lệ theo domain `w-resource-management` (`TaskStatus`):
+ * - `todo` -> `in_progress`
+ * - `in_progress` -> `todo` | `in_review`
+ * - `in_review` -> `[]` (đang chờ phê duyệt, chỉ được duyệt/từ chối qua `/approvals`)
+ * - `done` -> `[]` (không mở lại thủ công)
  */
-export function nextStatuses(status: TaskStatus, canReopen: boolean): TaskStatus[] {
+export function nextStatuses(status: TaskStatus): TaskStatus[] {
   switch (status) {
     case 'todo':
       return ['in_progress'];
     case 'in_progress':
       return ['todo', 'in_review'];
     case 'in_review':
-      return ['in_progress', 'done'];
     case 'done':
-      return canReopen ? ['in_progress'] : [];
+      return [];
   }
 }
 

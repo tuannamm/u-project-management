@@ -1,0 +1,67 @@
+import type { ActivityActor, ActivityLog } from '../../../api/activityApi';
+import type { SelectOption } from '../../../components/kit/Select';
+
+export const ACTIVITY_TYPE_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Mọi loại hoạt động' },
+  { value: 'project', label: 'Dự án' },
+  { value: 'task', label: 'Công việc' },
+  { value: 'timesheet', label: 'Bảng chấm công' },
+  { value: 'approval_request', label: 'Phê duyệt' },
+];
+
+const ACTION_LABELS: Record<string, string> = {
+  'project.created': 'đã tạo dự án',
+  'project.updated': 'đã cập nhật dự án',
+  'project.archived': 'đã lưu trữ dự án',
+  'project.restored': 'đã khôi phục dự án',
+  'project.manager_changed': 'đã đổi quản lý dự án',
+  'project.member_added': 'đã thêm thành viên vào dự án',
+  'project.member_removed': 'đã gỡ thành viên khỏi dự án',
+  'task.created': 'đã tạo công việc',
+  'task.updated': 'đã cập nhật công việc',
+  'task.assigned': 'đã giao công việc',
+  'task.review_requested': 'đã gửi duyệt công việc',
+  'task.completed': 'đã hoàn thành công việc',
+  'timesheet.submitted': 'đã gửi duyệt bảng chấm công',
+  'approval_request.created': 'đã tạo yêu cầu phê duyệt cho',
+  'approval_request.approved': 'đã phê duyệt',
+  'approval_request.rejected': 'đã từ chối',
+};
+
+export function formatActivityAction(entry: Pick<ActivityLog, 'type' | 'action'>): string {
+  const key = `${entry.type}.${entry.action}`;
+  return ACTION_LABELS[key] ?? `đã thực hiện ${entry.type}.${entry.action}`;
+}
+
+export function resolveActivityActor(actor: ActivityActor, nameOf: (id?: string | null) => string): string {
+  if (actor.type === 'system') return 'Hệ thống';
+  const label = actor.label?.trim();
+  if (label) return label;
+  const username = actor.username?.trim();
+  if (username) return username;
+  return nameOf(actor.id);
+}
+
+export function resolveActivityLink(
+  entry: Pick<ActivityLog, 'target'>,
+  projectId: string,
+  canReadAllTimesheets: boolean,
+): string | null {
+  const target = entry.target;
+  if (!target?.id) return null;
+  switch (target.type) {
+    case 'task':
+      return `/tasks/${encodeURIComponent(target.id)}`;
+    case 'project':
+      return `/projects/${encodeURIComponent(target.id)}`;
+    case 'timesheet':
+      return canReadAllTimesheets
+        ? `/timesheet-review/${encodeURIComponent(target.id)}`
+        : `/projects/${encodeURIComponent(projectId)}/time`;
+    case 'approval_request':
+    case 'approval':
+      return `/approvals/${encodeURIComponent(target.id)}`;
+    default:
+      return null;
+  }
+}

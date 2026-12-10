@@ -14,6 +14,13 @@ export const PRIORITY_LABEL: Record<TaskPriority, string> = {
   urgent: 'Khẩn cấp',
 };
 
+export const PRIORITY_TONE: Record<TaskPriority, 'neutral' | 'info' | 'warning' | 'danger'> = {
+  low: 'neutral',
+  medium: 'info',
+  high: 'warning',
+  urgent: 'danger',
+};
+
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Đang hoạt động', archived: 'Đã lưu trữ' };
 
 export const TIMESHEET_STATUS_LABEL: Record<TimesheetStatus, string> = {

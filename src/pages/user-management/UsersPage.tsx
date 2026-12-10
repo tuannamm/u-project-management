@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { authorizationApi } from '../../api/authorizationApi';
-import { errorMessage } from '../../api/errorMessage';
 import { identityApi, type UserAccount } from '../../api/identityApi';
+import { Alert } from '../../components/kit/Alert';
+import { Avatar } from '../../components/kit/Avatar';
+import { Button } from '../../components/kit/Button';
+import { Card } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
+import { EmptyState } from '../../components/kit/EmptyState';
+import { Input } from '../../components/kit/Field';
+import { CursorPagination } from '../../components/kit/Pagination';
+import { IconPlus, IconSearch, IconUser } from '../../components/kit/icons';
+import { LinkButton } from '../../components/resource/LinkButton';
+import { StatusBadge } from '../../components/resource/StatusBadge';
+import { useLoad } from '../../hooks/useLoad';
 import { Can, usePermissions } from '../../permissions/PermissionsProvider';
+import '../resource/project/resource-pages.css';
+import './user-management.css';
 
 const PAGE_SIZE = 10;
 
 type RoleMap = Record<string, string | undefined>;
+
+const fullName = (user: UserAccount) => [user.lastName, user.firstName].filter(Boolean).join(' ');
 
 /** Danh sách user (users:read): tìm kiếm, phân trang, role của từng dòng. */
 export function UsersPage() {
@@ -19,92 +33,169 @@ export function UsersPage() {
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
-  const [users, setUsers] = useState<UserAccount[] | null>(null);
   const [roles, setRoles] = useState<RoleMap>({});
-  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    setUsers(null);
-    try {
-      const page = await identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined });
-      setUsers(page.items);
-      // Danh sách của Keycloak không kèm role nên tra từng dòng (cần roles:read); lỗi một dòng không làm hỏng cả trang.
-      if (!canReadRoles) return;
-      const found = await Promise.allSettled(page.items.map((user) => authz.getUserRole(user.userId)));
+  const load = useCallback(
+    () => identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined }),
+    [identity, offset, search],
+  );
+  const { data, error, loading, reload } = useLoad(load);
+
+  useEffect(() => {
+    // Danh sách của Keycloak không kèm role nên tra từng dòng (cần roles:read); lỗi một dòng không làm hỏng cả trang.
+    if (!canReadRoles || !data) return;
+    let active = true;
+    void Promise.allSettled(data.items.map((user) => authz.getUserRole(user.userId))).then((found) => {
+      if (!active) return;
       setRoles(
         Object.fromEntries(
-          page.items.map((user, index) => {
+          data.items.map((user, index) => {
             const result = found[index];
             return [user.userId, result.status === 'fulfilled' ? result.value.role.name : undefined];
           }),
         ),
       );
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-  }, [identity, authz, canReadRoles, offset, search]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [authz, canReadRoles, data]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  function submitSearch(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     setOffset(0);
     setSearch(draft.trim());
   }
 
+  function clearSearch() {
+    setDraft('');
+    setSearch('');
+    setOffset(0);
+  }
+
+  const users = data?.items ?? [];
+
+  const emptyNode =
+    search || offset > 0 ? (
+      <EmptyState
+        icon={<IconSearch />}
+        title="Không tìm thấy người dùng phù hợp"
+        action={
+          <Button variant="secondary" size="sm" onClick={clearSearch}>
+            {search ? 'Xóa tìm kiếm' : 'Về trang đầu'}
+          </Button>
+        }
+      >
+        Thử từ khóa khác hoặc xem lại danh sách từ đầu.
+      </EmptyState>
+    ) : (
+      <EmptyState
+        icon={<IconUser />}
+        title="Chưa có người dùng nào"
+        action={
+          <Can permission="users:write">
+            <LinkButton to="/user-management/users/new" size="sm">
+              <IconPlus aria-hidden="true" />
+              Thêm người dùng đầu tiên
+            </LinkButton>
+          </Can>
+        }
+      >
+        Tài khoản mới sẽ hiển thị tại đây.
+      </EmptyState>
+    );
+
   return (
-    <section>
-      <div className="row">
-        <h2>Người dùng</h2>
-        <Can permission="users:write">
-          <Link className="btn primary" to="/user-management/users/new">
-            Tạo người dùng
-          </Link>
-        </Can>
-      </div>
-      <form className="row" onSubmit={submitSearch} role="search">
-        <input
-          aria-label="Tìm người dùng"
-          placeholder="Tên đăng nhập, email…"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit" className="btn">
-          Tìm
-        </button>
+    <Card>
+      <form className="pm-toolbar" role="search" onSubmit={submit}>
+        <div className="pm-toolbar__search">
+          <IconSearch aria-hidden="true" />
+          <Input
+            aria-label="Tìm người dùng"
+            placeholder="Tên đăng nhập, email…"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </div>
+        <div className="pm-toolbar__actions">
+          <Button type="submit" variant="secondary">
+            Tìm kiếm
+          </Button>
+          {(search || draft) && (
+            <Button variant="ghost" onClick={clearSearch}>
+              Xóa bộ lọc
+            </Button>
+          )}
+        </div>
       </form>
+
       {error && (
-        <p role="alert">
-          {error}{' '}
-          <button type="button" className="btn" onClick={() => void load()}>
-            Thử lại
-          </button>
-        </p>
+        <div className="pm-alert-wrap">
+          <Alert
+            tone="err"
+            title="Không tải được danh sách người dùng"
+            action={
+              <Button variant="secondary" size="sm" onClick={reload}>
+                Thử lại
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        </div>
       )}
-      {!error && users === null && <p role="status">Đang tải…</p>}
-      {users && <DataTable caption="Danh sách người dùng" rows={users} rowKey={user => user.userId} empty="Không có người dùng nào." columns={[
-        { key: 'username', header: 'Tên đăng nhập', render: user => <Link to={`/user-management/users/${encodeURIComponent(user.userId)}`}>{user.username}</Link> },
-        { key: 'email', header: 'Email', render: user => user.email || '—' },
-        ...(canReadRoles ? [{ key: 'role', header: 'Vai trò', render: (user: UserAccount) => roles[user.userId] ?? '—' }] : []),
-        { key: 'status', header: 'Trạng thái', render: user => <span className={user.enabled ? 'status active' : 'status'}>{user.enabled ? 'Hoạt động' : 'Đã khóa'}</span> },
-      ]} />}
-      <div className="row">
-        <button type="button" className="btn" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-          Trước
-        </button>
-        <span className="hint">Trang {offset / PAGE_SIZE + 1}</span>
-        <button
-          type="button"
-          className="btn"
-          disabled={!users || users.length < PAGE_SIZE}
-          onClick={() => setOffset(offset + PAGE_SIZE)}
-        >
-          Sau
-        </button>
-      </div>
-    </section>
+
+      {!error && (
+        <DataTable
+          caption="Danh sách người dùng"
+          loading={loading}
+          rows={users}
+          rowKey={(user) => user.userId}
+          empty={emptyNode}
+          columns={[
+            {
+              key: 'username',
+              header: 'Tên đăng nhập',
+              render: (user) => (
+                <span className="pm-user-cell">
+                  <Avatar size="sm" shape="circle" name={fullName(user) || user.username} title="" />
+                  <span>
+                    <Link to={`/user-management/users/${encodeURIComponent(user.userId)}`}>{user.username}</Link>
+                    {fullName(user) && <span className="um-sub">{fullName(user)}</span>}
+                  </span>
+                </span>
+              ),
+            },
+            { key: 'email', header: 'Email', render: (user) => user.email || '—' },
+            ...(canReadRoles
+              ? [{ key: 'role', header: 'Vai trò', render: (user: UserAccount) => roles[user.userId] ?? '—' }]
+              : []),
+            {
+              key: 'status',
+              header: 'Trạng thái',
+              render: (user) => (
+                <StatusBadge tone={user.enabled ? 'success' : 'neutral'} dot>
+                  {user.enabled ? 'Hoạt động' : 'Đã khóa'}
+                </StatusBadge>
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {!error && data && (users.length > 0 || offset > 0) && (
+        <div className="pm-card-foot">
+          <CursorPagination
+            hasPrev={offset > 0}
+            hasNext={users.length >= PAGE_SIZE}
+            loading={loading}
+            pageLabel={`Trang ${offset / PAGE_SIZE + 1}`}
+            summary={`Đang hiển thị ${users.length} người dùng`}
+            onPrev={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            onNext={() => setOffset(offset + PAGE_SIZE)}
+          />
+        </div>
+      )}
+    </Card>
   );
 }

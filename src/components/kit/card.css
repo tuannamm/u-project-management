@@ -1,0 +1,35 @@
+/* ---------- card ---------- */
+.dtx-card {
+  background: var(--dtx-surface);
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-lg);
+  min-width: 0;
+}
+
+.dtx-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--dtx-border);
+}
+
+.dtx-card__title {
+  margin: 0;
+  font-size: var(--dtx-text-base);
+  font-weight: 700;
+}
+
+.dtx-card__action {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+}
+
+.dtx-card__body {
+  padding: 16px;
+}

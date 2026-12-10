@@ -1,0 +1,110 @@
+/* ---------- User management (DIGI-TEXX tokens only) ---------- */
+.um-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.um-identity h1,
+.um-head-text h1 {
+  overflow-wrap: anywhere;
+}
+
+.um-head-text {
+  min-width: 0;
+}
+
+.um-identity .pm-head-badges {
+  margin: 6px 0 0;
+}
+
+.um-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Cột hẹp cho form và thao tác tài khoản. */
+.um-narrow {
+  max-width: 720px;
+}
+
+.um-key {
+  overflow-wrap: anywhere;
+  font-family: var(--dtx-font);
+  font-size: var(--dtx-text-sm);
+}
+
+.um-sub {
+  display: block;
+  color: var(--dtx-fg-muted);
+  font-size: var(--dtx-text-xs);
+}
+
+.um-actions-list {
+  display: grid;
+  gap: 14px;
+}
+
+.um-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.um-action p {
+  margin: 0;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.um-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.um-groups .permission-group {
+  margin: 0;
+  min-width: 0;
+}
+
+.um-groups .permission-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+
+.um-groups .permission-list label {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.um-groups .permission-list label:has(input:disabled) {
+  cursor: default;
+}
+
+.um-groups input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--dtx-primary);
+}
+
+.um-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.um-skeleton {
+  padding: 16px;
+}
+
+/* Khoảng cách tabs theo nhịp của .pm-page. */
+.um-tabs .dtx-tabs {
+  margin: 0 0 16px;
+}

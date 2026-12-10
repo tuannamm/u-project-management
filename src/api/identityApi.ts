@@ -10,6 +10,20 @@ export interface UserAccount {
   emailVerified: boolean;
 }
 
+export interface UserProfile {
+  userId: string;
+  avatarUrl?: string;
+  phoneNumber?: string;
+  timezone?: string;
+  locale?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserDetail extends UserAccount {
+  profile: UserProfile | null;
+}
+
 export interface UserPage {
   items: UserAccount[];
   offset: number;
@@ -36,6 +50,7 @@ const enc = encodeURIComponent;
 /** Bọc các endpoint quản lý user của gateway (xem specs/identity/openapi.yml). Role/permission: authorizationApi. */
 export function identityApi(api: ApiClient) {
   return {
+    getMe: () => api.get<UserDetail>('/me'),
     listUsers({ offset, limit, search }: ListUsersParams) {
       const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
       if (search) query.set('search', search);

@@ -1,0 +1,76 @@
+/* ---------- date picker ---------- */
+.dtx-date { position: relative; display: block; min-width: 0; }
+.dtx-date .dtx-input { padding-right: 44px; font-variant-numeric: tabular-nums; }
+.dtx-date--sm .dtx-input { height: 32px; padding-right: 36px; font-size: var(--dtx-text-xs); }
+@media (any-pointer: coarse) { .dtx-date .dtx-input { font-size: 16px; } }
+.dtx-date__btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dtx-radius-sm);
+  background: none;
+  color: var(--dtx-fg-muted);
+  cursor: pointer;
+}
+.dtx-date--sm .dtx-date__btn { width: 24px; }
+.dtx-date__btn:hover:not(:disabled) { background: var(--dtx-hover); color: var(--dtx-fg); }
+.dtx-date__btn:disabled { opacity: .5; cursor: not-allowed; }
+.dtx-date__btn svg { width: 16px; height: 16px; }
+.dtx-date__popup { width: 296px; min-width: 0; max-height: none; padding: 8px; }
+.dtx-range__icon { width: 16px; height: 16px; flex: none; color: var(--dtx-fg-muted); }
+.dtx-select-trigger[aria-invalid="true"] { border-color: var(--dtx-tone-err); }
+.dtx-cal__hint { align-self: center; padding-right: 8px; font-size: var(--dtx-text-xs); color: var(--dtx-fg-muted); }
+
+.dtx-cal { display: grid; gap: 4px; }
+.dtx-cal__head { display: flex; align-items: center; gap: 4px; }
+.dtx-cal__title { flex: 1; text-align: center; font-size: var(--dtx-text-sm); font-weight: 500; }
+.dtx-cal__nav {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dtx-radius-sm);
+  background: none;
+  color: var(--dtx-fg);
+  cursor: pointer;
+}
+.dtx-cal__nav:hover:not(:disabled) { background: var(--dtx-hover); }
+.dtx-cal__nav:disabled { opacity: .35; cursor: not-allowed; }
+.dtx-cal__nav svg { width: 16px; height: 16px; }
+.dtx-cal table { width: 100%; border-collapse: separate; border-spacing: 0 2px; table-layout: fixed; }
+.dtx-cal th { height: 28px; font-size: 11px; font-weight: 500; color: var(--dtx-fg-muted); border-bottom: 0; text-align: center; }
+.dtx-cal td { padding: 0 1px; text-align: center; border-bottom: 0; }
+.dtx-cal td[data-range] { background: var(--dtx-range-bg); }
+.dtx-cal table[data-preview] td[data-range] { background: var(--dtx-range-preview-bg); }
+.dtx-cal td[data-range="start"] { border-top-left-radius: var(--dtx-radius-sm); border-bottom-left-radius: var(--dtx-radius-sm); }
+.dtx-cal td[data-range="end"] { border-top-right-radius: var(--dtx-radius-sm); border-bottom-right-radius: var(--dtx-radius-sm); }
+.dtx-cal__day {
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dtx-radius-sm);
+  background: none;
+  cursor: pointer;
+  font: 400 var(--dtx-text-sm) var(--dtx-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--dtx-fg);
+}
+.dtx-cal__day:hover:not(:disabled) { background: var(--dtx-hover); }
+.dtx-cal__day[data-outside] { color: var(--dtx-fg-muted); }
+.dtx-cal__day[aria-current="date"] { font-weight: 700; box-shadow: inset 0 0 0 1px var(--dtx-primary); }
+.dtx-cal td[aria-selected="true"]:not([data-range="mid"]) > .dtx-cal__day {
+  background: var(--dtx-primary-strong);
+  color: var(--dtx-on-primary);
+  font-weight: 500;
+}
+.dtx-cal__day:disabled { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
+.dtx-cal__foot { display: flex; justify-content: space-between; margin: 4px -8px -8px; padding: 4px; border-top: 1px solid var(--dtx-border); }

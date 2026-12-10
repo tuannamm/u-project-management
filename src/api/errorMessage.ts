@@ -25,6 +25,8 @@ const CODE_MESSAGES: Record<string, string> = {
   MEMBER_HAS_TASKS: 'Thành viên còn công việc chưa hoàn thành, hãy chọn người nhận thay.',
   MANAGER_NOT_REMOVABLE: 'Không thể gỡ quản lý dự án. Hãy đổi quản lý trước.',
   INVALID_TRANSITION: 'Không thể chuyển sang trạng thái này.',
+  APPROVAL_PENDING: 'Công việc đang chờ phê duyệt, không thể đổi trạng thái thủ công.',
+  SENIOR_MANAGER_NOT_ALLOWED: 'Quản lý cấp cao không thể trở thành quản lý hoặc thành viên dự án.',
   DAILY_LIMIT_EXCEEDED: 'Tổng thời gian trong một ngày không được vượt quá 24 giờ.',
   TIMESHEET_LOCKED: 'Tuần này đã được gửi hoặc duyệt nên không thể sửa. Hãy nhờ người duyệt mở lại.',
   IDEMPOTENCY_KEY_USED: 'Yêu cầu trước đó đã được xử lý và bản tạo ra đã bị xóa. Hãy bấm tạo lại.',
@@ -37,14 +39,26 @@ const CODE_MESSAGES: Record<string, string> = {
   FUTURE_WORK_DATE: 'Không thể chấm công cho ngày trong tương lai.',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   SELF_APPROVAL_FORBIDDEN: 'Bạn không thể duyệt bảng chấm công của chính mình.',
+  APPROVAL_NOT_FOUND: 'Không tìm thấy yêu cầu phê duyệt.',
+  ALREADY_DECIDED: 'Yêu cầu phê duyệt này đã được xử lý trước đó.',
+  APPROVAL_PRECHECK_REJECTED: 'Không thể phê duyệt do chưa đáp ứng điều kiện kiểm tra trước.',
+  BUDGET_EXCEEDED: 'Vượt quá ngân sách giờ của dự án.',
+  NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo.',
+  DEPENDENCY_UNAVAILABLE: 'Dịch vụ liên quan tạm thời không khả dụng, vui lòng thử lại.',
+  // w-identity
+  ACCOUNT_CONFLICT: 'Tên đăng nhập hoặc email đã được sử dụng.',
+  ACCOUNT_CREATED_PASSWORD_FAILED: 'Đã tạo người dùng nhưng chưa đặt được mật khẩu ban đầu. Đừng tạo lại, hãy gửi email đặt lại mật khẩu.',
+  ACCOUNT_DISABLED_SESSION_FAILED: 'Đã khóa tài khoản nhưng chưa đăng xuất được các phiên đang mở.',
+  OPERATION_UNCERTAIN: 'Chưa rõ thao tác đã hoàn tất hay chưa. Hãy tải lại và kiểm tra trước khi thử lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.',
 };
 
 /** Thông báo tiếng Việt cho lỗi API; không lộ chi tiết nội bộ. */
 export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return 'Có lỗi xảy ra.';
-  if (error.retryable) return 'Lỗi tạm thời, vui lòng thử lại.';
+  // Mã nghiệp vụ trước: vài mã đi kèm 502/503 và "thử lại" chung chung sẽ sai (vd. tài khoản đã được tạo).
   if (error.code && CODE_MESSAGES[error.code]) return CODE_MESSAGES[error.code];
+  if (error.retryable) return 'Lỗi tạm thời, vui lòng thử lại.';
   switch (error.status) {
     case 400:
       return 'Dữ liệu không hợp lệ.';

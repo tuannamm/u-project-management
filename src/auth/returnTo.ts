@@ -2,7 +2,7 @@
 // Giá trị này đi qua sessionStorage (do mã của mình ghi), nhưng vẫn kiểm tra như dữ liệu không tin cậy
 // để không thể biến thành open redirect.
 const KEY = 'pm.return-to';
-const DEFAULT_PATH = '/app';
+const DEFAULT_PATH = '/dashboard';
 
 /** Chỉ nhận đường dẫn nội bộ (bắt đầu bằng một "/"); mọi thứ khác về trang mặc định. */
 export function safeReturnTo(path: unknown): string {

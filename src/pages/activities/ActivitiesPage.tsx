@@ -33,7 +33,7 @@ import {
 } from './activityQuery';
 import './activities.css';
 
-/** Nhật ký hoạt động toàn hệ thống (GET /activities, activities:read-all), phân trang theo con trỏ. */
+/** Nhật ký hoạt động toàn hệ thống (GET /activities, activities:read hoặc activities:read-all), phân trang theo con trỏ. */
 export function ActivitiesPage() {
   const { api, can } = usePermissions();
   const activity = useMemo(() => activityApi(api), [api]);

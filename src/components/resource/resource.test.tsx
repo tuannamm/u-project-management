@@ -15,8 +15,8 @@ const task = (over: Partial<Task> = {}): Task => ({
 describe('permission-gated navigation', () => {
   const labels = (permissions: string[]) => navEntries((p) => permissions.includes(p)).map((e) => e.label);
 
-  it('gives everyone Dự án, Công việc của tôi, Chấm công, Phê duyệt', () => {
-    expect(labels([])).toEqual(['Dự án', 'Công việc của tôi', 'Chấm công', 'Phê duyệt']);
+  it('gives everyone Tổng quan first, then Dự án, Công việc của tôi, Chấm công, Phê duyệt', () => {
+    expect(labels([])).toEqual(['Tổng quan', 'Dự án', 'Công việc của tôi', 'Chấm công', 'Phê duyệt']);
   });
 
   it('shows "Duyệt chấm công" only with timesheets:read-all', () => {
@@ -24,8 +24,9 @@ describe('permission-gated navigation', () => {
     expect(labels(['timesheets:read-all'])).toContain('Duyệt chấm công');
   });
 
-  it('shows "Hoạt động" only with activities:read-all', () => {
+  it('shows "Hoạt động" with activities:read or activities:read-all', () => {
     expect(labels([])).not.toContain('Hoạt động');
+    expect(labels(['activities:read'])).toContain('Hoạt động');
     expect(labels(['activities:read-all'])).toContain('Hoạt động');
   });
 
@@ -37,6 +38,8 @@ describe('permission-gated navigation', () => {
       { permissions: ['timesheets:read-all', 'activities:read-all', 'users:read'], api: fakeApi({}).api },
     );
     render(element);
+    expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('href', '/dashboard');
     expect(screen.getByRole('link', { name: 'Phê duyệt' })).toHaveAttribute('href', '/approvals');
     expect(screen.getByRole('link', { name: 'Duyệt chấm công' })).toHaveAttribute('href', '/timesheet-review');
     expect(screen.getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');

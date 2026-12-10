@@ -58,11 +58,14 @@ async function renderPage(permissions: string[], handlers: Parameters<typeof fak
 }
 
 describe('buildActivityParams', () => {
-  it('bỏ bộ lọc rỗng', () => {
-    expect(JSON.parse(JSON.stringify(buildActivityParams(EMPTY_FILTERS)))).toEqual({ limit: 20 });
+  it('bỏ bộ lọc rỗng và luôn chỉ định kind defined', () => {
+    expect(JSON.parse(JSON.stringify(buildActivityParams(EMPTY_FILTERS)))).toEqual({
+      kind: 'defined',
+      limit: 20,
+    });
   });
 
-  it('gửi đủ bộ lọc, con trỏ và mốc ngày theo giờ địa phương', () => {
+  it('gửi đủ bộ lọc, kind defined, con trỏ và mốc ngày theo giờ địa phương', () => {
     const params = buildActivityParams(
       { type: 'task', projectId: 'p1', actorId: 'u1', from: '2026-04-01', to: '2026-04-02' },
       'cur',
@@ -71,6 +74,7 @@ describe('buildActivityParams', () => {
       type: 'task',
       projectId: 'p1',
       actorId: 'u1',
+      kind: 'defined',
       from: new Date(2026, 3, 1).toISOString(),
       to: new Date(2026, 3, 2, 23, 59, 59, 999).toISOString(),
       limit: 20,
@@ -116,23 +120,33 @@ describe('định dạng hoạt động', () => {
 });
 
 describe('ActivitiesPage', () => {
-  it('thiếu activities:read-all thì hiện trang từ chối và không gọi API', async () => {
+  it('thiếu activities:read và activities:read-all thì hiện trang từ chối và không gọi API', async () => {
     const fake = await renderPage([], {});
     expect(screen.queryByRole('heading', { name: 'Hoạt động' })).not.toBeInTheDocument();
     expect(screen.getByText(/không có quyền/i)).toBeInTheDocument();
     expect(fake.calls).toHaveLength(0);
   });
 
+  it('cho phép truy cập với activities:read và chỉ tải hoạt động defined', async () => {
+    const fake = await renderPage(['activities:read'], {
+      'GET /activities?kind=defined&limit=20': () => page([entry()]),
+    });
+    expect(screen.getByRole('heading', { name: 'Hoạt động' })).toBeInTheDocument();
+    expect(screen.getByText('Trần Anh')).toBeInTheDocument();
+    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
+  });
+
   it('hiển thị tên người thực hiện và đi tới trang sau bằng con trỏ', async () => {
     const fake = await renderPage(['activities:read-all'], {
-      'GET /activities?limit=20': () => page([entry()], 'next1'),
-      'GET /activities?limit=20&cursor=next1': () => page([entry({ id: 'a2' })]),
+      'GET /activities?kind=defined&limit=20': () => page([entry()], 'next1'),
+      'GET /activities?kind=defined&limit=20&cursor=next1': () => page([entry({ id: 'a2' })]),
     });
     expect(screen.getByText('Trần Anh')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Viết báo cáo' })).toHaveAttribute('href', '/tasks/t1');
     await click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(screen.getByText('Trang 2')).toBeInTheDocument();
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?limit=20&cursor=next1');
+    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
+    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20&cursor=next1');
   });
 
   it('tải thêm dự án cho bộ lọc theo con trỏ', async () => {
@@ -148,7 +162,7 @@ describe('ActivitiesPage', () => {
     await click(screen.getByRole('combobox', { name: 'Dự án' }));
     expect(screen.getByRole('option', { name: /Dự án p1$/ })).toBeInTheDocument();
     await click(screen.getByRole('option', { name: /Dự án p101/ }));
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?projectId=p101&limit=20');
+    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?projectId=p101&kind=defined&limit=20');
   });
 
   it('hiện trạng thái rỗng', async () => {
@@ -168,4 +182,10 @@ describe('ActivitiesPage', () => {
     await click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(screen.getByText('Chưa có hoạt động nào')).toBeInTheDocument();
   });
+});
+
+it('has a Vietnamese label for every activity type', () => {
+  ['project', 'task', 'timesheet', 'time_entry', 'approval_request', 'user'].forEach((type) =>
+    expect(typeLabel(type)).not.toBe(type),
+  );
 });

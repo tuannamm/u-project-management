@@ -75,6 +75,22 @@ describe('AppShell', () => {
     mockGetToken.mockResolvedValue('test-token');
   });
 
+  it('renders plain app title without company logo in sidebar and mobile drawer', async () => {
+    renderShell(['activities:read-all']);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const sidebar = screen.getByRole('complementary', { name: 'Thanh bên' });
+    const brandLink = within(sidebar).getByRole('link', { name: 'Quản lý dự án' });
+    expect(brandLink).toHaveAttribute('href', '/dashboard');
+    expect(brandLink.querySelector('img')).toBeNull();
+    expect(screen.queryByRole('img', { name: /DIGI-TEXX/i })).not.toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Menu điều hướng' });
+    const drawerBrandLink = within(dialog).getByRole('link', { name: 'Quản lý dự án' });
+    expect(drawerBrandLink).toHaveAttribute('href', '/dashboard');
+    expect(drawerBrandLink.querySelector('img')).toBeNull();
+  });
+
   it('renders skip-to-content link, breadcrumb, user name from /me, and logout', async () => {
     renderShell([]);
     expect(screen.getByRole('link', { name: 'Chuyển tới nội dung chính' })).toHaveAttribute('href', '#main-content');
@@ -118,6 +134,15 @@ describe('AppShell', () => {
     expect(within(nav).getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');
     expect(within(nav).getByRole('link', { name: 'Duyệt chấm công' })).toHaveAttribute('href', '/timesheet-review');
     expect(within(nav).getByRole('link', { name: 'Quản lý người dùng' })).toHaveAttribute('href', '/user-management');
+  });
+
+  it('shows Hoạt động when granted activities:read without activities:read-all', async () => {
+    renderShell(['activities:read']);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');
+    expect(within(nav).queryByRole('link', { name: 'Duyệt chấm công' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
   });
 
   it('wires notification bell unread badge from GET /notifications/unread-count', async () => {

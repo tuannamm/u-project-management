@@ -21,24 +21,24 @@ describe('returnTo', () => {
     '/callback?x=1',
     '/a\nb',
     `/${'a'.repeat(3000)}`,
-  ])('falls back to /app for the unsafe value %p (no open redirect)', (value) => {
-    expect(safeReturnTo(value)).toBe('/app');
+  ])('falls back to /dashboard for the unsafe value %p (no open redirect)', (value) => {
+    expect(safeReturnTo(value)).toBe('/dashboard');
   });
 
   it('is read once and then forgotten', () => {
     saveReturnTo('/app/projects');
     expect(takeReturnTo()).toBe('/app/projects');
-    expect(takeReturnTo()).toBe('/app');
+    expect(takeReturnTo()).toBe('/dashboard');
   });
 
   it('sanitises a tampered stored value', () => {
     sessionStorage.setItem('pm.return-to', 'https://evil.example');
-    expect(takeReturnTo()).toBe('/app');
+    expect(takeReturnTo()).toBe('/dashboard');
   });
 
   it('can be cleared', () => {
     saveReturnTo('/app/x');
     clearReturnTo();
-    expect(takeReturnTo()).toBe('/app');
+    expect(takeReturnTo()).toBe('/dashboard');
   });
 });

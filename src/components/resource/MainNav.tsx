@@ -7,11 +7,13 @@ import {
   IconClipboardCheck,
   IconClock,
   IconFolderKanban,
+  IconLayoutDashboard,
   IconStamp,
   IconUsers,
 } from '../kit/icons';
 
 export type NavIconKey =
+  | 'dashboard'
   | 'projects'
   | 'my-tasks'
   | 'timesheet'
@@ -28,6 +30,7 @@ export interface NavEntry {
 }
 
 const ICONS: Record<NavIconKey, ReactNode> = {
+  dashboard: <IconLayoutDashboard aria-hidden="true" />,
   projects: <IconFolderKanban aria-hidden="true" />,
   'my-tasks': <IconCheckSquare aria-hidden="true" />,
   timesheet: <IconClock aria-hidden="true" />,
@@ -39,13 +42,14 @@ const ICONS: Record<NavIconKey, ReactNode> = {
 
 /**
  * Menu chính theo quyền (chỉ ẩn/hiện; gateway mới chặn thật).
- * - Mọi người: Dự án, Công việc của tôi, Chấm công, Phê duyệt.
+ * - Mọi người: Tổng quan, Dự án, Công việc của tôi, Chấm công, Phê duyệt.
  * - Duyệt chấm công: timesheets:read-all.
- * - Hoạt động: activities:read-all.
+ * - Hoạt động: activities:read hoặc activities:read-all.
  * - Quản lý người dùng: users:read hoặc roles:read.
  */
 export function navEntries(can: (permission: string) => boolean): NavEntry[] {
   return [
+    { to: '/dashboard', label: 'Tổng quan', group: 'workspace', icon: 'dashboard' },
     { to: '/projects', label: 'Dự án', group: 'workspace', icon: 'projects' },
     { to: '/my-tasks', label: 'Công việc của tôi', group: 'workspace', icon: 'my-tasks' },
     { to: '/timesheet', label: 'Chấm công', group: 'workspace', icon: 'timesheet' },
@@ -53,7 +57,7 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
     ...(can('timesheets:read-all')
       ? [{ to: '/timesheet-review', label: 'Duyệt chấm công', group: 'workspace' as const, icon: 'timesheet-review' as const }]
       : []),
-    ...(can('activities:read-all')
+    ...(can('activities:read') || can('activities:read-all')
       ? [{ to: '/activities', label: 'Hoạt động', group: 'admin' as const, icon: 'activities' as const }]
       : []),
     ...(can('users:read') || can('roles:read')

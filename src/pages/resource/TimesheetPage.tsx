@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type Project, type Task } from '../../api/resourceApi';
@@ -23,8 +23,13 @@ export function TimesheetPage() {
   const me = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);
   const sheets = useMemo(() => timesheetApi(api), [api]);
-  const [projectId, setProjectId] = useState('');
-  const [week, setWeek] = useState(() => weekStartOf(today()));
+  const [searchParams] = useSearchParams();
+  const initialProjectId = searchParams.get('projectId') ?? '';
+  const weekParam = searchParams.get('week');
+  const [projectId, setProjectId] = useState(initialProjectId);
+  const [week, setWeek] = useState(() =>
+    weekStartOf(weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam) ? weekParam : today()),
+  );
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);

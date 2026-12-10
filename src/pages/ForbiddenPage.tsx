@@ -5,7 +5,7 @@ export function ForbiddenPage() {
     <section className="card">
       <h1>Không có quyền truy cập</h1>
       <p>Tài khoản của bạn chưa được cấp quyền cho nội dung này.</p>
-      <Link className="btn" to="/app">
+      <Link className="btn" to="/dashboard">
         Về trang chính
       </Link>
     </section>

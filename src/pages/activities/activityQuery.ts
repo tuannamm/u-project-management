@@ -25,6 +25,7 @@ export function buildActivityParams(f: ActivityFilters, cursor?: string): ListAc
     type: f.type || undefined,
     projectId: f.projectId || undefined,
     actorId: f.actorId || undefined,
+    kind: 'defined',
     from: f.from ? dayBoundary(f.from, '00:00:00.000') : undefined,
     to: f.to ? dayBoundary(f.to, '23:59:59.999') : undefined,
     limit: ACTIVITY_LIMIT,
@@ -34,7 +35,11 @@ export function buildActivityParams(f: ActivityFilters, cursor?: string): ListAc
 
 export const TYPE_OPTIONS: SelectOption[] = [...ACTIVITY_TYPE_OPTIONS, { value: 'user', label: 'Hồ sơ người dùng' }];
 
-export const typeLabel = (type: string) => TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
+// Loại chỉ hiển thị, không có trong bộ lọc.
+const EXTRA_TYPE_LABELS: Record<string, string> = { time_entry: 'Bản ghi chấm công' };
+
+export const typeLabel = (type: string) =>
+  TYPE_OPTIONS.find((option) => option.value === type)?.label ?? EXTRA_TYPE_LABELS[type] ?? type;
 
 const TARGET_NOUNS: Record<string, string> = { project: 'dự án', task: 'công việc', timesheet: 'bảng chấm công' };
 

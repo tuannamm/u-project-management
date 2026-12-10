@@ -61,13 +61,16 @@ export function taskBreadcrumbs(project: { id: string; key: string }, task: { ke
  */
 export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 0 || (parts[0] === 'app' && parts.length === 1)) {
+  if (parts.length === 0 || (parts[0] === 'dashboard' && parts.length === 1)) {
     return [{ label: 'Tổng quan' }];
   }
 
   const [root, second, third] = parts;
+  if (root === 'app') {
+    return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Quyền của tôi' }];
+  }
   if (root === 'projects') {
-    if (!second) return [{ label: 'Tổng quan', to: '/app' }, { label: 'Dự án' }];
+    if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Dự án' }];
     if (second === 'new') return [{ label: 'Dự án', to: '/projects' }, { label: 'Tạo dự án' }];
     const base = `/projects/${second}/tasks`;
     const crumbs: CrumbDef[] = [
@@ -83,29 +86,29 @@ export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   if (root === 'tasks') {
     return second
       ? [{ label: 'Dự án', to: '/projects' }, { label: 'Chi tiết công việc' }]
-      : [{ label: 'Tổng quan', to: '/app' }, { label: 'Công việc' }];
+      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Công việc' }];
   }
 
-  if (root === 'my-tasks') return [{ label: 'Tổng quan', to: '/app' }, { label: 'Công việc của tôi' }];
-  if (root === 'timesheet') return [{ label: 'Tổng quan', to: '/app' }, { label: 'Chấm công' }];
+  if (root === 'my-tasks') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Công việc của tôi' }];
+  if (root === 'timesheet') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Chấm công' }];
 
   if (root === 'timesheet-review') {
     return second
       ? [{ label: 'Duyệt chấm công', to: '/timesheet-review' }, { label: 'Chi tiết bảng chấm công' }]
-      : [{ label: 'Tổng quan', to: '/app' }, { label: 'Duyệt chấm công' }];
+      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Duyệt chấm công' }];
   }
 
   if (root === 'approvals') {
     return second
       ? [{ label: 'Phê duyệt', to: '/approvals' }, { label: 'Chi tiết phê duyệt' }]
-      : [{ label: 'Tổng quan', to: '/app' }, { label: 'Phê duyệt' }];
+      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Phê duyệt' }];
   }
 
-  if (root === 'notifications') return [{ label: 'Tổng quan', to: '/app' }, { label: 'Thông báo' }];
-  if (root === 'activities') return [{ label: 'Tổng quan', to: '/app' }, { label: 'Hoạt động' }];
+  if (root === 'notifications') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Thông báo' }];
+  if (root === 'activities') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Hoạt động' }];
 
   if (root === 'user-management') {
-    if (!second) return [{ label: 'Tổng quan', to: '/app' }, { label: 'Quản lý người dùng' }];
+    if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Quản lý người dùng' }];
     const crumbs: CrumbDef[] = [{ label: 'Quản lý người dùng', to: '/user-management' }];
     if (second === 'users') {
       crumbs.push({ label: 'Người dùng', to: third ? '/user-management/users' : undefined });

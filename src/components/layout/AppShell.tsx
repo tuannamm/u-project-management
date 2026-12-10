@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { sharePending } from '../../api/sharePending';
 import { identityApi, type UserDetail } from '../../api/identityApi';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { useAuth } from '../../auth/AuthProvider';
@@ -9,9 +10,8 @@ import { Avatar } from '../kit/Avatar';
 import { Breadcrumb } from '../kit/Breadcrumb';
 import { Button } from '../kit/Button';
 import { useEscapeLayer } from '../kit/escapeStack';
-import { Logo } from '../kit/Logo';
 import { Menu, type MenuEntry } from '../kit/Menu';
-import { ThemeToggle, useTheme } from '../kit/ThemeProvider';
+import { ThemeToggle } from '../kit/ThemeProvider';
 import {
   IconBell,
   IconChevronDown,
@@ -31,8 +31,7 @@ function resolveUserDisplayName(me: UserDetail | null, authUser: { name?: string
 
 export function AppShell() {
   const { status: authStatus, user, logout } = useAuth();
-  const { status: permStatus, role, api } = usePermissions();
-  const { resolved } = useTheme();
+  const { role, api } = usePermissions();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -52,8 +51,7 @@ export function AppShell() {
       return undefined;
     }
     let active = true;
-    identity
-      .getMe()
+    sharePending(api, 'me', identity.getMe)
       .then((detail) => {
         if (active) setMe(detail);
       })
@@ -63,7 +61,7 @@ export function AppShell() {
     return () => {
       active = false;
     };
-  }, [authStatus, permStatus, identity]);
+  }, [authStatus, api, identity]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -114,8 +112,6 @@ export function AppShell() {
     [activeCrumbDefs, navigate],
   );
 
-  const logoVariant = resolved === 'dark' ? 'horizontal-white' : 'horizontal';
-
   const userMenuItems: MenuEntry[] = [
     {
       type: 'group',
@@ -143,9 +139,8 @@ export function AppShell() {
   ];
 
   const brandBlock = (onNavigate?: () => void) => (
-    <Link to="/app" className="pm-brand" onClick={onNavigate}>
-      <Logo variant={logoVariant} width={132} />
-      <span className="pm-brand__sub">Quản lý dự án</span>
+    <Link to="/dashboard" className="pm-brand" onClick={onNavigate}>
+      <span className="pm-brand__title">Quản lý dự án</span>
     </Link>
   );
 

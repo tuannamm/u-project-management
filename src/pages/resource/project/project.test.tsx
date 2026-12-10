@@ -183,7 +183,7 @@ describe('activityFormat & breadcrumbs', () => {
   });
 
   it('builds real breadcrumb trails for routes and loaded entities', () => {
-    expect(breadcrumbsForPath('/projects')).toEqual([{ label: 'Tổng quan', to: '/app' }, { label: 'Dự án' }]);
+    expect(breadcrumbsForPath('/projects')).toEqual([{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Dự án' }]);
     expect(projectBreadcrumbs({ id: 'p1', key: 'DXPM' }, 'activities')).toEqual([
       { label: 'Dự án', to: '/projects' },
       { label: 'DXPM', to: '/projects/p1/tasks' },

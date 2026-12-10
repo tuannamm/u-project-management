@@ -1,0 +1,461 @@
+/* ---------- Dashboard layout & widgets (DIGI-TEXX tokens only) ---------- */
+.pm-dash-tabs {
+  margin: 0;
+}
+
+.pm-dash-tabs .dtx-tab {
+  cursor: pointer;
+  font-family: var(--dtx-font);
+}
+
+.pm-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.pm-widget {
+  min-width: 0;
+}
+
+.pm-widget--wide {
+  grid-column: 1 / -1;
+}
+
+.pm-widget__card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-widget__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pm-widget__stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pm-widget__asof {
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+  white-space: nowrap;
+}
+
+.pm-widget__link {
+  color: var(--dtx-link);
+  font-size: var(--dtx-text-xs);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pm-widget__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pm-widget__error {
+  min-width: 0;
+}
+
+.pm-widget__skeleton {
+  min-width: 0;
+}
+
+.pm-widget__summary {
+  margin: 0;
+  font-size: var(--dtx-text-sm);
+  color: var(--dtx-fg-muted);
+}
+
+.pm-widget__summary strong {
+  color: var(--dtx-fg);
+}
+
+.pm-stat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-stat-head__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--dtx-fg);
+}
+
+.pm-stat-head__label {
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+}
+
+.pm-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.pm-stat-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pm-stat-cell {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-md);
+  background: var(--dtx-surface-2);
+  min-width: 0;
+}
+
+.pm-stat-cell dt {
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+}
+
+.pm-stat-cell dd {
+  margin: 0;
+  font-size: var(--dtx-text-base);
+  font-weight: 700;
+  color: var(--dtx-fg);
+}
+
+.pm-dash-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-dash-list--compact {
+  gap: 6px;
+}
+
+.pm-dash-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-md);
+  background: var(--dtx-surface-2);
+  min-width: 0;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-dash-list__item--stack {
+  display: grid;
+  gap: 8px;
+}
+
+.pm-dash-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pm-dash-list__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pm-dash-list__title {
+  color: var(--dtx-link);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.pm-dash-list__title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pm-dash-list__meta {
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+}
+
+.pm-split-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pm-subhead {
+  margin: 0 0 8px;
+  font-size: var(--dtx-text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dtx-fg-muted);
+}
+
+.pm-kv-compact {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-kv-compact li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-sm);
+  background: var(--dtx-surface-2);
+}
+
+/* ---------- Budget indicator ---------- */
+.pm-budget-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-budget-ratio {
+  font-size: var(--dtx-text-xs);
+  font-weight: 700;
+  color: var(--dtx-fg);
+}
+
+.pm-budget-meter {
+  position: relative;
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--dtx-surface-2);
+  border: 1px solid var(--dtx-border);
+  overflow: hidden;
+}
+
+.pm-budget-meter__fill {
+  height: 100%;
+  background: var(--dtx-primary);
+  transition: width var(--dtx-dur-base) var(--dtx-ease-standard);
+}
+
+.pm-budget-meter[data-budget-level="ok"] .pm-budget-meter__fill {
+  background: var(--dtx-tone-ok-solid);
+}
+
+.pm-budget-meter[data-budget-level="warn"] .pm-budget-meter__fill {
+  background: var(--dtx-tone-warn-solid);
+}
+
+.pm-budget-meter[data-budget-level="over"] .pm-budget-meter__fill {
+  background: var(--dtx-tone-err-solid);
+}
+
+.pm-budget-meter__warn-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 2px;
+  background: var(--dtx-fg);
+}
+
+/* ---------- PM projects tab ---------- */
+.pm-dash-projects {
+  display: grid;
+  gap: 16px;
+}
+
+.pm-dash-projects__list {
+  display: grid;
+  gap: 16px;
+}
+
+.pm-project-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-project-card__title a {
+  color: var(--dtx-link);
+  text-decoration: none;
+}
+
+.pm-project-card__title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pm-project-card__body {
+  display: grid;
+  gap: 16px;
+}
+
+.pm-project-card__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pm-project-section {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.pm-project-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-project-section__title {
+  font-size: var(--dtx-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dtx-fg-muted);
+}
+
+.pm-project-empty {
+  margin: 0;
+}
+
+.pm-mini-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+}
+
+.pm-mini-counts strong {
+  color: var(--dtx-fg);
+}
+
+.pm-project-trend {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dtx-border);
+  min-width: 0;
+}
+
+.pm-project-trend__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-project-trend__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Top projects bar list ---------- */
+.pm-top-projects {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-top-projects__row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.pm-top-projects__rank {
+  font-size: var(--dtx-text-xs);
+  font-weight: 700;
+  color: var(--dtx-fg-muted);
+  text-align: right;
+}
+
+.pm-top-projects__info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pm-top-projects__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-top-projects__hours {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pm-top-projects__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dtx-surface-2);
+  border: 1px solid var(--dtx-border);
+  overflow: hidden;
+}
+
+.pm-top-projects__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--dtx-primary);
+}
+
+@media (max-width: 960px) {
+  .pm-dash-grid,
+  .pm-project-card__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .pm-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pm-split-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-budget-meter__fill {
+    transition: none;
+  }
+}

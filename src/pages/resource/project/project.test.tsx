@@ -251,6 +251,32 @@ describe('ProjectsPage', () => {
       expect(view.calls.some((c) => c.route.includes('cursor=cur2'))).toBe(true),
     );
   });
+
+  it('offers all four project statuses in filter and renders submitted/completed badges', async () => {
+    const view = renderProjectApp('/projects', [], {
+      'GET /projects*': () => ({
+        items: [
+          makeProject({ id: 'p1', key: 'DX1', status: 'submitted' }),
+          makeProject({ id: 'p2', key: 'DX2', status: 'completed' }),
+        ],
+        pageInfo: { limit: 10, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
+      }),
+    });
+
+    expect(await screen.findByText('Chờ duyệt')).toBeInTheDocument();
+    expect(screen.getByText('Hoàn tất')).toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }));
+    expect(screen.getByRole('option', { name: 'Đang hoạt động' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Chờ duyệt' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Hoàn tất' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Đã lưu trữ' })).toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('option', { name: 'Chờ duyệt' }));
+    await waitFor(() =>
+      expect(view.calls.some((c) => c.route.includes('status=submitted'))).toBe(true),
+    );
+  });
 });
 
 describe('CreateProjectPage', () => {

@@ -21,7 +21,14 @@ export const PRIORITY_TONE: Record<TaskPriority, 'neutral' | 'info' | 'warning' 
   urgent: 'danger',
 };
 
-export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Đang hoạt động', archived: 'Đã lưu trữ' };
+export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
+  active: 'Đang hoạt động',
+  submitted: 'Chờ duyệt',
+  completed: 'Hoàn tất',
+  archived: 'Đã lưu trữ',
+};
+
+export const PROJECT_STATUSES: ProjectStatus[] = ['active', 'submitted', 'completed', 'archived'];
 
 export const TIMESHEET_STATUS_LABEL: Record<TimesheetStatus, string> = {
   draft: 'Nháp',

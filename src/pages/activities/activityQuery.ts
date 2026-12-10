@@ -36,7 +36,7 @@ export const TYPE_OPTIONS: SelectOption[] = [...ACTIVITY_TYPE_OPTIONS, { value: 
 
 export const typeLabel = (type: string) => TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
 
-const TARGET_NOUNS: Record<string, string> = { task: 'công việc', timesheet: 'bảng chấm công' };
+const TARGET_NOUNS: Record<string, string> = { project: 'dự án', task: 'công việc', timesheet: 'bảng chấm công' };
 
 /** Phần mô tả đứng giữa tên người thực hiện và tên đối tượng. */
 export function describeActivity(entry: Pick<ActivityLog, 'type' | 'action' | 'target'>): string {

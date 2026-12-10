@@ -148,7 +148,11 @@ export function ProjectTasksTab() {
       >
         {project.status === 'active'
           ? 'Tạo công việc đầu tiên để bắt đầu theo dõi tiến độ dự án.'
-          : 'Dự án đang lưu trữ nên không thể thêm công việc mới.'}
+          : project.status === 'submitted'
+            ? 'Dự án đang chờ duyệt nên không thể thêm công việc mới.'
+            : project.status === 'completed'
+              ? 'Dự án đã hoàn tất nên không thể thêm công việc mới.'
+              : 'Dự án đang lưu trữ nên không thể thêm công việc mới.'}
       </EmptyState>
     );
 

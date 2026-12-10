@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
+import { ApiError } from '../../../api/apiClient';
 import * as week from '../../../lib/week';
 import { fakeApi, renderWithAccess } from '../../../testUtils';
 import { resourceRoutes } from '../routes';
@@ -21,7 +22,7 @@ function setup(path: string, permissions: string[], handlers: Parameters<typeof 
   return fake;
 }
 const memberHandlers = () => ({
-  'GET /projects?status=active*': () => ({ items: [project], pageInfo }),
+  'GET /projects?limit=100*': () => ({ items: [project], pageInfo }),
   'GET /projects/p1/tasks*': () => ({ items: [task], pageInfo }),
   'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(),
   'POST /me/time-entries': () => entry,
@@ -176,8 +177,8 @@ test('review list requires read-all permission', async () => {
 test('project and task pickers fetch later cursor pages on demand', async () => {
   const fake = setup('/timesheet', [], {
     ...memberHandlers(),
-    'GET /projects?status=active&limit=100': () => ({ items: [], pageInfo: { ...pageInfo, hasNext: true, nextCursor: 'pnext' } }),
-    'GET /projects?status=active&limit=100&cursor=pnext': () => ({ items: [project], pageInfo }),
+    'GET /projects?limit=100': () => ({ items: [], pageInfo: { ...pageInfo, hasNext: true, nextCursor: 'pnext' } }),
+    'GET /projects?limit=100&cursor=pnext': () => ({ items: [project], pageInfo }),
     'GET /projects/p1/tasks?limit=100': () => ({ items: [], pageInfo: { ...pageInfo, hasNext: true, nextCursor: 'tnext' } }),
     'GET /projects/p1/tasks?limit=100&cursor=tnext': () => ({ items: [task], pageInfo }),
   });
@@ -187,4 +188,39 @@ test('project and task pickers fetch later cursor pages on demand', async () => 
   userEvent.click(await screen.findByRole('button', { name: 'Tải thêm công việc' }));
   expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeInTheDocument();
   expect(fake.calls.some(call => call.route.endsWith('cursor=tnext'))).toBe(true);
+});
+
+test.each([
+  ['submitted', 'Chờ duyệt', 'Dự án đang chờ duyệt'],
+  ['completed', 'Hoàn tất', 'Dự án đã hoàn tất'],
+])('lists a %s project read-only with the lock banner and hides archived ones', async (status, label, banner) => {
+  setup('/timesheet', [], {
+    ...memberHandlers(),
+    'GET /projects?limit=100*': () => ({
+      items: [{ ...project, status }, { ...project, id: 'p2', key: 'OLD', status: 'archived' }],
+      pageInfo,
+    }),
+  });
+  await screen.findByRole('option', { name: new RegExp(`PM · Dự án A \\(.*\\)`) });
+  expect(screen.queryByRole('option', { name: /OLD/ })).not.toBeInTheDocument();
+  userEvent.selectOptions(screen.getByLabelText('Dự án'), 'p1');
+  expect(await screen.findByText(banner)).toBeInTheDocument();
+  expect(await screen.findByLabelText('PM-1, 10/03/2026, giờ')).toBeDisabled();
+  expect(screen.queryByText('Chỉ thành viên dự án được ghi giờ của mình.')).not.toBeInTheDocument();
+});
+
+test('a PROJECT_LOCKED write disables the inputs and shows the banner', async () => {
+  setup('/timesheet', [], {
+    ...memberHandlers(),
+    'POST /me/time-entries': () => {
+      throw new ApiError({ status: 409, code: 'PROJECT_LOCKED' });
+    },
+    'GET /projects/p1': () => ({ ...project, status: 'submitted' }),
+  });
+  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  const input = await screen.findByLabelText('PM-1, 10/03/2026, giờ');
+  fireEvent.change(input, { target: { value: '1' } });
+  fireEvent.blur(input);
+  expect(await screen.findByText('Dự án đang chờ duyệt')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText('PM-1, 10/03/2026, giờ')).toBeDisabled());
 });

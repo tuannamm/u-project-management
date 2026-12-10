@@ -13,6 +13,7 @@ import { IconActivity, IconRefresh } from '../../../components/kit/icons';
 import { fullTime, isoTime, relativeTime } from '../../../components/kit/time';
 import { useLoad } from '../../../hooks/useLoad';
 import { useUserNames } from '../../../hooks/useUserNames';
+import { typeLabel } from '../../activities/activityQuery';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { useProject } from '../projectContext';
 import {
@@ -190,7 +191,7 @@ export function ProjectActivitiesTab() {
                         {relativeTime(entry.occurredAt)}
                       </time>
                       <Badge size="sm" tone="neutral">
-                        {entry.type}
+                        {typeLabel(entry.type)}
                       </Badge>
                     </div>
                   </div>

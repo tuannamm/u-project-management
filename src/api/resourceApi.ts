@@ -17,8 +17,113 @@ export interface ProjectTaskCounts {
   done: number;
 }
 
-export type ProjectStatus = 'active' | 'archived';
+export type ProjectStatus = 'active' | 'submitted' | 'completed' | 'archived';
 export type ProjectRole = 'manager' | 'member';
+
+export type ProjectDecisionReasonCode = 'SETTLEMENT_FAILED' | 'APPROVAL_REJECTED' | 'APPROVAL_EXPIRED' | 'SELF_APPROVAL_NOT_ALLOWED';
+
+export interface ProjectDecision {
+  /** userId, hoặc 'system:<job>' khi hệ thống tự từ chối. */
+  by: string;
+  /** null = một người đưa ra quyết định. */
+  reasonCode?: ProjectDecisionReasonCode | null;
+  /** Vòng của quyết định, nếu server lưu. */
+  reviewRound?: number;
+  at: string;
+  note?: string;
+  decision: 'approved' | 'rejected';
+}
+
+export type ProjectReadinessReason =
+  | { code: 'NO_TASKS' }
+  | { code: 'TASK_NOT_DONE'; taskId: string; key: string; status: TaskStatus | string }
+  | { code: 'WEEK_NOT_APPROVED'; weekStart: string; status: TimesheetStatus | string }
+  | { code: 'APPROVAL_PENDING'; subjectType: 'task' | 'timesheet'; subjectId: string; requestId?: string };
+
+export interface ProjectSubmitReadinessResponse {
+  projectId: string;
+  status: ProjectStatus;
+  reviewRound: number;
+  ready: boolean;
+  reasons: ProjectReadinessReason[];
+}
+
+export interface ProjectReviewEntryOriginal {
+  taskId: string;
+  workDate: string;
+  durationMinutes: number;
+}
+
+export interface ProjectReviewEntry extends TimeEntry {
+  taskId: string;
+  weekStart: string;
+  version: number;
+  approval: { approvedAt: string; approvedBy: string; approvedMinutes: number } | null;
+  original: ProjectReviewEntryOriginal | null;
+  addedBySm: boolean;
+  editedBySm: boolean;
+  pendingChange: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
+}
+
+export interface ProjectReviewTotals {
+  totalMinutes: number;
+  byMember: Array<{ userId: string; durationMinutes: number }>;
+  byTask: Array<{ taskId: string; durationMinutes: number }>;
+  byWeek: Array<{ weekStart: string; durationMinutes: number }>;
+}
+
+export interface ProjectReviewBudget {
+  projectId: string;
+  budgetMinutes: number | null;
+  consumedMinutes: number;
+  reservedMinutes: number;
+  pendingSettlementDelta: number;
+  overBudget: boolean;
+  shortfallMinutes: number;
+}
+
+export interface ProjectReviewResponse {
+  project: Project;
+  reviewRound: number;
+  entries: { items: ProjectReviewEntry[]; pageInfo: PageInfo };
+  /** Luôn tính trên toàn dự án, không theo bộ lọc. */
+  totals: ProjectReviewTotals;
+  /** Tổng của bộ lọc hiện tại trên mọi trang. */
+  filteredTotals?: { totalMinutes: number };
+  budget: ProjectReviewBudget;
+}
+
+export interface ProjectReviewCreateEntryInput {
+  reviewRound: number;
+  version: number;
+  taskId: string;
+  workDate: string;
+  durationMinutes: number;
+  note?: string;
+  billable?: boolean;
+}
+
+export interface ProjectReviewUpdateEntryInput {
+  reviewRound: number;
+  version: number;
+  taskId?: string;
+  workDate?: string;
+  durationMinutes?: number;
+  note?: string;
+  billable?: boolean;
+}
+
+export interface ProjectReviewDeleteEntryQuery {
+  version: number;
+  reviewRound: number;
+}
+
+export interface ProjectReviewEntryResult {
+  entry: ProjectReviewEntry;
+  budget: ProjectReviewBudget;
+}
 
 export interface Project {
   id: string;
@@ -26,6 +131,12 @@ export interface Project {
   name: string;
   description?: string;
   status: ProjectStatus;
+  reviewRound?: number;
+  submittedAt?: string | null;
+  submittedBy?: string | null;
+  decision?: ProjectDecision | null;
+  statusBeforeArchive?: 'active' | 'completed' | null;
+  currentApprovalRequestId?: string | null;
   managerId: string;
   memberCount: number;
   startDate?: string;
@@ -254,6 +365,29 @@ export function resourceApi(api: ApiClient) {
     restoreProject: (id: string) => api.post<Project>(`/projects/${enc(id)}/restore`),
     deleteProject: (id: string) => api.delete<null>(`/projects/${enc(id)}`),
     setManager: (id: string, userId: string) => api.put<Project>(`/projects/${enc(id)}/manager`, { userId }),
+    submitReadiness: (id: string) => api.get<ProjectSubmitReadinessResponse>(`/projects/${enc(id)}/submit-readiness`),
+    submitProject: (id: string) => api.post<Project>(`/projects/${enc(id)}/submit`),
+    getProjectReview: (
+      id: string,
+      params: {
+        sort?: 'workDate';
+        order?: 'asc' | 'desc';
+        limit?: number;
+        cursor?: string;
+        anchor?: string;
+        userId?: string;
+        taskId?: string;
+        /** Thứ Hai của tuần (YYYY-MM-DD). Cursor gắn với bộ lọc: đổi bộ lọc phải bỏ cursor. */
+        weekStart?: string;
+        includeDeleted?: boolean;
+      } = {},
+    ) => api.get<ProjectReviewResponse>(`/projects/${enc(id)}/review${toQuery(params)}`),
+    addProjectReviewEntry: (id: string, input: ProjectReviewCreateEntryInput, idempotencyKey?: string) =>
+      api.post<ProjectReviewEntryResult>(`/projects/${enc(id)}/review/entries`, input, { idempotencyKey }),
+    updateProjectReviewEntry: (id: string, entryId: string, patch: ProjectReviewUpdateEntryInput) =>
+      api.patch<ProjectReviewEntryResult>(`/projects/${enc(id)}/review/entries/${enc(entryId)}`, patch),
+    deleteProjectReviewEntry: (id: string, entryId: string, params: ProjectReviewDeleteEntryQuery) =>
+      api.delete<ProjectReviewEntryResult>(`/projects/${enc(id)}/review/entries/${enc(entryId)}${toQuery(params)}`),
 
     // Thành viên
     listMembers: (id: string) => api.get<{ items: ProjectMember[] }>(`/projects/${enc(id)}/members`),

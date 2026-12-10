@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { resourceApi, type Project } from '../../api/resourceApi';
+import { resourceApi, type Project, type ProjectDecisionReasonCode } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
 import { Badge } from '../../components/kit/Badge';
@@ -8,30 +8,48 @@ import { Button } from '../../components/kit/Button';
 import { Card, CardBody } from '../../components/kit/Card';
 import { DatePicker } from '../../components/kit/DatePicker';
 import { Field, Input, Textarea } from '../../components/kit/Field';
+import { IconSend } from '../../components/kit/icons';
 import { KpiCard } from '../../components/kit/KpiCard';
 import { Dialog } from '../../components/kit/Overlays';
 import { Skeleton, SkeletonText } from '../../components/kit/Skeleton';
 import { Tabs, type TabItem } from '../../components/kit/Tabs';
+import { shortTime } from '../../components/kit/time';
 import { projectBreadcrumbs, useBreadcrumbs } from '../../components/layout/breadcrumbs';
 import { ConfirmButton } from '../../components/resource/ConfirmButton';
 import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { LinkButton } from '../../components/resource/LinkButton';
-import { StatusBadge } from '../../components/resource/StatusBadge';
+import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
+import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
 import { UserPicker } from '../../components/resource/UserPicker';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useLoad } from '../../hooks/useLoad';
 import { useMeId } from '../../hooks/useMe';
 import { useUserNames } from '../../hooks/useUserNames';
-import { canManageProject, canSeeProjectTime } from '../../lib/projectPolicy';
+import {
+  canArchiveProject,
+  canDeleteArchivedProject,
+  canManageProject,
+  canSeeProjectTime,
+  canSubmitProject,
+  canViewProjectApproval,
+} from '../../lib/projectPolicy';
 import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { computeProjectBudget, formatHoursValue } from './project/budgetMath';
+import { SubmitProjectDialog } from './project/SubmitProjectDialog';
 import { validateEditProject, type EditProjectFormState } from './project/projectValidation';
 import type { ProjectContext } from './projectContext';
 import './project/resource-pages.css';
 
-type DialogMode = 'edit' | 'manager' | 'addMember' | null;
+type DialogMode = 'edit' | 'manager' | 'addMember' | 'submit' | null;
+
+const DECISION_HINT: Record<ProjectDecisionReasonCode, string> = {
+  SETTLEMENT_FAILED: 'Điều chỉnh giờ chấm công cho vừa ngân sách trước khi nộp lại.',
+  APPROVAL_REJECTED: 'Rà soát lại dự án rồi nộp lại.',
+  APPROVAL_EXPIRED: 'Nộp lại để tạo yêu cầu duyệt mới.',
+  SELF_APPROVAL_NOT_ALLOWED: 'Đổi quản lý dự án sang người không có quyền phê duyệt rồi nộp lại.',
+};
 
 /** Khung chi tiết dự án: tổng quan, ngân sách giờ (chỉ xem), hành động quản trị và các tab. */
 export function ProjectDetailPage() {
@@ -39,6 +57,7 @@ export function ProjectDetailPage() {
   const { api, can } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const { pathname } = useLocation();
+  const meId = useMeId();
   const navigate = useNavigate();
   const base = `/projects/${encodeURIComponent(projectId)}`;
 
@@ -46,7 +65,11 @@ export function ProjectDetailPage() {
   const loadMembers = useCallback(() => resource.listMembers(projectId), [resource, projectId]);
   const project = useLoad(loadProject);
   const members = useLoad(loadMembers);
-  const nameOf = useUserNames([project.data?.managerId]);
+  const nameOf = useUserNames([
+    project.data?.managerId,
+    project.data?.submittedBy,
+    project.data?.decision?.by,
+  ]);
 
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -121,13 +144,40 @@ export function ProjectDetailPage() {
   }
 
   const current = project.data;
+  const isActive = current.status === 'active';
+  const isSubmitted = current.status === 'submitted';
+  const isCompleted = current.status === 'completed';
   const archived = current.status === 'archived';
   const canManageAll = can('projects:manage-all');
   const canManage = canManageProject(can, current);
-  const canDelete = can('projects:delete');
+  const canSubmit = canSubmitProject(can, current);
+  const canReviewLink = can('approvals:decide') && (isSubmitted || isCompleted);
+  const canEditInfo = canManage && isActive;
+  const canAddMember = canManage && isActive;
+  const canChangeManager = canManageAll && isActive;
+  const canArchive = canArchiveProject(can, current);
+  const canRestore = canManageAll && archived;
+  const canDeleteProject = canDeleteArchivedProject(can, current);
+  const hasActions =
+    canSubmit ||
+    canReviewLink ||
+    canEditInfo ||
+    canAddMember ||
+    canChangeManager ||
+    canArchive ||
+    canRestore ||
+    canDeleteProject;
   const showTime = canSeeProjectTime(can, current);
   const managerName = nameOf(current.managerId);
   const budget = computeProjectBudget(current);
+  const decisionOutcome = current.decision?.decision ?? null;
+  const decisionNote = current.decision?.note;
+  // Đang chờ vòng mới thì quyết định hiện có thuộc vòng trước.
+  const decisionRound = current.decision?.reviewRound ?? (current.reviewRound ?? 0) - (isSubmitted ? 1 : 0);
+  const approvalRequestId =
+    isSubmitted && canViewProjectApproval(can, current, meId) ? current.currentApprovalRequestId : null;
+  const decisionReason = current.decision?.reasonCode;
+  const decisionHint = isActive && decisionReason ? DECISION_HINT[decisionReason] : undefined;
 
   const tabs: TabItem[] = [
     { to: `${base}/tasks`, label: 'Công việc' },
@@ -167,9 +217,12 @@ export function ProjectDetailPage() {
         <div>
           <div className="pm-head-badges">
             <Badge tone="brand">{current.key}</Badge>
-            <StatusBadge tone={current.status === 'active' ? 'success' : 'neutral'} dot>
+            <StatusBadge tone={PROJECT_STATUS_TONE[current.status]} dot>
               {PROJECT_STATUS_LABEL[current.status]}
             </StatusBadge>
+            {(current.reviewRound ?? 0) > 0 && (
+              <Badge tone="neutral">Vòng duyệt {current.reviewRound}</Badge>
+            )}
           </div>
           <h1>{current.name}</h1>
           {current.description && <p className="pm-head-desc">{current.description}</p>}
@@ -194,24 +247,39 @@ export function ProjectDetailPage() {
           </div>
         </div>
 
-        {(canManage || canManageAll || canDelete) && (
+        {hasActions && (
           <div className="actions" role="group" aria-label="Thao tác dự án">
-            {canManage && !archived && (
+            {canSubmit && (
+              <Button size="sm" onClick={() => setDialog('submit')}>
+                <IconSend aria-hidden="true" />
+                Nộp dự án
+              </Button>
+            )}
+            {canReviewLink && (
+              <LinkButton
+                to={`${base}/review`}
+                variant={isSubmitted ? 'primary' : 'secondary'}
+                size="sm"
+              >
+                Xem xét dự án
+              </LinkButton>
+            )}
+            {canEditInfo && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
                 Sửa dự án
               </Button>
             )}
-            {canManage && !archived && (
+            {canAddMember && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('addMember')}>
                 Thêm thành viên
               </Button>
             )}
-            {canManageAll && !archived && (
+            {canChangeManager && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('manager')}>
                 Đổi quản lý
               </Button>
             )}
-            {canManageAll && !archived && (
+            {canArchive && (
               <ConfirmButton
                 variant="secondary"
                 confirmLabel="Lưu trữ dự án"
@@ -220,7 +288,7 @@ export function ProjectDetailPage() {
                 Lưu trữ
               </ConfirmButton>
             )}
-            {canManageAll && archived && (
+            {canRestore && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -229,7 +297,7 @@ export function ProjectDetailPage() {
                 Khôi phục
               </Button>
             )}
-            {canDelete && archived && (
+            {canDeleteProject && (
               <ConfirmButton
                 confirmLabel="Xóa vĩnh viễn"
                 onConfirm={() =>
@@ -247,9 +315,55 @@ export function ProjectDetailPage() {
         )}
       </div>
 
-      {archived && (
-        <Alert tone="warn" title="Dự án đã lưu trữ">
-          Dự án đang ở chế độ chỉ xem. Khôi phục dự án để tiếp tục cập nhật công việc hoặc thành viên.
+      {current.status !== 'active' && (
+        <ProjectLockBanner
+          status={current.status}
+          context="project"
+          reviewRound={current.reviewRound}
+          statusBeforeArchive={current.statusBeforeArchive}
+          action={
+            approvalRequestId ? (
+              <LinkButton to={`/approvals/${encodeURIComponent(approvalRequestId)}`} variant="ghost" size="sm">
+                Xem yêu cầu duyệt
+              </LinkButton>
+            ) : undefined
+          }
+        >
+          {isSubmitted && (current.submittedBy || current.submittedAt) && (
+            <div className="pm-review-meta">
+              {current.submittedBy && <span>Người nộp: {nameOf(current.submittedBy)}</span>}
+              {current.submittedAt && <span>Thời gian nộp: {shortTime(current.submittedAt)}</span>}
+            </div>
+          )}
+          {isCompleted && current.decision && (
+            <div className="pm-review-meta">
+              <span>
+                Quyết định gần nhất: Đã phê duyệt
+                {(current.reviewRound ?? 0) > 0 ? ` · Vòng duyệt ${current.reviewRound}` : ''}
+              </span>
+              <span>Người quyết định: {nameOf(current.decision.by)}</span>
+              <span>Thời gian: {shortTime(current.decision.at)}</span>
+              {decisionNote && <span>Ghi chú: {decisionNote}</span>}
+            </div>
+          )}
+        </ProjectLockBanner>
+      )}
+      {current.decision && !isCompleted && decisionOutcome && (
+        <Alert
+          tone={decisionOutcome === 'approved' ? 'ok' : 'err'}
+          title={
+            decisionOutcome === 'approved'
+              ? 'Quyết định xem xét gần nhất: Đã phê duyệt'
+              : 'Quyết định xem xét gần nhất: Đã từ chối'
+          }
+        >
+          <div className="pm-review-meta">
+            {decisionRound > 0 && <span>Vòng duyệt: {decisionRound}</span>}
+            <span>Người quyết định: {nameOf(current.decision.by)}</span>
+            <span>Thời gian: {shortTime(current.decision.at)}</span>
+            {decisionNote && <span>Lý do / ghi chú: {decisionNote}</span>}
+            {decisionHint && <span>Gợi ý: {decisionHint}</span>}
+          </div>
         </Alert>
       )}
       {notice && (
@@ -383,6 +497,21 @@ export function ProjectDetailPage() {
           onDone={() => {
             setDialog(null);
             setNotice('Đã thêm thành viên vào dự án.');
+            reload();
+          }}
+        />
+      )}
+
+      {dialog === 'submit' && (
+        <SubmitProjectDialog
+          open
+          project={current}
+          onOpenChange={(open) => {
+            if (!open) setDialog(null);
+          }}
+          onSubmitted={() => {
+            setDialog(null);
+            setNotice('Đã nộp dự án để Quản lý cấp cao xem xét.');
             reload();
           }}
         />

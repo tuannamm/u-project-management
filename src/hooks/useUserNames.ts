@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { directoryApi } from '../api/directoryApi';
+import { isSystemId, SYSTEM_ACTOR_LABEL } from '../lib/systemActor';
 import { usePermissions } from '../permissions/PermissionsProvider';
 
 /**
@@ -12,7 +13,7 @@ export function useUserNames(ids: Array<string | null | undefined>): (id: string
   const [names, setNames] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
 
-  const wanted = [...new Set(ids.filter((id): id is string => !!id))].filter((id) => !(id in names) && !missing.has(id));
+  const wanted = [...new Set(ids.filter((id): id is string => !!id && !isSystemId(id)))].filter((id) => !(id in names) && !missing.has(id));
   const key = wanted.sort().join(',');
 
   useEffect(() => {
@@ -36,5 +37,9 @@ export function useUserNames(ids: Array<string | null | undefined>): (id: string
     };
   }, [key, directory]);
 
-  return (id) => (id ? (names[id] ?? `${id.slice(0, 8)}…`) : '—');
+  return (id) => {
+    if (!id) return '—';
+    if (isSystemId(id)) return SYSTEM_ACTOR_LABEL;
+    return names[id] ?? `${id.slice(0, 8)}…`;
+  };
 }

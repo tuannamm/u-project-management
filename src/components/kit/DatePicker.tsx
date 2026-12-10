@@ -177,6 +177,8 @@ export type DatePickerProps = {
   value?: string | null;
   defaultValue?: string | null;
   onValueChange?: (value: string | null) => void;
+  /** Ngày gõ đúng định dạng nhưng ngoài min/max, để form tự báo lỗi cụ thể. */
+  onOutOfRange?: (value: string) => void;
   min?: string;
   max?: string;
   format?: string;
@@ -192,6 +194,7 @@ export function DatePicker({
   value,
   defaultValue = null,
   onValueChange,
+  onOutOfRange,
   min,
   max,
   format = DEFAULT_DATE_FORMAT,
@@ -264,6 +267,9 @@ export function DatePicker({
           if (inRange(iso, min, max) && iso !== current) {
             setInner(iso);
             onValueChange?.(iso);
+          } else if (onOutOfRange && iso && iso !== current && !inRange(iso, min, max)) {
+            setInner(iso);
+            onOutOfRange(iso);
           }
         }}
         onBlur={settle}

@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { fakeApi, renderWithAccess } from '../../testUtils';
@@ -70,4 +71,120 @@ it('labels system requesters and automatic decisions', async () => {
   expect(await screen.findByText('Người gửi: Hệ thống')).toBeInTheDocument();
   expect(screen.getByText(/Tự động duyệt/)).toBeInTheDocument();
   expect(fake.calls.some(call => call.route.startsWith('GET /directory/users'))).toBe(false);
+});
+
+it('filters and displays project approvals with link to the review page and formatted BUDGET_EXCEEDED details', async () => {
+  const projectReq = {
+    ...request,
+    id: 'ap-proj',
+    subject: { type: 'project', id: 'p1', label: 'Nộp dự án DXPM (Vòng 1)' },
+  };
+  const fakeList = fakeApi({
+    'GET /approvals?limit=10': () => ({ items: [projectReq], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
+    'GET /approvals?subjectType=project&limit=10': () => ({ items: [projectReq], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
+  });
+  const listView = renderWithAccess(<ApprovalsPage />, { permissions: ['approvals:decide'], api: fakeList.api, path: '/approvals' });
+  const { unmount } = render(listView.element);
+  expect(await screen.findByText('Dự án')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Xem xét dự án' })).toHaveAttribute('href', '/projects/p1/review');
+  userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo loại' }));
+  userEvent.click(screen.getByRole('option', { name: 'Dự án' }));
+  await waitFor(() => expect(fakeList.calls.some(c => c.route === 'GET /approvals?subjectType=project&limit=10')).toBe(true));
+  unmount();
+
+  const budgetFailure = new ApiError({
+    status: 409,
+    code: 'APPROVAL_PRECHECK_REJECTED',
+    details: {
+      reason: 'BUDGET_EXCEEDED',
+      details: {
+        projectId: 'p1',
+        budgetMinutes: 600,
+        consumedMinutes: 300,
+        reservedMinutes: 0,
+        requestedMinutes: 420,
+        shortfallMinutes: 120,
+      },
+    },
+  });
+  const submittedProject = {
+    id: 'p1',
+    key: 'DXPM',
+    name: 'Cổng DXPM',
+    status: 'submitted' as const,
+    managerId: 'u',
+    memberCount: 3,
+    reviewRound: 1,
+    submittedAt: '2026-01-01T00:00:00Z',
+    submittedBy: 'u',
+    decision: null,
+    statusBeforeArchive: null,
+    currentApprovalRequestId: 'ap-proj',
+    budgetMinutes: 600,
+    consumedMinutes: 300,
+    reservedMinutes: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    myRole: null,
+  };
+  const fakeDetail = fakeApi({
+    'GET /approvals/ap-proj': () => projectReq,
+    'GET /projects/p1': () => submittedProject,
+    'GET /projects/p1/review?limit=1': () => ({
+      project: submittedProject,
+      reviewRound: 1,
+      entries: { items: [], pageInfo: { limit: 1, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null } },
+      totals: { totalMinutes: 0, byMember: [], byTask: [], byWeek: [] },
+      budget: {
+        projectId: 'p1',
+        budgetMinutes: 600,
+        consumedMinutes: 300,
+        reservedMinutes: 0,
+        pendingSettlementDelta: 420,
+        overBudget: true,
+        shortfallMinutes: 120,
+      },
+    }),
+    'GET /directory/users?*': () => ({ items: [{ userId: 'u', displayName: 'Nguyễn An' }] }),
+    'POST /approvals/ap-proj/approve': () => { throw budgetFailure; },
+  });
+  const detailView = renderWithAccess(
+    <Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>,
+    { permissions: ['approvals:decide'], api: fakeDetail.api, path: '/approvals/ap-proj' },
+  );
+  render(detailView.element);
+  expect(await screen.findByText(/DXPM · Cổng DXPM/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Xem xét bản ghi và quyết toán dự án' })).toHaveAttribute('href', '/projects/p1/review');
+  expect(screen.getByText(/Cảnh báo vượt ngân sách/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }));
+  const errorAlert = await screen.findByText(/Vượt quá ngân sách giờ của dự án/);
+  expect(errorAlert).toHaveTextContent('Ngân sách: 10 giờ');
+  expect(errorAlert).toHaveTextContent('Đã dùng: 5 giờ');
+  expect(errorAlert).toHaveTextContent('Đang giữ: 0 giờ');
+  expect(errorAlert).toHaveTextContent('Yêu cầu: 7 giờ');
+  expect(errorAlert).toHaveTextContent('Vượt: 2 giờ');
+});
+
+it('formats budget hours with the Vietnamese decimal separator', () => {
+  const failure = new ApiError({ status: 409, code: 'APPROVAL_PRECHECK_REJECTED', details: { reason: 'BUDGET_EXCEEDED', details: { shortfallMinutes: 270 } } });
+  expect(decisionError(failure)).toContain('Vượt: 4,5 giờ');
+});
+
+it('reloads the project summary after approving until it leaves Chờ duyệt', async () => {
+  let approved = false;
+  let loadsAfterApprove = 0;
+  const projectRequest = { ...request, approvers: ['me'], subject: { type: 'project', id: 'p1', label: 'Nộp dự án' } };
+  const fake = fakeApi({
+    'GET /approvals/a': () => ({ ...projectRequest, status: approved ? 'approved' : 'pending' }),
+    'GET /projects/p1': () => {
+      if (approved) loadsAfterApprove += 1;
+      return { id: 'p1', key: 'DXPM', name: 'Cổng', status: loadsAfterApprove > 1 ? 'completed' : 'submitted', managerId: 'u', memberCount: 1 };
+    },
+    'GET /directory/users?*': () => ({ items: [] }),
+    'POST /approvals/a/approve': () => { approved = true; return {}; },
+  });
+  const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a' });
+  render(element);
+  await screen.findByText(/Dự án: DXPM · Cổng · Trạng thái: Chờ duyệt/);
+  fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }));
+  expect(await screen.findByText(/Dự án: DXPM · Cổng · Trạng thái: Hoàn tất/, undefined, { timeout: 4000 })).toBeInTheDocument();
 });

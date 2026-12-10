@@ -17,6 +17,7 @@ import { taskBreadcrumbs, useBreadcrumbs } from '../../components/layout/breadcr
 import { ConfirmButton } from '../../components/resource/ConfirmButton';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { PRIORITIES, PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUS_LABEL } from '../../components/resource/labels';
+import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { assignRules, canEditTask, nextStatuses } from '../../components/resource/taskRules';
@@ -168,8 +169,8 @@ export function TaskDetailPage() {
 
   const { task, project, members } = data;
   const isManager = canManageProject(can, project);
-  const archived = project.status === 'archived';
-  const mayEdit = !archived && canEditTask(task, meId, isManager);
+  const locked = project.status !== 'active';
+  const mayEdit = !locked && canEditTask(task, meId, isManager);
   const assign = assignRules(task, meId, isManager);
   const allowedNext = mayEdit ? nextStatuses(task.status) : [];
 
@@ -225,14 +226,14 @@ export function TaskDetailPage() {
           </div>
         </div>
 
-        {(mayEdit || (isManager && !archived)) && (
+        {(mayEdit || (isManager && !locked)) && (
           <div className="actions">
             {mayEdit && (
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                 Sửa công việc
               </Button>
             )}
-            {isManager && !archived && (
+            {isManager && !locked && (
               <ConfirmButton
                 confirmLabel="Xóa công việc"
                 onConfirm={() =>
@@ -250,10 +251,8 @@ export function TaskDetailPage() {
         )}
       </div>
 
-      {archived && (
-        <Alert tone="warn" title="Dự án đã lưu trữ">
-          Dự án đã lưu trữ nên công việc chỉ xem được.
-        </Alert>
+      {locked && (
+        <ProjectLockBanner status={project.status} context="task" reviewRound={project.reviewRound} />
       )}
       {notice && (
         <Alert tone="ok" onClose={() => setNotice(null)}>
@@ -394,7 +393,7 @@ export function TaskDetailPage() {
 
             <div className="pm-side-section" role="group" aria-label="Giao việc">
               <h2 className="pm-side-section__title">Phân công</h2>
-              {!archived && assign.pickAny ? (
+              {!locked && assign.pickAny ? (
                 <Field label="Người thực hiện">
                   <Select
                     aria-label="Giao cho"
@@ -423,7 +422,7 @@ export function TaskDetailPage() {
                       <span className="hint">Chưa giao</span>
                     )}
                   </div>
-                  {!archived && (assign.canSelfAssign || assign.canUnassignSelf) && (
+                  {!locked && (assign.canSelfAssign || assign.canUnassignSelf) && (
                     <div className="actions">
                       {assign.canSelfAssign && (
                         <Button

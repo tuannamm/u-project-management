@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { resourceApi, type ProjectStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
+import { Badge } from '../../components/kit/Badge';
 import { Button } from '../../components/kit/Button';
 import { Card } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
@@ -13,8 +14,8 @@ import { Select, type SelectOption } from '../../components/kit/Select';
 import { shortTime } from '../../components/kit/time';
 import { IconFolderKanban, IconPlus, IconSearch } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
-import { StatusBadge } from '../../components/resource/StatusBadge';
-import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
+import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
+import { PROJECT_STATUSES, PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
 import { formatDate } from '../../lib/week';
@@ -33,8 +34,7 @@ type ProjectSortKey =
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: '', label: 'Mọi trạng thái' },
-  { value: 'active', label: PROJECT_STATUS_LABEL.active },
-  { value: 'archived', label: PROJECT_STATUS_LABEL.archived },
+  ...PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_LABEL[s] })),
 ];
 
 const SORT_OPTIONS: SelectOption[] = [
@@ -263,9 +263,16 @@ export function ProjectsPage() {
                 key: 'status',
                 header: 'Trạng thái',
                 render: (project) => (
-                  <StatusBadge tone={project.status === 'active' ? 'success' : 'neutral'} dot>
-                    {PROJECT_STATUS_LABEL[project.status]}
-                  </StatusBadge>
+                  <div className="pm-entry-badges">
+                    <StatusBadge tone={PROJECT_STATUS_TONE[project.status]} dot>
+                      {PROJECT_STATUS_LABEL[project.status]}
+                    </StatusBadge>
+                    {(project.reviewRound ?? 0) > 0 && (
+                      <Badge size="sm" tone="neutral">
+                        Vòng {project.reviewRound}
+                      </Badge>
+                    )}
+                  </div>
                 ),
               },
             ]}

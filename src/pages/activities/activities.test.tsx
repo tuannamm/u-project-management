@@ -85,6 +85,22 @@ describe('định dạng hoạt động', () => {
     expect(describeActivity(entry({ type: 'user', action: 'profile_updated', target: undefined }))).toBe(
       'đã cập nhật hồ sơ cá nhân',
     );
+    expect(describeActivity(entry({ type: 'project', action: 'submitted' }))).toBe('đã nộp dự án để duyệt');
+    expect(describeActivity(entry({ type: 'project', action: 'review_approved' }))).toBe('đã phê duyệt hoàn tất dự án');
+    expect(describeActivity(entry({ type: 'project', action: 'review_rejected' }))).toBe('đã từ chối duyệt dự án');
+    expect(describeActivity(entry({ type: 'project', action: 'review_entry_changed', target: undefined }))).toBe(
+      'đã thay đổi bản ghi chấm công khi xem xét dự án',
+    );
+    expect(
+      describeActivity(
+        entry({
+          type: 'project',
+          action: 'review_entry_changed',
+          target: { type: 'project', id: 'p1', label: 'Sửa giờ ngày 07/12/2026: 1 giờ → 1,5 giờ · DXPM' },
+        }),
+      ),
+    ).toBe('đã thay đổi chấm công khi xem xét dự án:');
+    expect(describeActivity(entry({ type: 'approval_request', action: 'approved', target: { type: 'project', id: 'p1', label: 'DXPM' } }))).toBe('đã phê duyệt dự án');
     expect(typeLabel('approval_request')).toBe('Phê duyệt');
     expect(typeLabel('khac')).toBe('khac');
   });

@@ -28,6 +28,7 @@ export const PROJECT_TAB_LABELS: Record<string, string> = {
   members: 'Thành viên',
   time: 'Chấm công',
   activities: 'Hoạt động',
+  review: 'Xem xét dự án',
 };
 
 export function projectBreadcrumbs(project: { id: string; key: string }, tab?: string): CrumbDef[] {

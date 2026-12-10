@@ -80,6 +80,12 @@
   transition: width var(--dtx-dur-base) var(--dtx-ease-standard);
 }
 
+.pm-budget-bar__delta {
+  height: 100%;
+  background: var(--dtx-sky);
+  transition: width var(--dtx-dur-base) var(--dtx-ease-standard);
+}
+
 .pm-budget-bar__over {
   height: 100%;
   width: 100%;
@@ -291,12 +297,201 @@
   gap: 8px;
 }
 
+/* ---------- Readiness checklist & SM project review ---------- */
+.pm-readiness-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-readiness-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-md);
+  background: var(--dtx-surface-2);
+}
+
+.pm-readiness-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+  color: var(--t);
+}
+
+.pm-readiness-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pm-readiness-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-size: var(--dtx-text-sm);
+  font-weight: 500;
+}
+
+.pm-readiness-links {
+  font-size: var(--dtx-text-xs);
+}
+
+.pm-readiness-sublist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--dtx-text-xs);
+}
+
+.pm-readiness-sublist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm-readiness-links a,
+.pm-readiness-sublist a {
+  color: var(--dtx-link);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.pm-readiness-links a:hover,
+.pm-readiness-sublist a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pm-review-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pm-review-totals-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-md);
+  background: var(--dtx-surface-2);
+  min-width: 0;
+}
+
+.pm-review-totals-card h3 {
+  margin: 0;
+  font-size: var(--dtx-text-xs);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--dtx-fg-muted);
+}
+
+.pm-review-totals-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-review-totals-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pm-review-totals-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pm-review-groups {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.pm-review-group {
+  border: 1px solid var(--dtx-border);
+  border-radius: var(--dtx-radius-md);
+  overflow: hidden;
+}
+
+.pm-review-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: var(--dtx-surface-2);
+  border-bottom: 1px solid var(--dtx-border);
+}
+
+.pm-review-group-head h3 {
+  margin: 0;
+  font-size: var(--dtx-text-sm);
+  font-weight: 700;
+}
+
+.pm-entry-meta {
+  display: grid;
+  gap: 4px;
+  white-space: normal;
+  min-width: 0;
+}
+
+.pm-entry-original {
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+  border-left: 2px solid var(--dtx-border);
+  padding-left: 8px;
+}
+
+.pm-entry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Không dùng opacity trên chữ: fg-muted trên surface đạt tương phản 4.5:1 ở cả hai theme. */
+.pm-entry-deleted {
+  color: var(--dtx-fg-muted);
+  text-decoration: line-through;
+}
+
+.pm-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--dtx-text-sm);
+  cursor: pointer;
+}
+
 @media (max-width: 960px) {
   .pm-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .pm-task-layout {
+  .pm-task-layout,
+  .pm-review-totals-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -310,7 +505,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pm-budget-bar__used,
-  .pm-budget-bar__reserved {
+  .pm-budget-bar__reserved,
+  .pm-budget-bar__delta {
     transition: none;
   }
 }

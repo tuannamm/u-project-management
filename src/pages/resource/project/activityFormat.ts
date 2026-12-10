@@ -1,5 +1,6 @@
 import type { ActivityActor, ActivityLog } from '../../../api/activityApi';
 import type { SelectOption } from '../../../components/kit/Select';
+import { isSystemId, SYSTEM_ACTOR_LABEL } from '../../../lib/systemActor';
 
 export const ACTIVITY_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: 'Mọi loại hoạt động' },
@@ -17,24 +18,33 @@ const ACTION_LABELS: Record<string, string> = {
   'project.manager_changed': 'đã đổi quản lý dự án',
   'project.member_added': 'đã thêm thành viên vào dự án',
   'project.member_removed': 'đã gỡ thành viên khỏi dự án',
+  'project.submitted': 'đã nộp dự án để duyệt',
+  'project.review_approved': 'đã phê duyệt hoàn tất dự án',
+  'project.review_rejected': 'đã từ chối duyệt dự án',
+  'project.review_entry_changed': 'đã thay đổi bản ghi chấm công khi xem xét dự án',
   'task.created': 'đã tạo công việc',
   'task.updated': 'đã cập nhật công việc',
   'task.assigned': 'đã giao công việc',
   'task.review_requested': 'đã gửi duyệt công việc',
   'task.completed': 'đã hoàn thành công việc',
   'timesheet.submitted': 'đã gửi duyệt bảng chấm công',
+  'time_entry.created': 'đã thêm bản ghi chấm công',
+  'time_entry.updated': 'đã chỉnh sửa bản ghi chấm công',
+  'time_entry.deleted': 'đã xóa bản ghi chấm công',
   'approval_request.created': 'đã tạo yêu cầu phê duyệt cho',
   'approval_request.approved': 'đã phê duyệt',
   'approval_request.rejected': 'đã từ chối',
 };
 
-export function formatActivityAction(entry: Pick<ActivityLog, 'type' | 'action'>): string {
+export function formatActivityAction(entry: Pick<ActivityLog, 'type' | 'action' | 'target'>): string {
   const key = `${entry.type}.${entry.action}`;
+  // Server ghi mô tả thay đổi (thêm/sửa/xóa gì) vào target.label, hiển thị ngay sau dấu hai chấm.
+  if (key === 'project.review_entry_changed' && entry.target?.label) return 'đã thay đổi chấm công khi xem xét dự án:';
   return ACTION_LABELS[key] ?? `đã thực hiện ${entry.type}.${entry.action}`;
 }
 
 export function resolveActivityActor(actor: ActivityActor, nameOf: (id?: string | null) => string): string {
-  if (actor.type === 'system') return 'Hệ thống';
+  if (actor.type === 'system' || isSystemId(actor.id)) return SYSTEM_ACTOR_LABEL;
   const label = actor.label?.trim();
   if (label) return label;
   const username = actor.username?.trim();

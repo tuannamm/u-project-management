@@ -5,6 +5,7 @@ import { MyTasksPage } from './MyTasksPage';
 import { ProjectActivitiesTab } from './project/ProjectActivitiesTab';
 import { ProjectDetailPage } from './ProjectDetailPage';
 import { ProjectMembersTab } from './ProjectMembersTab';
+import { ProjectReviewPage } from './ProjectReviewPage';
 import { ProjectsPage } from './ProjectsPage';
 import { ProjectTasksTab } from './ProjectTasksTab';
 import { ProjectTimeTab } from './ProjectTimeTab';
@@ -20,6 +21,14 @@ export const resourceRoutes = (
   <>
     <Route path="/projects" element={<ProjectsPage />} />
     <Route path="/projects/new" element={<RequirePermission permission="projects:create"><CreateProjectPage /></RequirePermission>} />
+    <Route
+      path="/projects/:projectId/review"
+      element={
+        <RequirePermission permission="approvals:decide">
+          <ProjectReviewPage />
+        </RequirePermission>
+      }
+    />
     <Route path="/projects/:projectId" element={<ProjectDetailPage />}>
       <Route index element={<Navigate to="tasks" replace />} />
       <Route path="tasks" element={<ProjectTasksTab />} />

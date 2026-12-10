@@ -14,6 +14,15 @@ describe('errorMessage', () => {
     ['ACCOUNT_DISABLED_SESSION_FAILED', 502, 'Đã khóa tài khoản nhưng chưa đăng xuất được các phiên đang mở.'],
     ['OPERATION_UNCERTAIN', 502, 'Chưa rõ thao tác đã hoàn tất hay chưa. Hãy tải lại và kiểm tra trước khi thử lại.'],
     ['DEPENDENCY_UNAVAILABLE', 503, 'Dịch vụ liên quan tạm thời không khả dụng, vui lòng thử lại.'],
+    ['PROJECT_NOT_READY', 409, 'Dự án chưa đủ điều kiện để nộp duyệt.'],
+    ['PROJECT_LOCKED', 409, 'Dự án đang chờ duyệt hoặc đã hoàn tất nên không thể chỉnh sửa.'],
+    ['PROJECT_NOT_SUBMITTED', 409, 'Dự án hiện không ở trạng thái chờ duyệt.'],
+    ['PROJECT_COMPLETED', 409, 'Dự án đã hoàn tất và chỉ đọc vĩnh viễn nên không thể thay đổi hoặc xóa.'],
+    ['PROJECT_ARCHIVED', 409, 'Dự án đã được lưu trữ nên không thể thay đổi. Hãy khôi phục dự án trước.'],
+    ['SENIOR_MANAGER_NOT_ALLOWED', 409, 'Quản lý cấp cao không thể trở thành quản lý hoặc thành viên dự án, cũng không thể nộp dự án.'],
+    ['BUDGET_RESERVED', 409, 'Ngân sách dự án đang được giữ chỗ để phê duyệt nên tạm thời không thể chỉnh sửa bản ghi.'],
+    ['NOT_PROJECT_MANAGER', 403, 'Chỉ quản lý dự án mới có thể nộp dự án.'],
+    ['REVIEWER_IS_PARTICIPANT', 403, 'Thành viên hoặc quản lý dự án không thể tự xem xét dự án của mình.'],
   ])('maps code %s', (code, status, text) => {
     expect(errorMessage(new ApiError({ status, code }))).toBe(text);
   });

@@ -64,5 +64,9 @@
   "s403": "Bạn không có quyền thực hiện thao tác này.",
   "s404": "Không tìm thấy dữ liệu.",
   "s409": "Dữ liệu đã tồn tại hoặc đang được sử dụng.",
-  "network": "Không kết nối được máy chủ"
+  "network": "Không kết nối được máy chủ",
+  "code.TYPE_IMMUTABLE": "Không thể thay đổi loại công việc sau khi tạo.",
+  "code.CUSTOM_FIELD_INVALID": "Hãy kiểm tra các giá trị không hợp lệ trong thông tin bổ sung.",
+  "code.CUSTOM_FIELD_REQUIRED": "Hãy điền các thông tin bổ sung bắt buộc.",
+  "code.SCHEMA_VERSION_CONFLICT": "Các trường của loại công việc đã thay đổi. Hãy tải lại và thử lại."
 }

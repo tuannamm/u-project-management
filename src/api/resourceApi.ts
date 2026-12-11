@@ -187,6 +187,9 @@ export interface Task {
   title: string;
   description?: string;
   type: TypeRef | null;
+  schemaVersion?: number | null;
+  fields?: import('./typesApi').FieldDefinition[];
+  customFields?: Record<string, import('./typesApi').FieldValue>;
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId: string | null;
@@ -315,6 +318,8 @@ export interface MyTaskFilters {
 
 export interface CreateTaskInput {
   typeId: string;
+  schemaVersion?: number;
+  customFields?: Record<string, import('./typesApi').FieldValue | null>;
   title: string;
   description?: string;
   priority?: TaskPriority;
@@ -325,7 +330,8 @@ export interface CreateTaskInput {
 }
 
 export type UpdateTaskInput = Partial<Pick<CreateTaskInput, 'title' | 'description' | 'priority' | 'dueDate' | 'estimateMinutes' | 'labels'>> & {
-  typeId?: string;
+  schemaVersion?: number;
+  customFields?: Record<string, import('./typesApi').FieldValue | null>;
   version?: number;
 };
 

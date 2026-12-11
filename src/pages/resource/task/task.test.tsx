@@ -144,6 +144,26 @@ describe('resourceApi task queries', () => {
 });
 
 describe('ProjectTasksTab & CreateTaskDialog', () => {
+  it('uses the selected schema defaults and maps server field errors', async () => {
+    const view = renderTaskApp('/projects/p1/tasks', [], {
+      'GET /task-types': () => ({ items: [{ id: 'ty1', code: 'BUG', name: 'Bug', color: 'err', icon: 'alert', active: true, description: null, version: 2, schemaVersion: 3, fields: [{ key: 'severity', label: 'Severity', type: 'text', required: true, defaultValue: 'high', helpText: null, order: 0, active: true, config: {}, options: [] }] }] }),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /projects/p1/tasks*': () => ({ items: [], pageInfo: { limit: 10, hasNext: false, hasPrev: false } }),
+      'POST /projects/p1/tasks': () => { throw new ApiError({ status: 422, code: 'CUSTOM_FIELD_INVALID', details: { fields: [{ key: 'severity', rule: 'format' }] } }); },
+    });
+    await screen.findByRole('button', { name: 'Thêm công việc' });
+    userEvent.click(screen.getByRole('button', { name: 'Thêm công việc' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm công việc' });
+    userEvent.type(within(dialog).getByLabelText('Tiêu đề *'), 'Task');
+    userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại công việc' }));
+    userEvent.click(await within(dialog).findByRole('option', { name: 'Bug' }));
+    expect(within(dialog).getByLabelText('Severity *')).toHaveValue('high');
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    expect(await within(dialog).findByText('Hãy nhập giá trị hợp lệ.')).toBeInTheDocument();
+    expect(view.calls.find((call) => call.route === 'POST /projects/p1/tasks')?.body).toMatchObject({ schemaVersion: 3, customFields: { severity: 'high' } });
+  });
+
   it('uses cursor pagination (never sends page=) and creates task via dialog with idempotency retry/renew', async () => {
     let fail = true;
     const postKeys: Array<string | undefined> = [];
@@ -228,6 +248,57 @@ describe('MyTasksPage', () => {
 });
 
 describe('TaskDetailPage', () => {
+  it('reloads the task when its schema version conflicts', async () => {
+    const task = makeTask({ schemaVersion: 2, fields: [], customFields: {} });
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => task,
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'PATCH /tasks/t1': () => { throw new ApiError({ status: 409, code: 'SCHEMA_VERSION_CONFLICT' }); },
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Sửa công việc' }));
+    userEvent.click(within(screen.getByRole('dialog', { name: 'Sửa công việc' })).getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Biểu mẫu đã thay đổi. Công việc đã được tải lại.')).toBeInTheDocument();
+    await waitFor(() => expect(view.calls.filter((call) => call.route === 'GET /tasks/t1')).toHaveLength(2));
+  });
+
+  it('shows the pinned schema and sends only changed values with task version', async () => {
+    const task = makeTask({ type: { id: 'ty1', code: 'BUG', name: 'Bug', color: 'brand', icon: 'check-square', active: true }, schemaVersion: 2, fields: [{ key: 'severity', label: 'Old severity', type: 'select', required: true, defaultValue: null, helpText: null, order: 0, active: true, config: {}, options: [{ value: 'a', label: 'Old choice', active: true }, { value: 'b', label: 'New choice', active: true }] }], customFields: { severity: 'a' } });
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => task,
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /task-types': () => ({ items: [{ id: 'ty1', fields: [{ ...task.fields![0], active: false, options: [{ value: 'a', label: 'Renamed', active: false }] }] }] }),
+      'PATCH /tasks/t1': () => task,
+    });
+    expect(await screen.findByText('Old choice (ngừng dùng)')).toBeInTheDocument();
+    expect(screen.getByText('Old severity (ngừng dùng)')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Sửa công việc' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa công việc' });
+    userEvent.click(within(dialog).getByRole('combobox', { name: 'Old severity (ngừng dùng) *' }));
+    userEvent.click(within(dialog).getByRole('option', { name: 'New choice' }));
+    userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')?.body).toMatchObject({ version: 3, schemaVersion: 2, customFields: { severity: 'b' } }));
+  });
+
+  it('keeps the task type read-only when editing', async () => {
+    const task = makeTask({ type: { id: 'ty1', code: 'BUG', name: 'Bug', color: 'brand', icon: 'check-square', active: true } });
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => task,
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'PATCH /tasks/t1': () => task,
+    });
+    await screen.findByRole('heading', { name: task.title });
+    userEvent.click(screen.getByRole('button', { name: 'Sửa công việc' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa công việc' });
+    expect(within(dialog).getByText('Bug')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Loại công việc' })).not.toBeInTheDocument();
+    userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')).toBeDefined());
+    expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')?.body).not.toHaveProperty('typeId');
+  });
+
   it('renders task breadcrumb, sends in_review via confirmation dialog, and links pending approval', async () => {
     let currentStatus: Task['status'] = 'in_progress';
     const pendingApproval: ApprovalRequest = {

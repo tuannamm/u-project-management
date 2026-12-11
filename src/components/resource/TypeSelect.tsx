@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
-import { typesApi, type TypeKind, type TypeRef } from '../../api/typesApi';
+import { typesApi, type CatalogType, type TypeKind, type TypeRef } from '../../api/typesApi';
 import { useLoad } from '../../hooks/useLoad';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { Button } from '../kit/Button';
@@ -43,7 +43,7 @@ export function TypeSelect({
 }: {
   kind: TypeKind;
   value: string;
-  onChange: (id: string) => void;
+  onChange: (id: string, type?: CatalogType) => void;
   current?: TypeRef | null;
   error?: string;
   required?: boolean;
@@ -86,7 +86,7 @@ export function TypeSelect({
           searchable={items.length > 6}
           items={items}
           value={value}
-          onValueChange={(next) => onChange(next ?? '')}
+          onValueChange={(next) => onChange(next ?? '', types.data?.items.find((item) => item.id === next))}
         />
       </Field>
       {types.error && (

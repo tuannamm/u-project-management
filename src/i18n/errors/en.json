@@ -64,5 +64,9 @@
   "s403": "You do not have permission to perform this action.",
   "s404": "Data not found.",
   "s409": "The data already exists or is in use.",
-  "network": "Cannot reach the server"
+  "network": "Cannot reach the server",
+  "code.TYPE_IMMUTABLE": "The task type cannot be changed after creation.",
+  "code.CUSTOM_FIELD_INVALID": "Check the additional fields for invalid values.",
+  "code.CUSTOM_FIELD_REQUIRED": "Complete the required additional fields.",
+  "code.SCHEMA_VERSION_CONFLICT": "The task type fields changed. Reload and try again."
 }

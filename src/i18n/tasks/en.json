@@ -116,5 +116,18 @@
   "confirmReview": "Confirm approval request",
   "saved": "Task details saved.",
   "saving": "Saving…",
-  "save": "Save"
+  "save": "Save",
+  "typeLabel": "Task type",
+  "customInactive": "(inactive)",
+  "customNone": "None",
+  "customRequired": "This field is required.",
+  "customInvalid": "Enter a valid value.",
+  "customTitle": "Additional information",
+  "customSchemaVersion": "Schema version {{version}}",
+  "customYes": "Yes",
+  "customNo": "No",
+  "customConflict": "The schema changed. The task has been reloaded.",
+  "customTooLarge": "Additional field values exceed 16 KiB.",
+  "customClear": "Clear",
+  "customNotSet": "Not set"
 }

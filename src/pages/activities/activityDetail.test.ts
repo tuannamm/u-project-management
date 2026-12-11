@@ -3,6 +3,12 @@ import { activityDetailLabel } from './activityDetail';
 
 const target = { type: 'project', id: 'p', label: 'Nhãn cũ' };
 
+it('formats custom field changes', async () => {
+  await i18n.changeLanguage('en');
+  expect(activityDetailLabel({ target, detail: { key: 'task.custom_fields_changed', params: { taskName: 'ABC-1', fields: 'Severity, Owner', count: 2 } } })).toBe('ABC-1 · Updated fields (2): Severity, Owner');
+  await i18n.changeLanguage('vi');
+});
+
 it('formats structured time entries and keeps legacy labels as a fallback', async () => {
   const entry = { target, detail: { key: 'time_entry.updated', params: { workDate: '2026-12-10', minutesAfter: 90, taskKey: 'ABC-1', taskTitle: 'Review' } } };
   expect(activityDetailLabel(entry)).toBe('1,5 giờ ngày 10/12/2026 · ABC-1 Review');

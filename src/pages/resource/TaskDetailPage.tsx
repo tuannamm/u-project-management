@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
+import { typesApi, type FieldDefinition } from '../../api/typesApi';
 import { approvalApi, type ApprovalRequest } from '../../api/approvalApi';
 import { resourceApi, type Task, type TaskPriority, type TaskStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -23,7 +24,6 @@ import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { TypeBadge } from '../../components/resource/TypeBadge';
-import { STALE_TYPE_CODES, TypeSelect } from '../../components/resource/TypeSelect';
 import { assignRules, canEditTask, nextStatuses } from '../../components/resource/taskRules';
 import { useLoad } from '../../hooks/useLoad';
 import { useMeId } from '../../hooks/useMe';
@@ -32,6 +32,8 @@ import { canManageProject } from '../../lib/projectPolicy';
 import { formatDate, formatMinutes } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { parseTaskLabels, validateTaskForm } from './task/taskValidation';
+import { CustomFieldInput } from './task/CustomFieldInput';
+import { serverFieldErrors, validateFields, type FieldValues } from './task/customFields';
 import './project/resource-pages.css';
 
 const TRANSITION_BUTTON_LABEL: Record<TaskStatus, string> = {
@@ -60,12 +62,13 @@ export function TaskDetailPage() {
 
   const loadAll = useCallback(async () => {
     const task = await resource.getTask(taskId);
-    const [project, members] = await Promise.all([
+    const [project, members, types] = await Promise.all([
       resource.getProject(task.projectId),
       resource.listMembers(task.projectId),
+      task.schemaVersion != null ? typesApi(api, 'task').list().catch(() => null) : Promise.resolve(null),
     ]);
-    return { task, project, members: members.items };
-  }, [resource, taskId]);
+    return { task, project, members: members.items, currentType: types?.items.find((type) => type.id === task.type?.id) };
+  }, [resource, taskId, api]);
   const { data, error, reload } = useLoad(loadAll);
 
   const dynamicCrumbs = (data ? taskBreadcrumbs(data.project, data.task) : null);
@@ -342,6 +345,20 @@ export function TaskDetailPage() {
             </Alert>
           )}
 
+          {task.schemaVersion != null && <Card>
+            <CardHeader title={t('customTitle')} />
+            <CardBody>
+              <p className="hint">{t('customSchemaVersion', { version: task.schemaVersion })}</p>
+              <dl className="pm-kv-list">{(task.fields ?? []).slice().sort((a, b) => a.order - b.order).map((field) => {
+                const current = data.currentType?.fields?.find((item) => item.key === field.key);
+                const inactive = !field.active || (current && !current.active);
+                const value = task.customFields?.[field.key];
+                const optionLabel = (v: string) => { const option = field.options.find((item) => item.value === v); const now = current?.options.find((item) => item.value === v); return `${option?.label ?? v}${option && (!option.active || (now && !now.active)) ? ` ${t('customInactive')}` : ''}`; };
+                const display = value == null ? '—' : Array.isArray(value) ? value.map(optionLabel).join(', ') : field.type === 'select' ? optionLabel(String(value)) : field.type === 'user' ? nameOf(String(value)) : typeof value === 'boolean' ? t(value ? 'customYes' : 'customNo') : String(value);
+                return <div className="pm-kv-row" key={field.key}><dt>{field.label}{inactive ? ` ${t('customInactive')}` : ''}</dt><dd>{display}</dd></div>;
+              })}</dl>
+            </CardBody>
+          </Card>}
           <Card>
             <CardHeader title={t('taskDescription')} />
             <CardBody>
@@ -532,6 +549,9 @@ export function TaskDetailPage() {
       {editing && (
         <EditTaskDialog
           task={task}
+          currentFields={data.currentType?.fields}
+          participants={Array.from(new Set([project.managerId, ...members.map((m) => m.userId)])).map((id) => ({ value: id, label: nameOf(id) }))}
+          onConflict={() => { setEditing(false); setActionError(t('customConflict')); reload(); }}
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
@@ -546,10 +566,16 @@ export function TaskDetailPage() {
 
 function EditTaskDialog({
   task,
+  currentFields,
+  participants,
+  onConflict,
   onSaved,
   onClose,
 }: {
   task: Task;
+  currentFields?: FieldDefinition[];
+  participants: SelectOption[];
+  onConflict: () => void;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -567,6 +593,8 @@ function EditTaskDialog({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customValues, setCustomValues] = useState<FieldValues>(task.customFields ?? {});
+  const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
 
   const errors = validateTaskForm({
         title: form.title,
@@ -575,16 +603,17 @@ function EditTaskDialog({
         labels: form.labels,
       });
 
-  const [typeId, setTypeId] = useState(task.type?.id ?? '');
-  const [typesVersion, setTypesVersion] = useState(0);
-
   const priorityOptions = (PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })) as SelectOption[]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSubmitted(true);
     setError(null);
-    if (Object.keys(errors).length > 0) return;
+    const fields = (task.fields ?? []).filter((field) => field.active);
+    const fieldErrors = validateFields(fields, customValues, participants.map((item) => item.value));
+    setCustomErrors(fieldErrors);
+    if (fieldErrors.$size) setError(t('customTooLarge'));
+    if (Object.keys(errors).length > 0 || Object.keys(fieldErrors).length) return;
 
     setBusy(true);
     try {
@@ -595,16 +624,14 @@ function EditTaskDialog({
         ...(form.dueDate && { dueDate: form.dueDate }),
         ...(form.estimate.trim() && { estimateMinutes: Number(form.estimate) }),
         labels: parseTaskLabels(form.labels),
-        ...(typeId && typeId !== task.type?.id && { typeId }),
+        ...(task.schemaVersion != null && { schemaVersion: task.schemaVersion, customFields: Object.fromEntries(Object.entries(customValues).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(task.customFields?.[key] ?? null))) }),
         version: task.version,
       });
       onSaved();
     } catch (failure) {
       setError(resourceErrorMessage(failure));
-      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
-        setTypeId(task.type?.id ?? '');
-        setTypesVersion((v) => v + 1);
-      }
+      setCustomErrors(serverFieldErrors(failure));
+      if (failure instanceof ApiError && failure.code === 'SCHEMA_VERSION_CONFLICT') onConflict();
     } finally {
       setBusy(false);
     }
@@ -630,7 +657,13 @@ function EditTaskDialog({
           />
         </Field>
 
-        <TypeSelect key={typesVersion} kind="task" value={typeId} current={task.type} onChange={setTypeId} />
+        <div className="dtx-field"><span className="dtx-field__label">{t('typeLabel')}</span><TypeBadge type={task.type} /></div>
+
+        {task.schemaVersion != null && (task.fields ?? []).filter((field) => field.active).slice().sort((a, b) => a.order - b.order).map((field) => {
+          const current = currentFields?.find((item) => item.key === field.key);
+          const displayField = { ...field, label: field.label + (current && !current.active ? ` ${t('customInactive')}` : ''), options: field.options.map((option) => ({ ...option, label: option.label + (option.active && current?.options.some((item) => item.value === option.value && !item.active) ? ` ${t('customInactive')}` : '') })) };
+          return <CustomFieldInput key={field.key} field={displayField} value={customValues[field.key]} participants={participants} error={customErrors[field.key] ? t(customErrors[field.key] === 'required' ? 'customRequired' : 'customInvalid') : undefined} onChange={(value) => { setCustomValues((currentValues) => ({ ...currentValues, [field.key]: value })); setCustomErrors((currentErrors) => { const next = { ...currentErrors }; delete next[field.key]; return next; }); }} />;
+        })}
 
         <Field label={t('description')} error={submitted ? errors.description : undefined}>
           <Textarea

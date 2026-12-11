@@ -18,6 +18,7 @@ import { usePermissions } from '../../permissions/PermissionsProvider';
 import { ConfirmDialog } from '../user-management/ConfirmDialog';
 import '../resource/project/resource-pages.css';
 import './types.css';
+import { FieldManager } from './FieldManager';
 
 const KIND_TEXT = {
   project: { title: 'projectTitle', noun: 'projectNoun', hint: 'projectHint' },
@@ -46,6 +47,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
   const { data, error, loading, reload } = useLoad(load);
   const [editing, setEditing] = useState<CatalogType | 'new' | null>(null);
   const [toggling, setToggling] = useState<CatalogType | null>(null);
+  const [managingFields, setManagingFields] = useState<CatalogType | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const text = { title: t(KIND_TEXT[kind].title), noun: t(KIND_TEXT[kind].noun), hint: t(KIND_TEXT[kind].hint) };
 
@@ -141,6 +143,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
                 header: t('actions'),
                 render: (type) => (
                   <div className="actions">
+                    {kind === 'task' && <Button variant="secondary" size="sm" aria-label={t('fieldsNamed', { name: type.name })} onClick={() => setManagingFields(type)}>{t('fieldsManage')}</Button>}
                     <Button variant="secondary" size="sm" aria-label={t('editNamed', { name: type.name })} onClick={() => setEditing(type)}>
                       {t('edit')}
                     </Button>
@@ -173,6 +176,8 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
           }}
         />
       )}
+
+      {managingFields && <FieldManager initialType={managingFields} onClose={() => setManagingFields(null)} onChange={reload} />}
 
       {toggling && (
         <ConfirmDialog

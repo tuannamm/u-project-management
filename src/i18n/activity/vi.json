@@ -97,5 +97,7 @@
   "ui28": "Thử thay đổi loại hoạt động hoặc người thực hiện.",
   "ui29": "Các thay đổi trong dự án sẽ được ghi nhận tại đây.",
   "ui30": "Nhật ký hoạt động dự án",
-  "summary": "Đang hiển thị {{count}} hoạt động"
+  "summary": "Đang hiển thị {{count}} hoạt động",
+  "customFieldsChanged": "{{task}} · Đã cập nhật các trường ({{count}}): {{fields}}",
+  "action_task.custom_fields_changed": "đã cập nhật thông tin bổ sung của công việc"
 }

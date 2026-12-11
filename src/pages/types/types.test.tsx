@@ -39,6 +39,71 @@ const project = (over = {}) => ({
 });
 
 describe('type admin pages', () => {
+  it('edits options without changing their values and reloads after a version conflict', async () => {
+    const field = { key: 'choice', label: 'Choice', type: 'select' as const, required: false, defaultValue: null, helpText: null, order: 0, active: true, config: {}, options: [{ value: 'a', label: 'Alpha', active: true }, { value: 'b', label: 'Beta', active: true }] };
+    let current = type({ schemaVersion: 1, fields: [field] });
+    let conflict = false;
+    const fake = renderAt('/task-types', ['types:manage'], {
+      'GET /task-types': () => ({ items: [current] }),
+      'PATCH /task-types/ty1/fields/choice': (body) => {
+        if (conflict) { current = { ...current, version: 8, schemaVersion: 8 }; throw new ApiError({ status: 409, code: 'CONCURRENT_UPDATE' }); }
+        current = { ...current, version: 4, schemaVersion: 2, fields: [{ ...field, options: (body as { options: typeof field.options }).options }] };
+        return current;
+      },
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Quản lý trường của Nội bộ' }));
+    userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const editor = screen.getByRole('dialog', { name: 'Sửa trường' });
+    expect(within(editor).getByLabelText('Giá trị lựa chọn 1')).toBeDisabled();
+    userEvent.clear(within(editor).getByLabelText('Tên lựa chọn 1'));
+    userEvent.type(within(editor).getByLabelText('Tên lựa chọn 1'), 'Renamed');
+    userEvent.click(within(editor).getByLabelText('Lựa chọn 2 đang dùng'));
+    userEvent.click(within(editor).getByRole('button', { name: 'Lưu' }));
+    await screen.findByText('Phiên bản biểu mẫu 2');
+    expect(fake.calls.find((call) => call.route === 'PATCH /task-types/ty1/fields/choice')?.body).toMatchObject({ version: 3, options: [{ value: 'a', label: 'Renamed', active: true }, { value: 'b', label: 'Beta', active: false }] });
+    conflict = true;
+    userEvent.click(screen.getByRole('button', { name: 'Ngừng dùng' }));
+    expect(await screen.findByText('Phiên bản biểu mẫu 8')).toBeInTheDocument();
+    expect(screen.getByText(/Dữ liệu vừa được người khác thay đổi/)).toBeInTheDocument();
+  });
+
+  it('adds, reorders, edits and deactivates schema fields with catalog versions', async () => {
+    const first = { key: 'first', label: 'First', type: 'text' as const, required: false, defaultValue: null, helpText: null, order: 0, active: true, config: {}, options: [] };
+    const second = { ...first, key: 'second', label: 'Second', order: 1 };
+    let current = type({ schemaVersion: 1, fields: [first, second] });
+    const fake = renderAt('/task-types', ['types:manage'], {
+      'GET /task-types': () => ({ items: [current] }),
+      'POST /task-types/ty1/fields': () => { current = type({ version: 4, schemaVersion: 2, fields: [first, second, { ...first, key: 'third', label: 'Third', order: 2 }] }); return current; },
+      'POST /task-types/ty1/fields/reorder': () => { current = { ...current, version: 5, schemaVersion: 3, fields: [second, first, current.fields![2]].map((field, order) => ({ ...field, order })) }; return current; },
+      'PATCH /task-types/ty1/fields/first': (body) => { current = { ...current, version: current.version + 1, schemaVersion: (current.schemaVersion ?? 0) + 1, fields: current.fields!.map((field) => field.key === 'first' ? { ...field, ...(body as Partial<typeof first>) } : field) }; return current; },
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Quản lý trường của Nội bộ' }));
+    expect(screen.getByText('Phiên bản biểu mẫu 1')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Thêm trường' }));
+    const editor = screen.getByRole('dialog', { name: 'Thêm trường' });
+    userEvent.type(within(editor).getByLabelText('Mã trường'), 'third');
+    userEvent.type(within(editor).getByLabelText('Tên trường'), 'Third');
+    userEvent.click(within(editor).getByRole('button', { name: 'Lưu' }));
+    await screen.findByText('Phiên bản biểu mẫu 2');
+    expect(fake.calls.find((call) => call.route === 'POST /task-types/ty1/fields')?.body).toMatchObject({ version: 3, key: 'third', label: 'Third' });
+    userEvent.click(screen.getByRole('button', { name: 'Đưa Second lên' }));
+    await screen.findByText('Phiên bản biểu mẫu 3');
+    expect(fake.calls.find((call) => call.route.endsWith('/fields/reorder'))?.body).toEqual({ version: 4, keys: ['second', 'first', 'third'] });
+    const row = screen.getByText(/2\. First/).parentElement!.parentElement!;
+    userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const edit = screen.getByRole('dialog', { name: 'Sửa trường' });
+    expect(within(edit).getByLabelText('Mã trường')).toBeDisabled();
+    userEvent.clear(within(edit).getByLabelText('Tên trường'));
+    userEvent.type(within(edit).getByLabelText('Tên trường'), 'Renamed');
+    userEvent.click(within(edit).getByRole('button', { name: 'Lưu' }));
+    await screen.findByText('Phiên bản biểu mẫu 4');
+    expect(fake.calls.find((call) => call.route === 'PATCH /task-types/ty1/fields/first')?.body).toMatchObject({ version: 5, label: 'Renamed' });
+    const renamed = screen.getByText(/2\. Renamed/).parentElement!.parentElement!;
+    userEvent.click(within(renamed).getByRole('button', { name: 'Ngừng dùng' }));
+    await screen.findByText('Phiên bản biểu mẫu 5');
+    expect(fake.calls.filter((call) => call.route === 'PATCH /task-types/ty1/fields/first')[1].body).toEqual({ version: 6, active: false });
+  });
+
   it('are visible only with types:manage', () => {
     const paths = (permissions: string[]) => navEntries((p) => permissions.includes(p)).map((e) => e.to);
     expect(paths(['projects:manage-all', 'users:read'])).not.toContain('/project-types');

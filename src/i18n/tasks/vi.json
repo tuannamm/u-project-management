@@ -116,5 +116,18 @@
   "confirmReview": "Xác nhận gửi duyệt",
   "saved": "Đã lưu thông tin công việc.",
   "saving": "Đang lưu…",
-  "save": "Lưu"
+  "save": "Lưu",
+  "typeLabel": "Loại công việc",
+  "customInactive": "(ngừng dùng)",
+  "customNone": "Không chọn",
+  "customRequired": "Trường này là bắt buộc.",
+  "customInvalid": "Hãy nhập giá trị hợp lệ.",
+  "customTitle": "Thông tin bổ sung",
+  "customSchemaVersion": "Phiên bản biểu mẫu {{version}}",
+  "customYes": "Có",
+  "customNo": "Không",
+  "customConflict": "Biểu mẫu đã thay đổi. Công việc đã được tải lại.",
+  "customTooLarge": "Giá trị các trường bổ sung vượt quá 16 KiB.",
+  "customClear": "Bỏ chọn",
+  "customNotSet": "Chưa đặt"
 }

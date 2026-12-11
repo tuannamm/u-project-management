@@ -97,5 +97,7 @@
   "ui28": "Try changing the activity type or actor.",
   "ui29": "Project changes will appear here.",
   "ui30": "Project activity log",
-  "summary": "Showing {{count}} activities"
+  "summary": "Showing {{count}} activities",
+  "customFieldsChanged": "{{task}} · Updated fields ({{count}}): {{fields}}",
+  "action_task.custom_fields_changed": "updated additional task fields"
 }

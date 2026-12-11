@@ -33,6 +33,9 @@ export function activityDetailLabel(entry: Pick<ActivityLog, 'detail' | 'target'
       return tr('reviewUpdated', { date: date(p.workDate), project, changes: changes.join(', ') || tr('unchanged') });
     }
   }
+  if (detail.key === 'task.custom_fields_changed' && text(p.taskName)) {
+    return tr('customFieldsChanged', { task: text(p.taskName), fields: text(p.fields), count: String(p.count ?? '') });
+  }
   if (detail.key === 'task.type_changed' && text(p.taskName)) {
     return tr('typeChanged', { task: text(p.taskName), before: text(p.previousTypeName) || tr('noType'), after: text(p.typeName) || tr('noType') });
   }

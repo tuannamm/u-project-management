@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../../api/apiClient';
 import { resourceApi, type TaskPriority } from '../../../api/resourceApi';
+import type { CatalogType } from '../../../api/typesApi';
 import { Alert } from '../../../components/kit/Alert';
 import { Button } from '../../../components/kit/Button';
 import { DatePicker } from '../../../components/kit/DatePicker';
@@ -17,6 +18,8 @@ import { useUserNames } from '../../../hooks/useUserNames';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { useProject } from '../projectContext';
 import { parseTaskLabels, validateTaskForm } from './taskValidation';
+import { CustomFieldInput } from './CustomFieldInput';
+import { serverFieldErrors, validateFields, type FieldValues } from './customFields';
 
 const INITIAL_STATE = {
   title: '',
@@ -47,7 +50,7 @@ export function CreateTaskDialog({
   const resource = useMemo(() => resourceApi(api), [api]);
   const meId = useMeId();
   const idem = useIdempotencyKey();
-  const nameOf = useUserNames(members.map((m) => m.userId));
+  const nameOf = useUserNames([...members.map((m) => m.userId), project.managerId]);
 
   const [form, setForm] = useState(INITIAL_STATE);
   const [submitted, setSubmitted] = useState(false);
@@ -55,6 +58,9 @@ export function CreateTaskDialog({
   const [error, setError] = useState<string | null>(null);
   const [typesVersion, setTypesVersion] = useState(0);
   const [noTypes, setNoTypes] = useState(false);
+  const [selectedType, setSelectedType] = useState<CatalogType | undefined>();
+  const [customValues, setCustomValues] = useState<FieldValues>({});
+  const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (open) {
@@ -62,6 +68,9 @@ export function CreateTaskDialog({
       setSubmitted(false);
       setBusy(false);
       setError(null);
+      setSelectedType(undefined);
+      setCustomValues({});
+      setCustomErrors({});
     }
   }, [open]);
 
@@ -87,6 +96,9 @@ export function CreateTaskDialog({
     ],
     [assignable, nameOf, t],
   );
+  const participantIds = Array.from(new Set([project.managerId, ...members.map((m) => m.userId)]));
+  const participantOptions = participantIds.map((id) => ({ value: id, label: nameOf(id) }));
+  const customFields = (selectedType?.fields ?? []).filter((field) => field.active).sort((a, b) => a.order - b.order);
 
   function closeDialog() {
     idem.renew();
@@ -97,7 +109,10 @@ export function CreateTaskDialog({
     event.preventDefault();
     setSubmitted(true);
     setError(null);
-    if (Object.keys(errors).length > 0 || !form.typeId) return;
+    const fieldErrors = validateFields(customFields, customValues, participantIds);
+    setCustomErrors(fieldErrors);
+    if (fieldErrors.$size) setError(t('customTooLarge'));
+    if (Object.keys(errors).length > 0 || !form.typeId || Object.keys(fieldErrors).length) return;
 
     setBusy(true);
     const labels = parseTaskLabels(form.labels);
@@ -107,6 +122,7 @@ export function CreateTaskDialog({
         {
           title: form.title.trim(),
           typeId: form.typeId,
+          ...(selectedType?.schemaVersion !== undefined && { schemaVersion: selectedType.schemaVersion, customFields: customValues }),
           priority: form.priority,
           ...(form.description.trim() && { description: form.description.trim() }),
           ...(form.assigneeId && { assigneeId: form.assigneeId }),
@@ -121,8 +137,11 @@ export function CreateTaskDialog({
     } catch (failure) {
       idem.onError(failure);
       setError(resourceErrorMessage(failure));
-      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
+      setCustomErrors(serverFieldErrors(failure));
+      if (failure instanceof ApiError && [...STALE_TYPE_CODES, 'SCHEMA_VERSION_CONFLICT'].includes(failure.code ?? '')) {
         setForm((c) => ({ ...c, typeId: '' }));
+        setSelectedType(undefined);
+        setCustomValues({});
         setTypesVersion((v) => v + 1);
       }
     } finally {
@@ -160,8 +179,15 @@ export function CreateTaskDialog({
           onEmptyChange={setNoTypes}
           value={form.typeId}
           error={submitted && !form.typeId ? t('typeMissing') : undefined}
-          onChange={(typeId) => setForm((c) => ({ ...c, typeId }))}
+          onChange={(typeId, type) => {
+            setForm((c) => ({ ...c, typeId }));
+            setSelectedType(type);
+            setCustomValues(Object.fromEntries((type?.fields ?? []).filter((field) => field.active && field.defaultValue !== null).map((field) => [field.key, field.defaultValue])));
+            setCustomErrors({});
+          }}
         />
+
+        {customFields.map((field) => <CustomFieldInput key={field.key} field={field} value={customValues[field.key]} participants={participantOptions} error={customErrors[field.key] ? t(customErrors[field.key] === 'required' ? 'customRequired' : 'customInvalid') : undefined} onChange={(value) => { setCustomValues((current) => ({ ...current, [field.key]: value })); setCustomErrors((current) => { const next = { ...current }; delete next[field.key]; return next; }); }} />)}
 
         <Field label={t('description')} error={submitted ? errors.description : undefined}>
           <Textarea

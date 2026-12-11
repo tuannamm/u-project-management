@@ -87,6 +87,7 @@ describe('role detail', () => {
       'POST /roles/editor/permissions': () => role({ permissionKeys: ['users:read', 'users:write'] }),
       'POST /roles/editor/permissions/remove': () => updated,
     });
+    await screen.findByText('Chưa có người dùng nào.');
     userEvent.click(await screen.findByRole('checkbox', { name: /users:write/ }));
     userEvent.click(screen.getByRole('checkbox', { name: /users:read/ }));
     expect(screen.getByText(/2 thay đổi chưa lưu/)).toBeInTheDocument();
@@ -106,6 +107,7 @@ describe('role detail', () => {
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
     });
+    await screen.findByText('Chưa có người dùng nào.');
     userEvent.click(await screen.findByRole('checkbox', { name: /roles:read/ }));
     expect(screen.getByText(/1 thay đổi chưa lưu/)).toBeInTheDocument();
     userEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
@@ -120,6 +122,7 @@ describe('role detail', () => {
       'GET /roles/admin/users?page=1&limit=10': () => noUsers,
     });
     expect(await screen.findByText('Toàn bộ quyền')).toBeInTheDocument();
+    await screen.findByText('Chưa có người dùng nào.');
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu quyền' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xoá vai trò' })).not.toBeInTheDocument();
@@ -144,6 +147,7 @@ describe('role detail', () => {
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
       'DELETE /roles/editor': () => null,
     });
+    await screen.findByText('Chưa có người dùng nào.');
     userEvent.click(await screen.findByRole('button', { name: 'Xoá vai trò' }));
     expect(fake.calls.some((c) => c.route === 'DELETE /roles/editor')).toBe(false);
     userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xoá' }));
@@ -158,6 +162,7 @@ describe('role detail', () => {
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
     });
     expect(await screen.findByRole('checkbox', { name: /users:read/ })).toBeDisabled();
+    await screen.findByText('Chưa có người dùng nào.');
     expect(screen.queryByRole('button', { name: 'Lưu quyền' })).not.toBeInTheDocument();
   });
 
@@ -169,6 +174,7 @@ describe('role detail', () => {
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
       'DELETE /roles/editor': () => { throw new ApiError({ status: 409, code: 'ROLE_IN_USE' }); },
     });
+    await screen.findByText('Chưa có người dùng nào.');
     userEvent.click(await screen.findByRole('button', { name: 'Xoá vai trò' }));
     userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xoá' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vai trò đang được gán cho người dùng');

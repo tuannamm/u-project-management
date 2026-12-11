@@ -17,6 +17,7 @@ import {
 import { fakeApi, renderWithAccess } from '../../testUtils';
 import { describeActivity } from '../activities/activityQuery';
 import { DashboardPage } from './DashboardPage';
+import i18n from '../../i18n';
 
 function makeMeData(): DashboardMeResponse {
   return {
@@ -220,6 +221,19 @@ async function renderDashboard(
 describe('DashboardPage', () => {
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('updates dashboard and widget labels when the language changes', async () => {
+    await renderDashboard([], defaultHandlers([]));
+    expect(screen.getByRole('img', { name: /3 Cần làm/ })).toBeInTheDocument();
+    await act(async () => { await i18n.changeLanguage('en'); });
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'My overview' })).toBeInTheDocument();
+    expect(screen.getByText('My tasks')).toBeInTheDocument();
+    expect(screen.getByText('11 hours')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /3 To do/ })).toBeInTheDocument();
+    await act(async () => { await i18n.changeLanguage('vi'); });
+    expect(screen.getByRole('heading', { name: 'Tổng quan' })).toBeInTheDocument();
   });
 
   it('redirects / to /dashboard and shows only Của tôi when user has no PM projects or extra permissions', async () => {

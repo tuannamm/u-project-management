@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { IconMoon, IconSun } from './icons';
@@ -95,8 +97,9 @@ export function useTheme(): ThemeContextValue {
 
 export function ThemeToggle() {
   const { resolved, toggle } = useTheme();
+  const { t } = useTranslation();
   const isDark = resolved === 'dark';
-  const label = isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+  const label = t(isDark ? 'light' : 'dark');
   return (
     <Button
       variant="ghost"

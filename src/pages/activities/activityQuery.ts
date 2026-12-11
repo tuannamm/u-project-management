@@ -1,6 +1,7 @@
 import type { ActivityLog, ListActivitiesParams } from '../../api/activityApi';
 import type { SelectOption } from '../../components/kit/Select';
-import { ACTIVITY_TYPE_OPTIONS, formatActivityAction, resolveActivityLink } from '../resource/project/activityFormat';
+import i18n from '../../i18n';
+import { activityTypeOptions, formatActivityAction, resolveActivityLink } from '../resource/project/activityFormat';
 
 export const ACTIVITY_LIMIT = 20;
 
@@ -34,28 +35,29 @@ export function buildActivityParams(f: ActivityFilters, cursor?: string): ListAc
 }
 
 // Danh mục loại không thuộc dự án nào nên chỉ lọc được ở trang toàn hệ thống.
-export const TYPE_OPTIONS: SelectOption[] = [
-  ...ACTIVITY_TYPE_OPTIONS,
-  { value: 'project_type', label: 'Loại dự án' },
-  { value: 'task_type', label: 'Loại công việc' },
-  { value: 'user', label: 'Hồ sơ người dùng' },
-];
+export function typeOptions(): SelectOption[] {
+  return [...activityTypeOptions(),
+    { value: 'project_type', label: i18n.t('activity:projectType') },
+    { value: 'task_type', label: i18n.t('activity:taskType') },
+    { value: 'user', label: i18n.t('activity:user') },
+  ];
+}
 
 // Loại chỉ hiển thị, không có trong bộ lọc.
-const EXTRA_TYPE_LABELS: Record<string, string> = { time_entry: 'Bản ghi chấm công' };
+const EXTRA_TYPE_LABELS: Record<string, string> = { time_entry: 'timeEntryType' };
 
 export const typeLabel = (type: string) =>
-  TYPE_OPTIONS.find((option) => option.value === type)?.label ?? EXTRA_TYPE_LABELS[type] ?? type;
+  typeOptions().find((option) => option.value === type)?.label ?? (EXTRA_TYPE_LABELS[type] ? i18n.t(`activity:${EXTRA_TYPE_LABELS[type]}`) : type);
 
-const TARGET_NOUNS: Record<string, string> = { project: 'dự án', task: 'công việc', timesheet: 'bảng chấm công' };
+const TARGET_NOUNS: Record<string, string> = { project: 'projectNoun', task: 'taskNoun', timesheet: 'timesheetNoun' };
 
 /** Phần mô tả đứng giữa tên người thực hiện và tên đối tượng. */
 export function describeActivity(entry: Pick<ActivityLog, 'type' | 'action' | 'target'>): string {
-  if (entry.type === 'user' && entry.action === 'profile_updated') return 'đã cập nhật hồ sơ cá nhân';
+  if (entry.type === 'user' && entry.action === 'profile_updated') return i18n.t('activity:profileUpdated');
   const action = formatActivityAction(entry);
   // Sự kiện phê duyệt trỏ tới đối tượng được duyệt, cần nói rõ đó là công việc hay bảng chấm công.
   const noun = entry.type === 'approval_request' && entry.target ? TARGET_NOUNS[entry.target.type] : undefined;
-  return noun ? `${action} ${noun}` : action;
+  return noun ? `${action} ${i18n.t(`activity:${noun}`)}` : action;
 }
 
 export function activityTargetLink(

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { dashboardApi } from '../../../api/dashboardApi';
 import { EmptyState } from '../../../components/kit/EmptyState';
 import { CategoryBar, StackedBarChart } from '../../../components/kit/Charts';
@@ -18,6 +19,7 @@ const ME_SCOPES = ['me'] as const;
 const enc = encodeURIComponent;
 
 function MyTasksWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getMe(['tasksByStatus']), [dashboard]);
@@ -30,23 +32,19 @@ function MyTasksWidget({ refreshNonce }: { refreshNonce: number }) {
   const counts = data?.tasksByStatus;
   const total = counts ? counts.todo + counts.in_progress + counts.in_review + counts.done : 0;
 
-  const segments = useMemo(
-    () =>
-      counts
+  const segments = counts
         ? [
             { value: counts.todo, color: 'var(--dtx-tone-neutral-solid)', label: TASK_STATUS_LABEL.todo },
             { value: counts.in_progress, color: 'var(--dtx-primary)', label: TASK_STATUS_LABEL.in_progress },
             { value: counts.in_review, color: 'var(--dtx-tone-warn-solid)', label: TASK_STATUS_LABEL.in_review },
             { value: counts.done, color: 'var(--dtx-tone-ok-solid)', label: TASK_STATUS_LABEL.done },
           ]
-        : [],
-    [counts],
-  );
+        : [];
 
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Công việc của tôi"
+      title={t('myTasks')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -55,16 +53,16 @@ function MyTasksWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/my-tasks">
-          Xem công việc
+          {t('viewTasks')}
         </Link>
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải công việc của tôi" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingMyTasks')} />}
     >
       {counts && (
         <div className="pm-widget__stack">
           <div className="pm-stat-head">
             <span className="pm-stat-head__value dtx-num">{total}</span>
-            <span className="pm-stat-head__label">công việc được giao</span>
+            <span className="pm-stat-head__label">{t('tasksAssigned')}</span>
           </div>
           <CategoryBar segments={segments} legend />
           <dl className="pm-stat-grid">
@@ -92,6 +90,7 @@ function MyTasksWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function MyWeekHoursWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getMe(['weekDays']), [dashboard]);
@@ -107,33 +106,26 @@ function MyWeekHoursWidget({ refreshNonce }: { refreshNonce: number }) {
     () => (days ?? []).reduce((sum, item) => sum + item.minutes, 0),
     [days],
   );
-  const labels = useMemo(
-    () => (days ?? []).map((item) => `${weekdayLabel(item.date)} ${formatShortDay(item.date)}`),
-    [days],
-  );
+  const labels = (days ?? []).map((item) => `${weekdayLabel(item.date)} ${formatShortDay(item.date)}`);
   const series = useMemo(
     () => [
       {
-        name: 'Giờ đã ghi',
+        name: t('hoursLogged'),
         color: 'var(--dtx-primary)',
         data: (days ?? []).map((item) => minutesToHours(item.minutes)),
       },
     ],
-    [days],
+    [days, t],
   );
-  const tableRows = useMemo(
-    () =>
-      (days ?? []).map((item) => [
+  const tableRows = (days ?? []).map((item) => [
         `${weekdayLabel(item.date)} (${formatDate(item.date)})`,
         formatHours(item.minutes),
-      ]),
-    [days],
-  );
+      ]);
 
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Giờ đã ghi tuần này"
+      title={t('weekHours')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -146,7 +138,7 @@ function MyWeekHoursWidget({ refreshNonce }: { refreshNonce: number }) {
             <ChartViewToggle showTable={showTable} onToggle={() => setShowTable((v) => !v)} />
           )}
           <Link className="pm-widget__link" to="/timesheet">
-            Chấm công
+            {t('timesheet')}
           </Link>
         </>
       }
@@ -156,20 +148,20 @@ function MyWeekHoursWidget({ refreshNonce }: { refreshNonce: number }) {
         <div className="pm-widget__stack">
           <div className="pm-stat-head">
             <span className="pm-stat-head__value dtx-num">{formatHours(totalMinutes)}</span>
-            <span className="pm-stat-head__label">tổng tuần hiện tại</span>
+            <span className="pm-stat-head__label">{t('currentWeekTotal')}</span>
           </div>
           <ChartFrame
             showTable={showTable}
-            tableCaption="Giờ đã ghi tuần này theo ngày"
-            columns={['Ngày', 'Thời gian']}
+            tableCaption={t('weekHoursDaily')}
+            columns={[t('day'), t('time')]}
             rows={tableRows}
           >
             <StackedBarChart
               labels={labels}
               series={series}
               height={190}
-              label="Giờ đã ghi tuần này theo ngày"
-              description="Biểu đồ cột số giờ bạn đã ghi từng ngày trong tuần hiện tại"
+              label={t('weekHoursDaily')}
+              description={t('weekChartDescription')}
               format={{ maximumFractionDigits: 2 }}
             />
           </ChartFrame>
@@ -180,6 +172,7 @@ function MyWeekHoursWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function MyRejectedTimesheetsWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getMe(['rejectedTimesheets']), [dashboard]);
@@ -194,7 +187,7 @@ function MyRejectedTimesheetsWidget({ refreshNonce }: { refreshNonce: number }) 
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Bảng chấm công bị từ chối"
+      title={t('rejectedTimesheets')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -203,19 +196,19 @@ function MyRejectedTimesheetsWidget({ refreshNonce }: { refreshNonce: number }) 
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/timesheet">
-          Mở chấm công
+          {t('openTimesheet')}
         </Link>
       }
-      skeleton={<SkeletonText lines={3} label="Đang tải bảng chấm công bị từ chối" />}
+      skeleton={<SkeletonText lines={3} label={t('loadingRejected')} />}
     >
       {rejected &&
         (rejected.length === 0 ? (
           <EmptyState
             size="sm"
             icon={<IconCheckCircle />}
-            title="Không có bảng chấm công bị từ chối"
+            title={t('noRejected')}
           >
-            Các bảng chấm công của bạn hiện không cần chỉnh sửa.
+            {t('noCorrections')}
           </EmptyState>
         ) : (
           <ul className="pm-dash-list">
@@ -225,13 +218,13 @@ function MyRejectedTimesheetsWidget({ refreshNonce }: { refreshNonce: number }) 
                   <Link className="pm-dash-list__title" to={`/projects/${enc(item.projectId)}`}>
                     {item.projectName}
                   </Link>
-                  <span className="pm-dash-list__meta">Tuần {formatDate(item.weekStart)}</span>
+                  <span className="pm-dash-list__meta">{t('week', { date: formatDate(item.weekStart) })}</span>
                 </div>
                 <Link
                   className="pm-widget__link"
                   to={`/timesheet?projectId=${enc(item.projectId)}&week=${enc(item.weekStart)}`}
                 >
-                  Sửa chấm công
+                  {t('editTimesheet')}
                 </Link>
               </li>
             ))}
@@ -242,6 +235,7 @@ function MyRejectedTimesheetsWidget({ refreshNonce }: { refreshNonce: number }) 
 }
 
 function MyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getMe(['trend']), [dashboard]);
@@ -264,40 +258,37 @@ function MyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
     );
   }, [trend]);
 
-  const labels = useMemo(
-    () => (trend ?? []).map((point) => formatShortDay(point.weekStart)),
-    [trend],
-  );
+  const labels = (trend ?? []).map((point) => formatShortDay(point.weekStart));
   const series = useMemo(
     () => [
       {
-        name: 'Đã ghi (giờ)',
+        name: t('loggedHours'),
         color: 'var(--dtx-primary)',
         data: (trend ?? []).map((point) => minutesToHours(point.loggedMinutes)),
       },
       {
-        name: 'Đã duyệt (giờ)',
+        name: t('approvedHours'),
         color: 'var(--dtx-tone-ok)',
         data: (trend ?? []).map((point) => minutesToHours(point.approvedMinutes)),
       },
     ],
-    [trend],
+    [trend, t],
   );
   const tableRows = useMemo(
     () =>
       (trend ?? []).map((point) => [
-        `Tuần ${formatDate(point.weekStart)}`,
+        t('week', { date: formatDate(point.weekStart) }),
         formatHours(point.loggedMinutes),
         formatHours(point.approvedMinutes),
       ]),
-    [trend],
+    [trend, t],
   );
 
   return (
     <WidgetCard
       containerRef={containerRef}
       className="pm-widget--wide"
-      title="Giờ của tôi 12 tuần"
+      title={t('myHours12Weeks')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -315,21 +306,21 @@ function MyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
       {trend && (
         <div className="pm-widget__stack">
           <p className="pm-widget__summary">
-            Tổng đã ghi: <strong className="dtx-num">{formatHours(totals.logged)}</strong> · Đã duyệt:{' '}
+            {t('totalLogged')} <strong className="dtx-num">{formatHours(totals.logged)}</strong> {t('approvedTotal')}{' '}
             <strong className="dtx-num">{formatHours(totals.approved)}</strong>
           </p>
           <ChartFrame
             showTable={showTable}
-            tableCaption="Xu hướng giờ làm việc 12 tuần"
-            columns={['Tuần', 'Đã ghi', 'Đã duyệt']}
+            tableCaption={t('hoursTrend')}
+            columns={[t('weekColumn'), t('logged'), t('approved')]}
             rows={tableRows}
           >
             <LineChart
               labels={labels}
               series={series}
               height={220}
-              label="Giờ của tôi 12 tuần"
-              description="So sánh số giờ đã ghi và số giờ đã duyệt của bạn trong 12 tuần gần nhất"
+              label={t('myHours12Weeks')}
+              description={t('myTrendDescription')}
               format={{ maximumFractionDigits: 2 }}
             />
           </ChartFrame>

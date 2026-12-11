@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { typesApi, type TypeKind, type TypeRef } from '../../api/typesApi';
 import { useLoad } from '../../hooks/useLoad';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { Button } from '../kit/Button';
 import { Field } from '../kit/Field';
 import { Select, type SelectOption } from '../kit/Select';
-import { INACTIVE_SUFFIX, typeIcon } from './TypeBadge';
+import { typeIcon } from './TypeBadge';
 
 const TEXT = {
-  project: { label: 'Loại dự án', filter: 'Lọc theo loại dự án', all: 'Mọi loại dự án' },
-  task: { label: 'Loại công việc', filter: 'Lọc theo loại công việc', all: 'Mọi loại công việc' },
+  project: { label: 'projectType', filter: 'filterProjectType', all: 'allProjectTypes' },
+  task: { label: 'taskType', filter: 'filterTaskType', all: 'allTaskTypes' },
 };
 
 /** Mã lỗi khiến danh mục đang hiển thị đã cũ: bỏ lựa chọn và tải lại. */
@@ -24,7 +26,7 @@ function useTypes(kind: TypeKind) {
 
 const option = (type: TypeRef): SelectOption => ({
   value: type.id,
-  label: type.active ? type.name : `${type.name}${INACTIVE_SUFFIX}`,
+  label: type.active ? type.name : `${type.name}${i18n.t('shared:inactiveSuffix')}`,
   icon: typeIcon(type.icon),
   tone: type.color,
 });
@@ -48,29 +50,30 @@ export function TypeSelect({
   /** Báo cho form tạo biết không có loại nào để chọn (khoá nút gửi). */
   onEmptyChange?: (empty: boolean) => void;
 }) {
+  const { t } = useTranslation('shared');
   const { can } = usePermissions();
   const types = useTypes(kind);
-  const items = useMemo(() => {
+  const items = (() => {
     const all = types.data?.items ?? [];
     const options = all.filter((t) => t.active || t.id === current?.id).map(option);
     if (current && !all.some((t) => t.id === current.id)) options.unshift(option(current));
     return options;
-  }, [types.data, current]);
+  })();
   const empty = Boolean(types.data) && items.length === 0;
   useEffect(() => onEmptyChange?.(empty), [empty, onEmptyChange]);
 
   return (
     <div>
       <Field
-        label={required ? `${TEXT[kind].label} *` : TEXT[kind].label}
+        label={required ? `${t(TEXT[kind].label)} *` : t(TEXT[kind].label)}
         description={
           empty ? (
             <span role="status">
-              Chưa có {TEXT[kind].label.toLowerCase()} nào đang dùng.{' '}
+              {t('noActiveTypes', { type: t(TEXT[kind].label).toLowerCase() })}{' '}
               {can('types:manage') ? (
-                <Link to={`/${kind}-types`}>Mở trang {TEXT[kind].label}</Link>
+                <Link to={`/${kind}-types`}>{t('openTypes', { type: t(TEXT[kind].label) })}</Link>
               ) : (
-                'Hãy liên hệ quản trị viên.'
+                t('contactAdmin')
               )}
             </span>
           ) : undefined
@@ -78,8 +81,8 @@ export function TypeSelect({
         error={error}
       >
         <Select
-          aria-label={TEXT[kind].label}
-          placeholder={types.loading ? 'Đang tải…' : 'Chọn loại'}
+          aria-label={t(TEXT[kind].label)}
+          placeholder={t(types.loading ? 'loading' : 'selectType')}
           searchable={items.length > 6}
           items={items}
           value={value}
@@ -88,9 +91,9 @@ export function TypeSelect({
       </Field>
       {types.error && (
         <p role="alert" className="hint">
-          Không tải được danh sách loại.{' '}
+          {t('typeLoadError')}{' '}
           <Button variant="ghost" size="sm" onClick={types.reload}>
-            Tải lại loại
+            {t('reloadTypes')}
           </Button>
         </p>
       )}
@@ -100,14 +103,15 @@ export function TypeSelect({
 
 /** Bộ lọc theo loại (gồm cả loại đã ngừng dùng vì dữ liệu cũ vẫn mang chúng). */
 export function TypeFilter({ kind, value, onChange }: { kind: TypeKind; value: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation('shared');
   const types = useTypes(kind);
   const items = useMemo(
-    () => [{ value: '', label: TEXT[kind].all }, ...(types.data?.items ?? []).map(option)],
-    [kind, types.data],
+    () => [{ value: '', label: t(TEXT[kind].all) }, ...(types.data?.items ?? []).map(option)],
+    [kind, types.data, t],
   );
   return (
     <div className="pm-toolbar__select">
-      <Select aria-label={TEXT[kind].filter} items={items} value={value} onValueChange={(next) => onChange(next ?? '')} />
+      <Select aria-label={t(TEXT[kind].filter)} items={items} value={value} onValueChange={(next) => onChange(next ?? '')} />
     </div>
   );
 }

@@ -20,7 +20,9 @@ export interface UserProfile {
   updatedAt: string;
 }
 
-export type ProfilePatch = Partial<Pick<UserProfile, 'avatarUrl' | 'phoneNumber' | 'timezone' | 'locale'>>;
+export type ProfilePatch = Partial<
+  Pick<UserProfile, 'avatarUrl' | 'phoneNumber' | 'timezone' | 'locale'> & Pick<UserAccount, 'firstName' | 'lastName'>
+>;
 
 export interface UserDetail extends UserAccount {
   profile: UserProfile | null;

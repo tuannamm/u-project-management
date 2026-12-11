@@ -1,7 +1,9 @@
 import { useId, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 import { EmptyState } from './EmptyState';
 import { useBoxWidth } from './XYChart';
 import { niceScale } from './xy-scale';
+import { intlLocale } from '../../i18n/format';
 
 /** Area sparkline scaled to its own min/max. */
 export function Sparkline({ data, label }: { data: number[]; label?: string }) {
@@ -101,7 +103,6 @@ export function Meter({ value, label }: { value: number; label: string }) {
 
 export type Series = { name: string; color: string; data: number[] };
 
-const LOCALE = 'vi-VN';
 const CHAR = 6.6;
 
 /** Stacked column chart; one scale drives bars, gridlines and labels, with accessible title/desc and sr-only table. */
@@ -125,16 +126,18 @@ export function StackedBarChart({
   format?: Intl.NumberFormatOptions;
 }) {
   const id = useId();
+  const { t } = useTranslation('shared');
   const titleId = `${id}-title`;
   const descId = `${id}-desc`;
   const [box, width] = useBoxWidth();
 
   if (!labels.length || !series.length) {
-    return <EmptyState size="sm" title="Chưa có dữ liệu" />;
+    return <EmptyState size="sm" title={t('noData')} />;
   }
 
-  const full = new Intl.NumberFormat(LOCALE, format);
-  const short = new Intl.NumberFormat(LOCALE, { notation: 'compact', ...format });
+  const locale = intlLocale();
+  const full = new Intl.NumberFormat(locale, format);
+  const short = new Intl.NumberFormat(locale, { notation: 'compact', ...format });
   const totals = labels.map((_, i) => series.reduce((sum, s) => sum + (s.data[i] ?? 0), 0));
   const highest = Math.max(0, ...totals);
   const scale = niceScale(0, highest, { min: 0, max });

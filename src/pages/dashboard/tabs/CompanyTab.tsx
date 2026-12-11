@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { ApiClient } from '../../../api/apiClient';
 import { dashboardApi } from '../../../api/dashboardApi';
 import { typesApi, type TypeKind } from '../../../api/typesApi';
@@ -10,7 +11,7 @@ import { LineChart } from '../../../components/kit/XYChart';
 import { IconCheckCircle, IconStamp } from '../../../components/kit/icons';
 import { isoTime, relativeTime, shortTime } from '../../../components/kit/time';
 import { TASK_STATUSES, TASK_STATUS_LABEL } from '../../../components/resource/labels';
-import { INACTIVE_SUFFIX, UNTYPED_LABEL } from '../../../components/resource/TypeBadge';
+import i18n from '../../../i18n';
 import { formatDate } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { BudgetLevelBadge, BudgetMeter } from '../BudgetIndicator';
@@ -29,6 +30,7 @@ const COMPANY_SCOPES = ['company'] as const;
 const enc = encodeURIComponent;
 
 function PendingApprovalsWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getCompany(['pendingApprovals']), [dashboard]);
@@ -43,7 +45,7 @@ function PendingApprovalsWidget({ refreshNonce }: { refreshNonce: number }) {
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Yêu cầu duyệt đang chờ"
+      title={t('pendingApprovals')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -52,25 +54,25 @@ function PendingApprovalsWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/approvals">
-          Xem phê duyệt
+          {t('viewApprovals')}
         </Link>
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải yêu cầu duyệt đang chờ" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingApprovals')} />}
     >
       {pending &&
         (pending.total === 0 ? (
-          <EmptyState size="sm" icon={<IconStamp />} title="Không có yêu cầu chờ duyệt">
-            Tất cả yêu cầu phê duyệt đã được xử lý.
+          <EmptyState size="sm" icon={<IconStamp />} title={t('noApprovals')}>
+            {t('approvalsHandled')}
           </EmptyState>
         ) : (
           <div className="pm-widget__stack">
             <div className="pm-stat-head">
               <span className="pm-stat-head__value dtx-num">{pending.total}</span>
-              <span className="pm-stat-head__label">yêu cầu đang chờ xử lý</span>
+              <span className="pm-stat-head__label">{t('pendingCount')}</span>
             </div>
             <div className="pm-split-cols">
               <div>
-                <h3 className="pm-subhead">Theo loại</h3>
+                <h3 className="pm-subhead">{t('byType')}</h3>
                 <ul className="pm-kv-compact">
                   {pending.byType.map((row) => (
                     <li key={row.type}>
@@ -81,7 +83,7 @@ function PendingApprovalsWidget({ refreshNonce }: { refreshNonce: number }) {
                 </ul>
               </div>
               <div>
-                <h3 className="pm-subhead">Theo thời gian chờ</h3>
+                <h3 className="pm-subhead">{t('byAge')}</h3>
                 <ul className="pm-kv-compact">
                   {pending.byAge.map((row) => (
                     <li key={row.bucket}>
@@ -99,6 +101,7 @@ function PendingApprovalsWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function BudgetAlertsWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getCompany(['budgetAlerts']), [dashboard]);
@@ -113,7 +116,7 @@ function BudgetAlertsWidget({ refreshNonce }: { refreshNonce: number }) {
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Cảnh báo ngân sách dự án"
+      title={t('budgetAlerts')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -122,19 +125,19 @@ function BudgetAlertsWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/projects">
-          Danh sách dự án
+          {t('projectList')}
         </Link>
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải cảnh báo ngân sách" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingBudgetAlerts')} />}
     >
       {alerts &&
         (alerts.length === 0 ? (
           <EmptyState
             size="sm"
             icon={<IconCheckCircle />}
-            title="Không có dự án vượt hoặc sắp vượt ngân sách"
+            title={t('noBudgetAlerts')}
           >
-            Tất cả dự án có ngân sách đang trong ngưỡng an toàn.
+            {t('budgetsSafe')}
           </EmptyState>
         ) : (
           <ul className="pm-dash-list">
@@ -149,7 +152,7 @@ function BudgetAlertsWidget({ refreshNonce }: { refreshNonce: number }) {
                 <BudgetMeter
                   level={item.level}
                   ratio={item.usageRatio}
-                  label={`Ngân sách ${item.projectName}`}
+                  label={t('budgetFor', { name: item.projectName })}
                 />
               </li>
             ))}
@@ -160,6 +163,7 @@ function BudgetAlertsWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api, can } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getCompany(['awaitingReview']), [dashboard]);
@@ -175,7 +179,7 @@ function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Dự án chờ xem xét"
+      title={t('awaitingReview')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -184,15 +188,15 @@ function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/approvals">
-          Phê duyệt
+          {t('approvals')}
         </Link>
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải dự án chờ xem xét" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingReview')} />}
     >
       {items &&
         (items.length === 0 ? (
-          <EmptyState size="sm" icon={<IconCheckCircle />} title="Không có dự án chờ xem xét">
-            Các dự án đã nộp đều đã được xem xét.
+          <EmptyState size="sm" icon={<IconCheckCircle />} title={t('noReview')}>
+            {t('allReviewed')}
           </EmptyState>
         ) : (
           <ul className="pm-dash-list">
@@ -207,7 +211,7 @@ function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
                     dateTime={isoTime(item.submittedAt)}
                     title={shortTime(item.submittedAt)}
                   >
-                    Nộp {relativeTime(item.submittedAt)}
+                    {t('submittedAt', { time: relativeTime(item.submittedAt) })}
                   </time>
                 </div>
                 <Link
@@ -218,7 +222,7 @@ function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
                       : `/projects/${enc(item.projectId)}`
                   }
                 >
-                  {canDecide ? 'Xem xét' : 'Chi tiết'}
+                  {t(canDecide ? 'review' : 'details')}
                 </Link>
               </li>
             ))}
@@ -229,6 +233,7 @@ function AwaitingReviewWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function CompanyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getCompany(['trend']), [dashboard]);
@@ -251,40 +256,37 @@ function CompanyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
     );
   }, [trend]);
 
-  const labels = useMemo(
-    () => (trend ?? []).map((point) => formatShortDay(point.weekStart)),
-    [trend],
-  );
+  const labels = (trend ?? []).map((point) => formatShortDay(point.weekStart));
   const series = useMemo(
     () => [
       {
-        name: 'Đã ghi (giờ)',
+        name: t('loggedHours'),
         color: 'var(--dtx-primary)',
         data: (trend ?? []).map((point) => minutesToHours(point.loggedMinutes)),
       },
       {
-        name: 'Đã duyệt (giờ)',
+        name: t('approvedHours'),
         color: 'var(--dtx-tone-ok)',
         data: (trend ?? []).map((point) => minutesToHours(point.approvedMinutes)),
       },
     ],
-    [trend],
+    [trend, t],
   );
   const tableRows = useMemo(
     () =>
       (trend ?? []).map((point) => [
-        `Tuần ${formatDate(point.weekStart)}`,
+        t('week', { date: formatDate(point.weekStart) }),
         formatHours(point.loggedMinutes),
         formatHours(point.approvedMinutes),
       ]),
-    [trend],
+    [trend, t],
   );
 
   return (
     <WidgetCard
       containerRef={containerRef}
       className="pm-widget--wide"
-      title="Tổng giờ toàn công ty 12 tuần"
+      title={t('companyHours12')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -302,21 +304,21 @@ function CompanyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
       {trend && (
         <div className="pm-widget__stack">
           <p className="pm-widget__summary">
-            Tổng đã ghi: <strong className="dtx-num">{formatHours(totals.logged)}</strong> · Đã duyệt:{' '}
+            {t('totalLogged')} <strong className="dtx-num">{formatHours(totals.logged)}</strong> {t('approvedTotal')}{' '}
             <strong className="dtx-num">{formatHours(totals.approved)}</strong>
           </p>
           <ChartFrame
             showTable={showTable}
-            tableCaption="Tổng giờ toàn công ty 12 tuần"
-            columns={['Tuần', 'Đã ghi', 'Đã duyệt']}
+            tableCaption={t('companyHours12')}
+            columns={[t('weekColumn'), t('logged'), t('approved')]}
             rows={tableRows}
           >
             <LineChart
               labels={labels}
               series={series}
               height={220}
-              label="Tổng giờ toàn công ty 12 tuần"
-              description="Xu hướng tổng số giờ đã ghi và đã duyệt trên toàn công ty trong 12 tuần"
+              label={t('companyHours12')}
+              description={t('companyTrendDescription')}
               format={{ maximumFractionDigits: 2 }}
             />
           </ChartFrame>
@@ -327,6 +329,7 @@ function CompanyTrendWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function TopProjectsWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getCompany(['topProjects']), [dashboard]);
@@ -346,7 +349,7 @@ function TopProjectsWidget({ refreshNonce }: { refreshNonce: number }) {
     <WidgetCard
       containerRef={containerRef}
       className="pm-widget--wide"
-      title="Top dự án theo giờ (12 tuần)"
+      title={t('topProjects')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -355,14 +358,14 @@ function TopProjectsWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/projects">
-          Xem tất cả dự án
+          {t('viewAllProjects')}
         </Link>
       }
-      skeleton={<SkeletonText lines={5} label="Đang tải top dự án theo giờ" />}
+      skeleton={<SkeletonText lines={5} label={t('loadingTopProjects')} />}
     >
       {projects &&
         (projects.length === 0 ? (
-          <EmptyState size="sm" title="Chưa có dữ liệu giờ làm việc theo dự án" />
+          <EmptyState size="sm" title={t('noProjectHours')} />
         ) : (
           <ol className="pm-top-projects">
             {projects.map((item, idx) => {
@@ -401,7 +404,7 @@ const STATUS_COLOR = {
 function typeNames(rows: Array<{ typeId: string | null; name: string | null }>, inactive?: Set<string | null>): string[] {
   const seen = new Map<string, number>();
   return rows.map((row) => {
-    const name = `${row.name ?? UNTYPED_LABEL}${inactive?.has(row.typeId) ? INACTIVE_SUFFIX : ''}`;
+    const name = `${row.name ?? i18n.t('shared:untyped')}${inactive?.has(row.typeId) ? i18n.t('shared:inactiveSuffix') : ''}`;
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
     return n > 1 ? `${name} (${n})` : name;
@@ -417,6 +420,7 @@ function inactiveTypeIds(api: ApiClient, kind: TypeKind): Promise<Set<string | n
 }
 
 function ProjectsByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(
@@ -440,7 +444,7 @@ function ProjectsByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Dự án theo loại"
+      title={t('projectsByType')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -451,16 +455,16 @@ function ProjectsByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
         items &&
         items.length > 0 && <ChartViewToggle showTable={showTable} onToggle={() => setShowTable((v) => !v)} />
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải dự án theo loại" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingProjectsByType')} />}
     >
       {items &&
         (items.length === 0 ? (
-          <EmptyState size="sm" title="Chưa có dự án để thống kê" />
+          <EmptyState size="sm" title={t('noProjectStats')} />
         ) : (
           <ChartFrame
             showTable={showTable}
-            tableCaption="Dự án theo loại"
-            columns={['Loại dự án', 'Số dự án']}
+            tableCaption={t('projectsByType')}
+            columns={[t('projectType'), t('projectTotal')]}
             rows={items.map((item, i) => [names[i], item.count])}
           >
             <ul className="pm-type-bars">
@@ -483,6 +487,7 @@ function ProjectsByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function TasksByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(
@@ -505,7 +510,7 @@ function TasksByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Công việc theo loại"
+      title={t('tasksByType')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -516,16 +521,16 @@ function TasksByTypeWidget({ refreshNonce }: { refreshNonce: number }) {
         items &&
         items.length > 0 && <ChartViewToggle showTable={showTable} onToggle={() => setShowTable((v) => !v)} />
       }
-      skeleton={<SkeletonText lines={4} label="Đang tải công việc theo loại" />}
+      skeleton={<SkeletonText lines={4} label={t('loadingTasksByType')} />}
     >
       {items &&
         (items.length === 0 ? (
-          <EmptyState size="sm" title="Chưa có công việc để thống kê" />
+          <EmptyState size="sm" title={t('noTaskStats')} />
         ) : (
           <ChartFrame
             showTable={showTable}
-            tableCaption="Công việc theo loại"
-            columns={['Loại công việc', ...TASK_STATUSES.map((s) => TASK_STATUS_LABEL[s])]}
+            tableCaption={t('tasksByType')}
+            columns={[t('taskType'), ...TASK_STATUSES.map((s) => TASK_STATUS_LABEL[s])]}
             rows={items.map((item, i) => [names[i], ...TASK_STATUSES.map((s) => item[s])])}
           >
             <ul className="pm-type-bars">

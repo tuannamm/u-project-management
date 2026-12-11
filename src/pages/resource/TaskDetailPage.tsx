@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
 import { approvalApi, type ApprovalRequest } from '../../api/approvalApi';
 import { resourceApi, type Task, type TaskPriority, type TaskStatus } from '../../api/resourceApi';
@@ -34,14 +35,15 @@ import { parseTaskLabels, validateTaskForm } from './task/taskValidation';
 import './project/resource-pages.css';
 
 const TRANSITION_BUTTON_LABEL: Record<TaskStatus, string> = {
-  todo: 'Đưa về Cần làm',
-  in_progress: 'Bắt đầu làm',
-  in_review: 'Gửi yêu cầu duyệt',
-  done: 'Hoàn thành',
+  todo: 'transitionTodo',
+  in_progress: 'transitionProgress',
+  in_review: 'transitionReview',
+  done: 'transitionDone',
 };
 
 /** Chi tiết công việc: đổi trạng thái hợp lệ, gửi duyệt qua approvals, giao việc, sửa và xóa. */
 export function TaskDetailPage() {
+  const { t } = useTranslation('tasks');
   const { taskId = '' } = useParams();
   const { api, can } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -66,10 +68,7 @@ export function TaskDetailPage() {
   }, [resource, taskId]);
   const { data, error, reload } = useLoad(loadAll);
 
-  const dynamicCrumbs = useMemo(
-    () => (data ? taskBreadcrumbs(data.project, data.task) : null),
-    [data],
-  );
+  const dynamicCrumbs = (data ? taskBreadcrumbs(data.project, data.task) : null);
   useBreadcrumbs(dynamicCrumbs);
 
   // Tải thông tin yêu cầu phê duyệt liên quan khi công việc đang chờ duyệt hoặc đã qua bước duyệt.
@@ -131,14 +130,14 @@ export function TaskDetailPage() {
       <div className="pm-page">
         <Alert
           tone="err"
-          title="Không tải được công việc"
+          title={t('taskError')}
           action={
             <div className="pm-alert-inline-actions">
               <Button variant="secondary" size="sm" onClick={reload}>
-                Thử lại
+                {t('retry')}
               </Button>
               <LinkButton to="/my-tasks" variant="ghost" size="sm">
-                Công việc của tôi
+                {t('myTasks')}
               </LinkButton>
             </div>
           }
@@ -151,7 +150,7 @@ export function TaskDetailPage() {
 
   if (!data) {
     return (
-      <div className="pm-page" aria-busy="true" aria-label="Đang tải công việc">
+      <div className="pm-page" aria-busy="true" aria-label={t('loadingTask')}>
         <Skeleton width={160} height={18} />
         <Skeleton width="55%" height={28} />
         <div className="pm-task-layout">
@@ -178,7 +177,7 @@ export function TaskDetailPage() {
   const allowedNext = mayEdit ? nextStatuses(task.status) : [];
 
   const assigneeOptions: SelectOption[] = [
-    { value: '', label: 'Chưa giao' },
+    { value: '', label: t('unassigned') },
     ...members.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
   ];
 
@@ -222,7 +221,7 @@ export function TaskDetailPage() {
           <h1>{task.title}</h1>
           <div className="pm-meta-strip">
             <span className="pm-meta-strip__item">
-              <span>Dự án:</span>
+              <span>{t('projectLabel')}</span>
               <Link to={`/projects/${project.id}/tasks`}>
                 {project.key} · {project.name}
               </Link>
@@ -234,12 +233,12 @@ export function TaskDetailPage() {
           <div className="actions">
             {mayEdit && (
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                Sửa công việc
+                {t('edit')}
               </Button>
             )}
             {isManager && !locked && (
               <ConfirmButton
-                confirmLabel="Xóa công việc"
+                confirmLabel={t('delete')}
                 onConfirm={() =>
                   void run(
                     () => resource.deleteTask(task.id),
@@ -248,7 +247,7 @@ export function TaskDetailPage() {
                   )
                 }
               >
-                Xóa
+                {t('deleteButton')}
               </ConfirmButton>
             )}
           </div>
@@ -274,31 +273,30 @@ export function TaskDetailPage() {
           {task.status === 'in_review' && (
             <Alert
               tone="warn"
-              title="Đang chờ phê duyệt"
+              title={t('pendingApproval')}
               action={
                 <div className="pm-alert-inline-actions">
                   {approval ? (
                     <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                      Mở yêu cầu phê duyệt
+                      {t('openApproval')}
                     </LinkButton>
                   ) : (
                     <LinkButton to="/approvals" variant="secondary" size="sm">
-                      Đến trang phê duyệt
+                      {t('goToApprovals')}
                     </LinkButton>
                   )}
                   <Button variant="ghost" size="sm" onClick={reload}>
-                    Kiểm tra lại
+                    {t('checkAgain')}
                   </Button>
                 </div>
               }
             >
               <div>
-                Công việc đang chờ quản lý dự án quyết định qua quy trình Phê duyệt nên không thể đổi trạng thái thủ
-                công.
+                {t('pendingExplanation')}
               </div>
               {approval?.approvers?.length ? (
                 <div className="pm-review-meta">
-                  <span>Người duyệt: {approval.approvers.map((id) => nameOf(id)).join(', ')}</span>
+                  <span>{t('reviewer', { name: approval.approvers.map((id) => nameOf(id)).join(', ') })}</span>
                 </div>
               ) : null}
             </Alert>
@@ -307,19 +305,19 @@ export function TaskDetailPage() {
           {task.status === 'done' && (reviewerId || reviewedAt || approval) && (
             <Alert
               tone="ok"
-              title="Đã phê duyệt hoàn thành"
+              title={t('reviewComplete')}
               action={
                 approval ? (
                   <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                    Xem yêu cầu phê duyệt
+                    {t('viewApproval')}
                   </LinkButton>
                 ) : undefined
               }
             >
               <div className="pm-review-meta">
-                {reviewerId && <span>Người duyệt: {nameOf(reviewerId)}</span>}
-                {reviewedAt && <span>Thời gian: {shortTime(reviewedAt)}</span>}
-                {reviewNote && <span>Ghi chú: {reviewNote}</span>}
+                {reviewerId && <span>{t('reviewer', { name: nameOf(reviewerId) })}</span>}
+                {reviewedAt && <span>{t('timeLabel', { time: shortTime(reviewedAt) })}</span>}
+                {reviewNote && <span>{t('noteLabel', { note: reviewNote })}</span>}
               </div>
             </Alert>
           )}
@@ -327,43 +325,43 @@ export function TaskDetailPage() {
           {task.status === 'in_progress' && (reviewerId || reviewedAt || reviewNote) && (
             <Alert
               tone="err"
-              title="Yêu cầu duyệt trước đó bị từ chối"
+              title={t('reviewRejected')}
               action={
                 approval ? (
                   <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                    Xem yêu cầu phê duyệt
+                    {t('viewApproval')}
                   </LinkButton>
                 ) : undefined
               }
             >
               <div className="pm-review-meta">
-                {reviewerId && <span>Người từ chối: {nameOf(reviewerId)}</span>}
-                {reviewedAt && <span>Thời gian: {shortTime(reviewedAt)}</span>}
-                {reviewNote && <span>Lý do: {reviewNote}</span>}
+                {reviewerId && <span>{t('rejectedBy', { name: nameOf(reviewerId) })}</span>}
+                {reviewedAt && <span>{t('timeLabel', { time: shortTime(reviewedAt) })}</span>}
+                {reviewNote && <span>{t('reasonLabel', { reason: reviewNote })}</span>}
               </div>
             </Alert>
           )}
 
           <Card>
-            <CardHeader title="Mô tả công việc" />
+            <CardHeader title={t('taskDescription')} />
             <CardBody>
               {task.description ? (
                 <p className="pm-task-desc">{task.description}</p>
               ) : (
                 <p className="hint" style={{ margin: 0 }}>
-                  Chưa có mô tả cho công việc này.
+                  {t('noDescription')}
                 </p>
               )}
             </CardBody>
           </Card>
         </div>
 
-        <aside className="pm-task-side" aria-label="Thông tin và thao tác công việc">
+        <aside className="pm-task-side" aria-label={t('taskDetailsActions')}>
           <Card>
             {allowedNext.length > 0 && (
               <div className="pm-side-section">
-                <h2 className="pm-side-section__title">Chuyển trạng thái</h2>
-                <div className="actions" role="group" aria-label="Chuyển trạng thái">
+                <h2 className="pm-side-section__title">{t('changeStatus')}</h2>
+                <div className="actions" role="group" aria-label={t('changeStatus')}>
                   {allowedNext.map((next) =>
                     next === 'in_review' ? (
                       <Button
@@ -372,7 +370,7 @@ export function TaskDetailPage() {
                         disabled={busyAction}
                         onClick={() => setReviewConfirmOpen(true)}
                       >
-                        {TRANSITION_BUTTON_LABEL[next]}
+                        {t(TRANSITION_BUTTON_LABEL[next])}
                       </Button>
                     ) : (
                       <Button
@@ -383,11 +381,11 @@ export function TaskDetailPage() {
                         onClick={() =>
                           void run(
                             () => resource.changeStatus(task.id, next, task.version),
-                            `Đã chuyển trạng thái sang ${TASK_STATUS_LABEL[next]}.`,
+                            t('statusChanged', { status: TASK_STATUS_LABEL[next] }),
                           )
                         }
                       >
-                        {TRANSITION_BUTTON_LABEL[next]}
+                        {t(TRANSITION_BUTTON_LABEL[next])}
                       </Button>
                     ),
                   )}
@@ -395,21 +393,21 @@ export function TaskDetailPage() {
               </div>
             )}
 
-            <div className="pm-side-section" role="group" aria-label="Giao việc">
-              <h2 className="pm-side-section__title">Phân công</h2>
+            <div className="pm-side-section" role="group" aria-label={t('assignTask')}>
+              <h2 className="pm-side-section__title">{t('assignment')}</h2>
               {!locked && assign.pickAny ? (
-                <Field label="Người thực hiện">
+                <Field label={t('assigneeLabel')}>
                   <Select
-                    aria-label="Giao cho"
+                    aria-label={t('assignTo')}
                     searchable={members.length > 6}
-                    searchPlaceholder="Tìm thành viên…"
+                    searchPlaceholder={t('searchMembers')}
                     items={assigneeOptions}
                     value={task.assigneeId ?? ''}
                     disabled={busyAction}
                     onValueChange={(next) =>
                       void run(
                         () => resource.assign(task.id, next || null),
-                        next ? 'Đã cập nhật người thực hiện.' : 'Đã bỏ giao công việc.',
+                        t(next ? 'assigneeUpdated' : 'assigneeRemoved'),
                       )
                     }
                   />
@@ -423,7 +421,7 @@ export function TaskDetailPage() {
                         <span>{nameOf(task.assigneeId)}</span>
                       </>
                     ) : (
-                      <span className="hint">Chưa giao</span>
+                      <span className="hint">{t('unassigned')}</span>
                     )}
                   </div>
                   {!locked && (assign.canSelfAssign || assign.canUnassignSelf) && (
@@ -434,10 +432,10 @@ export function TaskDetailPage() {
                           size="sm"
                           disabled={busyAction}
                           onClick={() =>
-                            void run(() => resource.assign(task.id, meId ?? null), 'Bạn đã nhận công việc này.')
+                            void run(() => resource.assign(task.id, meId ?? null), t('selfAssigned'))
                           }
                         >
-                          Nhận việc này
+                          {t('claim')}
                         </Button>
                       )}
                       {assign.canUnassignSelf && (
@@ -445,9 +443,9 @@ export function TaskDetailPage() {
                           variant="secondary"
                           size="sm"
                           disabled={busyAction}
-                          onClick={() => void run(() => resource.assign(task.id, null), 'Đã bỏ nhận công việc.')}
+                          onClick={() => void run(() => resource.assign(task.id, null), t('selfUnassigned'))}
                         >
-                          Bỏ nhận việc
+                          {t('unclaim')}
                         </Button>
                       )}
                     </div>
@@ -457,10 +455,10 @@ export function TaskDetailPage() {
             </div>
 
             <div className="pm-side-section">
-              <h2 className="pm-side-section__title">Chi tiết</h2>
+              <h2 className="pm-side-section__title">{t('details')}</h2>
               <dl className="pm-kv-list">
                 <div className="pm-kv-row">
-                  <dt>Người tạo</dt>
+                  <dt>{t('creator')}</dt>
                   <dd>
                     <span className="pm-user-cell">
                       <Avatar size="sm" shape="circle" name={nameOf(task.reporterId)} title="" />
@@ -469,15 +467,15 @@ export function TaskDetailPage() {
                   </dd>
                 </div>
                 <div className="pm-kv-row">
-                  <dt>Hạn hoàn thành</dt>
+                  <dt>{t('dueDate')}</dt>
                   <dd className="dtx-num">{formatDate(task.dueDate)}</dd>
                 </div>
                 <div className="pm-kv-row">
-                  <dt>Ước lượng</dt>
+                  <dt>{t('estimateLabel')}</dt>
                   <dd className="dtx-num">{task.estimateMinutes ? formatMinutes(task.estimateMinutes) : '—'}</dd>
                 </div>
                 <div className="pm-kv-row">
-                  <dt>Nhãn</dt>
+                  <dt>{t('labels')}</dt>
                   <dd>
                     {task.labels.length ? (
                       <div className="pm-tag-list">
@@ -494,7 +492,7 @@ export function TaskDetailPage() {
                 </div>
                 {task.updatedAt && (
                   <div className="pm-kv-row">
-                    <dt>Cập nhật</dt>
+                    <dt>{t('updated')}</dt>
                     <dd className="dtx-num">{shortTime(task.updatedAt)}</dd>
                   </div>
                 )}
@@ -507,12 +505,12 @@ export function TaskDetailPage() {
       <Dialog
         open={reviewConfirmOpen}
         onOpenChange={setReviewConfirmOpen}
-        title="Gửi yêu cầu duyệt công việc"
-        description="Sau khi gửi duyệt, công việc chuyển sang trạng thái Chờ duyệt và tạo yêu cầu phê duyệt cho quản lý dự án. Bạn sẽ không thể tự chuyển trạng thái cho đến khi có kết quả."
+        title={t('requestReview')}
+        description={t('reviewExplanation')}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setReviewConfirmOpen(false)}>
-              Hủy
+              {t('cancel')}
             </Button>
             <Button
               size="sm"
@@ -521,11 +519,11 @@ export function TaskDetailPage() {
                 setReviewConfirmOpen(false);
                 void run(
                   () => resource.changeStatus(task.id, 'in_review', task.version),
-                  'Đã gửi yêu cầu duyệt công việc.',
+                  t('reviewRequested'),
                 );
               }}
             >
-              Xác nhận gửi duyệt
+              {t('confirmReview')}
             </Button>
           </>
         }
@@ -537,7 +535,7 @@ export function TaskDetailPage() {
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
-            setNotice('Đã lưu thông tin công việc.');
+            setNotice(t('saved'));
             reload();
           }}
         />
@@ -555,6 +553,7 @@ function EditTaskDialog({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('tasks');
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [form, setForm] = useState({
@@ -569,24 +568,17 @@ function EditTaskDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const errors = useMemo(
-    () =>
-      validateTaskForm({
+  const errors = validateTaskForm({
         title: form.title,
         description: form.description,
         estimate: form.estimate,
         labels: form.labels,
-      }),
-    [form.title, form.description, form.estimate, form.labels],
-  );
+      });
 
   const [typeId, setTypeId] = useState(task.type?.id ?? '');
   const [typesVersion, setTypesVersion] = useState(0);
 
-  const priorityOptions = useMemo<SelectOption[]>(
-    () => PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
-    [],
-  );
+  const priorityOptions = (PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })) as SelectOption[]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -624,12 +616,12 @@ function EditTaskDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Sửa công việc"
+      title={t('edit')}
     >
-      <form noValidate className="pm-dialog-form" aria-label="Sửa công việc" onSubmit={submit}>
+      <form noValidate className="pm-dialog-form" aria-label={t('edit')} onSubmit={submit}>
         {error && <Alert tone="err">{error}</Alert>}
 
-        <Field label="Tiêu đề *" error={submitted ? errors.title : undefined}>
+        <Field label={t('titleRequired')} error={submitted ? errors.title : undefined}>
           <Input
             required
             maxLength={200}
@@ -640,7 +632,7 @@ function EditTaskDialog({
 
         <TypeSelect key={typesVersion} kind="task" value={typeId} current={task.type} onChange={setTypeId} />
 
-        <Field label="Mô tả" error={submitted ? errors.description : undefined}>
+        <Field label={t('description')} error={submitted ? errors.description : undefined}>
           <Textarea
             rows={3}
             maxLength={2000}
@@ -650,24 +642,24 @@ function EditTaskDialog({
         </Field>
 
         <div className="pm-form-grid">
-          <Field label="Ưu tiên">
+          <Field label={t('priority')}>
             <Select
-              aria-label="Ưu tiên"
+              aria-label={t('priority')}
               items={priorityOptions}
               value={form.priority}
               onValueChange={(next) => setForm((c) => ({ ...c, priority: (next ?? 'medium') as TaskPriority }))}
             />
           </Field>
 
-          <Field label="Hạn hoàn thành">
+          <Field label={t('dueDate')}>
             <DatePicker
-              aria-label="Hạn hoàn thành"
+              aria-label={t('dueDate')}
               value={form.dueDate || null}
               onValueChange={(next) => setForm((c) => ({ ...c, dueDate: next ?? '' }))}
             />
           </Field>
 
-          <Field label="Ước lượng (phút)" error={submitted ? errors.estimate : undefined}>
+          <Field label={t('estimate')} error={submitted ? errors.estimate : undefined}>
             <Input
               type="number"
               min={1}
@@ -678,16 +670,16 @@ function EditTaskDialog({
           </Field>
         </div>
 
-        <Field label="Nhãn" description="Cách nhau bằng dấu phẩy, tối đa 10 nhãn." error={submitted ? errors.labels : undefined}>
+        <Field label={t('labels')} description={t('labelsHelp')} error={submitted ? errors.labels : undefined}>
           <Input value={form.labels} onChange={(e) => setForm((c) => ({ ...c, labels: e.target.value }))} />
         </Field>
 
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu'}
+            {t(busy ? 'saving' : 'save')}
           </Button>
         </div>
       </form>

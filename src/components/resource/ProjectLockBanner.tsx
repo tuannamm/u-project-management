@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import type { ProjectStatus } from '../../api/resourceApi';
 import { Alert } from '../kit/Alert';
@@ -7,32 +8,32 @@ export type LockBannerContext = 'project' | 'task' | 'timesheet' | 'review';
 const BANNER_COPY: Record<Exclude<ProjectStatus, 'active'>, { tone: 'warn' | 'ok'; title: string; body: Record<LockBannerContext, string> }> = {
   submitted: {
     tone: 'warn',
-    title: 'Dự án đang chờ duyệt',
+    title: 'lockSubmittedTitle',
     body: {
-      project: 'Dự án đã được nộp và đang chờ Quản lý cấp cao xem xét. Mọi thao tác chỉnh sửa dự án, công việc, thành viên và chấm công đều bị khóa.',
-      task: 'Dự án đang chờ duyệt nên công việc chỉ xem được.',
-      timesheet: 'Dự án đang chờ duyệt nên không thể ghi, chỉnh sửa hoặc nộp bảng chấm công.',
-      review: 'Dự án đang chờ duyệt.',
+      project: 'lockSubmittedProject',
+      task: 'lockSubmittedTask',
+      timesheet: 'lockSubmittedTimesheet',
+      review: 'lockSubmittedReview',
     },
   },
   completed: {
     tone: 'ok',
-    title: 'Dự án đã hoàn tất',
+    title: 'lockCompletedTitle',
     body: {
-      project: 'Dự án đã hoàn tất và ở chế độ chỉ đọc vĩnh viễn.',
-      task: 'Dự án đã hoàn tất nên công việc chỉ xem được.',
-      timesheet: 'Dự án đã hoàn tất nên bảng chấm công ở chế độ chỉ đọc vĩnh viễn.',
-      review: 'Dự án đã hoàn tất và ở chế độ chỉ đọc vĩnh viễn.',
+      project: 'lockCompletedProject',
+      task: 'lockCompletedTask',
+      timesheet: 'lockCompletedTimesheet',
+      review: 'lockCompletedProject',
     },
   },
   archived: {
     tone: 'warn',
-    title: 'Dự án đã lưu trữ',
+    title: 'lockArchivedTitle',
     body: {
-      project: 'Dự án đang ở chế độ chỉ xem. Khôi phục dự án để tiếp tục cập nhật công việc hoặc thành viên.',
-      task: 'Dự án đã lưu trữ nên công việc chỉ xem được.',
-      timesheet: 'Dự án đã lưu trữ nên bảng chấm công chỉ xem được.',
-      review: 'Dự án đã lưu trữ và ở chế độ chỉ xem.',
+      project: 'lockArchivedProject',
+      task: 'lockArchivedTask',
+      timesheet: 'lockArchivedTimesheet',
+      review: 'lockArchivedReview',
     },
   },
 };
@@ -52,17 +53,19 @@ export function ProjectLockBanner({
   action?: ReactNode;
   children?: ReactNode;
 }) {
+  const { t } = useTranslation('shared');
   if (status === 'active') return null;
   const spec = BANNER_COPY[status];
   let message = spec.body[context];
   if (status === 'archived' && context === 'project' && statusBeforeArchive === 'completed') {
-    message = 'Dự án đã lưu trữ từ trạng thái Hoàn tất. Khôi phục sẽ đưa dự án về chế độ chỉ đọc.';
+    message = 'lockArchivedCompleted';
   }
-  const title = status === 'submitted' && reviewRound && reviewRound > 0 ? `${spec.title} (Vòng ${reviewRound})` : spec.title;
+  const title = status === 'submitted' && reviewRound && reviewRound > 0
+    ? t('lockRound', { title: t(spec.title), round: reviewRound }) : t(spec.title);
 
   return (
     <Alert tone={spec.tone} title={title} action={action}>
-      <p style={{ margin: 0 }}>{message}</p>
+      <p style={{ margin: 0 }}>{t(message)}</p>
       {children}
     </Alert>
   );

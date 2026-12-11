@@ -36,8 +36,8 @@ function renderShell(
     me = {
       userId: 'u1',
       username: 'alice',
-      firstName: 'Nguyễn',
-      lastName: 'Lan',
+      firstName: 'Lan',
+      lastName: 'Nguyễn',
       enabled: true,
       emailVerified: true,
       profile: null,
@@ -73,6 +73,18 @@ describe('AppShell', () => {
     localStorage.clear();
     mockLogout.mockResolvedValue(undefined);
     mockGetToken.mockResolvedValue('test-token');
+  });
+
+  it('updates navigation labels when the language changes', async () => {
+    renderShell([]);
+    await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
+    userEvent.click(screen.getByRole('button', { name: 'Ngôn ngữ' }));
+    expect(await screen.findByRole('link', { name: 'Projects' })).toBeInTheDocument();
+    // English name order is first name then last name.
+    expect(screen.getByRole('button', { name: 'Account: Lan Nguyễn' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Language' }));
+    expect(await screen.findByRole('link', { name: 'Dự án' })).toBeInTheDocument();
   });
 
   it('renders plain app title without company logo in sidebar and mobile drawer', async () => {

@@ -1,13 +1,10 @@
 import type { Project } from '../../../api/resourceApi';
+import { intlLocale } from '../../../i18n/format';
 
-const hoursFormatter = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
 
 /** Định dạng phút sang số giờ hiển thị tiếng Việt (vd. 90 -> "1,5"). */
 export function formatHoursValue(minutes: number): string {
-  return hoursFormatter.format(minutes / 60);
+  return new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 }).format(minutes / 60);
 }
 
 export interface ProjectBudgetSummary {

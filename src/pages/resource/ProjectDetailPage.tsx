@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
 import { resourceApi, type Project, type ProjectDecisionReasonCode } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -48,14 +49,15 @@ import './project/resource-pages.css';
 type DialogMode = 'edit' | 'manager' | 'addMember' | 'submit' | null;
 
 const DECISION_HINT: Record<ProjectDecisionReasonCode, string> = {
-  SETTLEMENT_FAILED: 'Điều chỉnh giờ chấm công cho vừa ngân sách trước khi nộp lại.',
-  APPROVAL_REJECTED: 'Rà soát lại dự án rồi nộp lại.',
-  APPROVAL_EXPIRED: 'Nộp lại để tạo yêu cầu duyệt mới.',
-  SELF_APPROVAL_NOT_ALLOWED: 'Đổi quản lý dự án sang người không có quyền phê duyệt rồi nộp lại.',
+  SETTLEMENT_FAILED: 'hintSettlement',
+  APPROVAL_REJECTED: 'hintRejected',
+  APPROVAL_EXPIRED: 'hintExpired',
+  SELF_APPROVAL_NOT_ALLOWED: 'hintSelf',
 };
 
 /** Khung chi tiết dự án: tổng quan, ngân sách giờ (chỉ xem), hành động quản trị và các tab. */
 export function ProjectDetailPage() {
+  const { t } = useTranslation('projects');
   const { projectId = '' } = useParams();
   const { api, can } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -83,10 +85,7 @@ export function ProjectDetailPage() {
     return segments[2];
   }, [pathname]);
 
-  const dynamicCrumbs = useMemo(
-    () => (project.data ? projectBreadcrumbs(project.data, activeTab) : null),
-    [project.data, activeTab],
-  );
+  const dynamicCrumbs = (project.data ? projectBreadcrumbs(project.data, activeTab) : null);
   useBreadcrumbs(dynamicCrumbs);
 
   const reload = useCallback(() => {
@@ -99,14 +98,14 @@ export function ProjectDetailPage() {
       <div className="pm-page">
         <Alert
           tone="err"
-          title="Không tải được dự án"
+          title={t('projectError')}
           action={
             <div className="pm-alert-inline-actions">
               <Button variant="secondary" size="sm" onClick={reload}>
-                Thử lại
+                {t('retry')}
               </Button>
               <LinkButton to="/projects" variant="ghost" size="sm">
-                Về danh sách dự án
+                {t('backProjects')}
               </LinkButton>
             </div>
           }
@@ -119,7 +118,7 @@ export function ProjectDetailPage() {
 
   if (!project.data || !members.data) {
     return (
-      <div className="pm-page" aria-busy="true" aria-label="Đang tải dự án">
+      <div className="pm-page" aria-busy="true" aria-label={t('loadingProject')}>
         <div className="pm-page-head">
           <div style={{ flex: 1 }}>
             <Skeleton width={120} height={18} />
@@ -180,13 +179,13 @@ export function ProjectDetailPage() {
   const approvalRequestId =
     isSubmitted && canViewProjectApproval(can, current, meId) ? current.currentApprovalRequestId : null;
   const decisionReason = current.decision?.reasonCode;
-  const decisionHint = isActive && decisionReason ? DECISION_HINT[decisionReason] : undefined;
+  const decisionHint = isActive && decisionReason ? t(DECISION_HINT[decisionReason]) : undefined;
 
   const tabs: TabItem[] = [
-    { to: `${base}/tasks`, label: 'Công việc' },
-    { to: `${base}/members`, label: 'Thành viên' },
-    ...(showTime ? [{ to: `${base}/time`, label: 'Chấm công' }] : []),
-    { to: `${base}/activities`, label: 'Hoạt động' },
+    { to: `${base}/tasks`, label: t('tasks') },
+    { to: `${base}/members`, label: t('members') },
+    ...(showTime ? [{ to: `${base}/time`, label: t('timesheet') }] : []),
+    { to: `${base}/activities`, label: t('activity') },
   ];
   const context: ProjectContext = { project: current, members: members.data.items, canManage, reload };
 
@@ -225,38 +224,38 @@ export function ProjectDetailPage() {
             </StatusBadge>
             <TypeBadge type={current.type} />
             {(current.reviewRound ?? 0) > 0 && (
-              <Badge tone="neutral">Vòng duyệt {current.reviewRound}</Badge>
+              <Badge tone="neutral">{t('reviewRound', { number: current.reviewRound })}</Badge>
             )}
           </div>
           <h1>{current.name}</h1>
           {current.description && <p className="pm-head-desc">{current.description}</p>}
           <div className="pm-meta-strip">
             <span className="pm-meta-strip__item">
-              <span>Quản lý:</span>
+              <span>{t('managerLabel')}</span>
               <Avatar size="sm" shape="circle" name={managerName} title="" />
               <strong>{managerName}</strong>
             </span>
             <span className="pm-meta-strip__item">
-              <span>Thành viên:</span>
+              <span>{t('membersLabel')}</span>
               <strong className="dtx-num">{current.memberCount}</strong>
             </span>
             <span className="pm-meta-strip__item">
-              <span>Thời gian:</span>
+              <span>{t('timeLabel')}</span>
               <strong className="dtx-num">
                 {current.startDate || current.endDate
                   ? `${formatDate(current.startDate)} → ${formatDate(current.endDate)}`
-                  : `Tạo ${formatDate(current.createdAt.slice(0, 10))}`}
+                  : t('createdAt', { date: formatDate(current.createdAt.slice(0, 10)) })}
               </strong>
             </span>
           </div>
         </div>
 
         {hasActions && (
-          <div className="actions" role="group" aria-label="Thao tác dự án">
+          <div className="actions" role="group" aria-label={t('actions')}>
             {canSubmit && (
               <Button size="sm" onClick={() => setDialog('submit')}>
                 <IconSend aria-hidden="true" />
-                Nộp dự án
+                {t('submit')}
               </Button>
             )}
             {canReviewLink && (
@@ -265,45 +264,45 @@ export function ProjectDetailPage() {
                 variant={isSubmitted ? 'primary' : 'secondary'}
                 size="sm"
               >
-                Xem xét dự án
+                {t('review')}
               </LinkButton>
             )}
             {canEditInfo && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
-                Sửa dự án
+                {t('edit')}
               </Button>
             )}
             {canAddMember && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('addMember')}>
-                Thêm thành viên
+                {t('addMember')}
               </Button>
             )}
             {canChangeManager && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('manager')}>
-                Đổi quản lý
+                {t('changeManager')}
               </Button>
             )}
             {canArchive && (
               <ConfirmButton
                 variant="secondary"
-                confirmLabel="Lưu trữ dự án"
-                onConfirm={() => void runAction(() => resource.archiveProject(current.id), 'Đã lưu trữ dự án.')}
+                confirmLabel={t('archiveConfirm')}
+                onConfirm={() => void runAction(() => resource.archiveProject(current.id), t('archivedNotice'))}
               >
-                Lưu trữ
+                {t('archive')}
               </ConfirmButton>
             )}
             {canRestore && (
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => void runAction(() => resource.restoreProject(current.id), 'Đã khôi phục dự án.')}
+                onClick={() => void runAction(() => resource.restoreProject(current.id), t('restoredNotice'))}
               >
-                Khôi phục
+                {t('restore')}
               </Button>
             )}
             {canDeleteProject && (
               <ConfirmButton
-                confirmLabel="Xóa vĩnh viễn"
+                confirmLabel={t('deleteForever')}
                 onConfirm={() =>
                   void runAction(
                     () => resource.deleteProject(current.id),
@@ -312,7 +311,7 @@ export function ProjectDetailPage() {
                   )
                 }
               >
-                Xóa dự án
+                {t('deleteProject')}
               </ConfirmButton>
             )}
           </div>
@@ -328,26 +327,26 @@ export function ProjectDetailPage() {
           action={
             approvalRequestId ? (
               <LinkButton to={`/approvals/${encodeURIComponent(approvalRequestId)}`} variant="ghost" size="sm">
-                Xem yêu cầu duyệt
+                {t('viewApproval')}
               </LinkButton>
             ) : undefined
           }
         >
           {isSubmitted && (current.submittedBy || current.submittedAt) && (
             <div className="pm-review-meta">
-              {current.submittedBy && <span>Người nộp: {nameOf(current.submittedBy)}</span>}
-              {current.submittedAt && <span>Thời gian nộp: {shortTime(current.submittedAt)}</span>}
+              {current.submittedBy && <span>{t('submittedBy', { name: nameOf(current.submittedBy) })}</span>}
+              {current.submittedAt && <span>{t('submittedAt', { time: shortTime(current.submittedAt) })}</span>}
             </div>
           )}
           {isCompleted && current.decision && (
             <div className="pm-review-meta">
               <span>
-                Quyết định gần nhất: Đã phê duyệt
-                {(current.reviewRound ?? 0) > 0 ? ` · Vòng duyệt ${current.reviewRound}` : ''}
+                {t('latestApproved')}
+                {(current.reviewRound ?? 0) > 0 ? t('reviewRoundSuffix', { number: current.reviewRound }) : ''}
               </span>
-              <span>Người quyết định: {nameOf(current.decision.by)}</span>
-              <span>Thời gian: {shortTime(current.decision.at)}</span>
-              {decisionNote && <span>Ghi chú: {decisionNote}</span>}
+              <span>{t('decidedBy', { name: nameOf(current.decision.by) })}</span>
+              <span>{t('timeValue', { time: shortTime(current.decision.at) })}</span>
+              {decisionNote && <span>{t('note', { note: decisionNote })}</span>}
             </div>
           )}
         </ProjectLockBanner>
@@ -356,17 +355,15 @@ export function ProjectDetailPage() {
         <Alert
           tone={decisionOutcome === 'approved' ? 'ok' : 'err'}
           title={
-            decisionOutcome === 'approved'
-              ? 'Quyết định xem xét gần nhất: Đã phê duyệt'
-              : 'Quyết định xem xét gần nhất: Đã từ chối'
+            t(decisionOutcome === 'approved' ? 'latestReviewApproved' : 'latestReviewRejected')
           }
         >
           <div className="pm-review-meta">
-            {decisionRound > 0 && <span>Vòng duyệt: {decisionRound}</span>}
-            <span>Người quyết định: {nameOf(current.decision.by)}</span>
-            <span>Thời gian: {shortTime(current.decision.at)}</span>
-            {decisionNote && <span>Lý do / ghi chú: {decisionNote}</span>}
-            {decisionHint && <span>Gợi ý: {decisionHint}</span>}
+            {decisionRound > 0 && <span>{t('roundLabel', { number: decisionRound })}</span>}
+            <span>{t('decidedBy', { name: nameOf(current.decision.by) })}</span>
+            <span>{t('timeValue', { time: shortTime(current.decision.at) })}</span>
+            {decisionNote && <span>{t('reasonNote', { note: decisionNote })}</span>}
+            {decisionHint && <span>{t('hint', { hint: decisionHint })}</span>}
           </div>
         </Alert>
       )}
@@ -381,19 +378,19 @@ export function ProjectDetailPage() {
         </Alert>
       )}
 
-      <section aria-label="Ngân sách giờ dự án" className="pm-kpi-grid">
+      <section aria-label={t('budgetSection')} className="pm-kpi-grid">
         <KpiCard
-          label="Ngân sách giờ"
-          badge={<Badge tone={budget.hasBudget ? 'brand' : 'neutral'}>{budget.hasBudget ? 'Cố định' : 'Không giới hạn'}</Badge>}
-          value={budget.hasBudget && budget.budgetMinutes !== null ? formatHoursValue(budget.budgetMinutes) : 'Không giới hạn'}
-          unit={budget.hasBudget ? 'giờ' : undefined}
+          label={t('hoursBudget')}
+          badge={<Badge tone={budget.hasBudget ? 'brand' : 'neutral'}>{t(budget.hasBudget ? 'fixed' : 'unlimited')}</Badge>}
+          value={budget.hasBudget && budget.budgetMinutes !== null ? formatHoursValue(budget.budgetMinutes) : t('unlimited')}
+          unit={budget.hasBudget ? t('hours') : undefined}
           tone={budget.hasBudget ? 'brand' : 'neutral'}
           viz={
             budget.hasBudget ? (
               <div
                 className="pm-budget-bar"
                 role="img"
-                aria-label={`Đã phân bổ ${budget.utilizationPct ?? 0}% ngân sách giờ`}
+                aria-label={t('allocatedAria', { percent: budget.utilizationPct ?? 0 })}
               >
                 {budget.overBudget ? (
                   <div className="pm-budget-bar__over" />
@@ -406,55 +403,55 @@ export function ProjectDetailPage() {
               </div>
             ) : undefined
           }
-          caption={budget.hasBudget ? 'Chỉ xem · cố định khi tạo dự án' : 'Dự án không thiết lập giới hạn giờ'}
+          caption={t(budget.hasBudget ? 'budgetFixed' : 'noBudget')}
         />
 
         <KpiCard
-          label="Đã sử dụng"
+          label={t('used')}
           value={formatHoursValue(budget.consumedMinutes)}
-          unit="giờ"
+          unit={t('hours')}
           tone="brand"
           caption={
             budget.hasBudget && budget.budgetMinutes && budget.budgetMinutes > 0
-              ? `Chiếm ${Math.round((budget.consumedMinutes / budget.budgetMinutes) * 100)}% ngân sách`
-              : 'Tổng giờ đã được phê duyệt'
+              ? t('budgetShare', { percent: Math.round((budget.consumedMinutes / budget.budgetMinutes) * 100) })
+              : t('approvedHours')
           }
         />
 
         <KpiCard
-          label="Đang giữ chỗ"
-          badge={budget.reservedMinutes > 0 ? <Badge tone="warn">Chờ duyệt</Badge> : undefined}
+          label={t('reserved')}
+          badge={budget.reservedMinutes > 0 ? <Badge tone="warn">{t('pending')}</Badge> : undefined}
           value={formatHoursValue(budget.reservedMinutes)}
-          unit="giờ"
+          unit={t('hours')}
           tone={budget.reservedMinutes > 0 ? 'warn' : 'neutral'}
-          caption="Giờ trong bảng chấm công đang chờ duyệt"
+          caption={t('reservedCaption')}
         />
 
         <KpiCard
-          label="Còn lại"
+          label={t('remaining')}
           badge={
             budget.overBudget ? (
-              <Badge tone="err">Vượt ngân sách</Badge>
+              <Badge tone="err">{t('overBudget')}</Badge>
             ) : budget.nearLimit ? (
-              <Badge tone="warn">Sắp chạm ngưỡng</Badge>
+              <Badge tone="warn">{t('nearBudget')}</Badge>
             ) : undefined
           }
           value={budget.remainingMinutes !== null ? formatHoursValue(budget.remainingMinutes) : '—'}
-          unit={budget.remainingMinutes !== null ? 'giờ' : undefined}
+          unit={budget.remainingMinutes !== null ? t('hours') : undefined}
           tone={remainingTone}
           caption={
             budget.remainingMinutes !== null
               ? budget.overBudget
-                ? 'Đã vượt quá ngân sách cho phép'
-                : `Đã phân bổ ${budget.utilizationPct ?? 0}% ngân sách`
-              : 'Không giới hạn ngân sách giờ'
+                ? t('overBudgetCaption')
+                : t('allocated', { percent: budget.utilizationPct ?? 0 })
+              : t('unlimitedBudget')
           }
         />
       </section>
 
       <Card>
         <div className="pm-tab-wrap">
-          <Tabs items={tabs} label="Dự án" activePath={pathname}>
+          <Tabs items={tabs} label={t('projects')} activePath={pathname}>
             <Outlet context={context} />
           </Tabs>
         </div>
@@ -469,7 +466,7 @@ export function ProjectDetailPage() {
           }}
           onDone={() => {
             setDialog(null);
-            setNotice('Đã cập nhật thông tin dự án.');
+            setNotice(t('updatedNotice'));
             reload();
           }}
         />
@@ -484,7 +481,7 @@ export function ProjectDetailPage() {
           }}
           onDone={() => {
             setDialog(null);
-            setNotice('Đã đổi quản lý dự án.');
+            setNotice(t('managerNotice'));
             reload();
           }}
         />
@@ -500,7 +497,7 @@ export function ProjectDetailPage() {
           }}
           onDone={() => {
             setDialog(null);
-            setNotice('Đã thêm thành viên vào dự án.');
+            setNotice(t('memberNotice'));
             reload();
           }}
         />
@@ -515,7 +512,7 @@ export function ProjectDetailPage() {
           }}
           onSubmitted={() => {
             setDialog(null);
-            setNotice('Đã nộp dự án để Quản lý cấp cao xem xét.');
+            setNotice(t('submittedNotice'));
             reload();
           }}
         />
@@ -535,6 +532,7 @@ function EditProjectDialog({
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [form, setForm] = useState<EditProjectFormState>({
@@ -547,7 +545,7 @@ function EditProjectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const errors = useMemo(() => validateEditProject(form), [form]);
+  const errors = validateEditProject(form);
   const [typeId, setTypeId] = useState(project.type?.id ?? '');
   const [typesVersion, setTypesVersion] = useState(0);
 
@@ -598,12 +596,12 @@ function EditProjectDialog({
     <Dialog
       open={open}
       onOpenChange={handleOpenChange}
-      title="Sửa thông tin dự án"
-      description="Ngân sách giờ cố định sau khi tạo nên không chỉnh sửa được."
+      title={t('editTitle')}
+      description={t('editBudgetHint')}
     >
-      <form noValidate className="pm-dialog-form" aria-label="Sửa dự án" onSubmit={submit}>
+      <form noValidate className="pm-dialog-form" aria-label={t('edit')} onSubmit={submit}>
         {error && <Alert tone="err">{error}</Alert>}
-        <Field label="Tên dự án *" error={submitted ? errors.name : undefined}>
+        <Field label={t('nameRequired')} error={submitted ? errors.name : undefined}>
           <Input
             required
             maxLength={100}
@@ -618,7 +616,7 @@ function EditProjectDialog({
           current={project.type}
           onChange={setTypeId}
         />
-        <Field label="Mô tả" error={submitted ? errors.description : undefined}>
+        <Field label={t('descriptionLabel')} error={submitted ? errors.description : undefined}>
           <Textarea
             rows={3}
             maxLength={2000}
@@ -627,16 +625,16 @@ function EditProjectDialog({
           />
         </Field>
         <div className="pm-form-grid">
-          <Field label="Ngày bắt đầu" error={submitted ? errors.startDate : undefined}>
+          <Field label={t('startDate')} error={submitted ? errors.startDate : undefined}>
             <DatePicker
-              aria-label="Ngày bắt đầu"
+              aria-label={t('startDate')}
               value={form.startDate || null}
               onValueChange={(next) => setForm((c) => ({ ...c, startDate: next ?? '' }))}
             />
           </Field>
-          <Field label="Ngày kết thúc" error={submitted ? errors.endDate : undefined}>
+          <Field label={t('endDate')} error={submitted ? errors.endDate : undefined}>
             <DatePicker
-              aria-label="Ngày kết thúc"
+              aria-label={t('endDate')}
               value={form.endDate || null}
               min={form.startDate || undefined}
               onValueChange={(next) => setForm((c) => ({ ...c, endDate: next ?? '' }))}
@@ -645,10 +643,10 @@ function EditProjectDialog({
         </div>
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+            {t(busy ? 'saving' : 'saveChanges')}
           </Button>
         </div>
       </form>
@@ -667,6 +665,7 @@ function SetManagerDialog({
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api, can } = usePermissions();
   const meId = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -706,23 +705,23 @@ function SetManagerDialog({
     <Dialog
       open={open}
       onOpenChange={handleOpenChange}
-      title="Đổi quản lý dự án"
-      description="Quản lý hiện tại sẽ trở thành thành viên thường. Quản lý cấp cao không thể làm quản lý dự án."
+      title={t('changeManagerTitle')}
+      description={t('changeManagerHint')}
     >
-      <form className="pm-dialog-form" aria-label="Đổi quản lý" onSubmit={submit}>
+      <form className="pm-dialog-form" aria-label={t('changeManager')} onSubmit={submit}>
         {error && <Alert tone="err">{error}</Alert>}
         <UserPicker
-          label="Quản lý mới"
+          label={t('newManager')}
           required
           exclude={exclude}
           onChange={(user) => setUserId(user?.userId ?? '')}
         />
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={!userId || busy}>
-            {busy ? 'Đang cập nhật…' : 'Đổi quản lý'}
+            {t(busy ? 'updating' : 'changeManager')}
           </Button>
         </div>
       </form>
@@ -743,6 +742,7 @@ function AddMemberQuickDialog({
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api, can } = usePermissions();
   const meId = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -786,13 +786,13 @@ function AddMemberQuickDialog({
     <Dialog
       open={open}
       onOpenChange={handleOpenChange}
-      title="Thêm thành viên"
-      description="Quản lý cấp cao không thể tham gia với tư cách thành viên hoặc quản lý dự án."
+      title={t('addMember')}
+      description={t('memberHint')}
     >
-      <form className="pm-dialog-form" aria-label="Thêm thành viên" onSubmit={submit}>
+      <form className="pm-dialog-form" aria-label={t('addMember')} onSubmit={submit}>
         {error && <Alert tone="err">{error}</Alert>}
         <UserPicker
-          label="Người dùng"
+          label={t('user')}
           required
           exclude={exclude}
           onChange={(user) => {
@@ -802,10 +802,10 @@ function AddMemberQuickDialog({
         />
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={!userId || busy}>
-            {busy ? 'Đang thêm…' : 'Thêm'}
+            {t(busy ? 'adding' : 'add')}
           </Button>
         </div>
       </form>

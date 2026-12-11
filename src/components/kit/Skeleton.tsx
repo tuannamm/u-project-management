@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 
 const mq =
@@ -34,10 +35,11 @@ export function Skeleton({
   return <span className={cx('dtx-skeleton', className)} style={{ width, height, borderRadius: radius }} aria-hidden="true" />;
 }
 
-export function SkeletonText({ lines = 3, label = 'Đang tải' }: { lines?: number; label?: string }) {
+export function SkeletonText({ lines = 3, label }: { lines?: number; label?: string }) {
+  const { t } = useTranslation('shared');
   const widths = ['40%', '100%', '70%', '85%', '60%'];
   return (
-    <div className="dtx-skeleton-stack" role="status" aria-label={label}>
+    <div className="dtx-skeleton-stack" role="status" aria-label={label ?? t('loadingShort')}>
       {Array.from({ length: lines }, (_, i) => (
         <Skeleton key={i} width={widths[i % widths.length]} height={i === 0 ? 14 : 10} />
       ))}

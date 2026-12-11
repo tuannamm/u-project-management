@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { IconChevronLeft, IconChevronRight } from './icons';
 import { pageForResize, pageItems } from './pages';
 import { Select } from './Select';
+import { intlLocale } from '../../i18n/format';
 
 export type PaginationProps = {
   page: number;
@@ -16,8 +18,6 @@ export type PaginationProps = {
   className?: string;
 };
 
-const fmt = new Intl.NumberFormat('vi-VN');
-
 export function Pagination({
   page,
   total,
@@ -25,10 +25,13 @@ export function Pagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50, 100],
-  itemLabel = 'dòng',
-  'aria-label': label = 'Phân trang',
+  itemLabel,
+  'aria-label': label,
   className,
 }: PaginationProps) {
+  const { t } = useTranslation('shared');
+  const fmt = new Intl.NumberFormat(intlLocale());
+  const item = itemLabel ?? t('row');
   const count = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(Math.max(1, page), count);
   const from = total ? (current - 1) * pageSize + 1 : 0;
@@ -53,17 +56,17 @@ export function Pagination({
   const sizes = [...new Set([...pageSizeOptions, pageSize])].sort((a, b) => a - b);
 
   return (
-    <nav aria-label={label} className={cx('dtx-pager', className)}>
+    <nav aria-label={label ?? t('pagination')} className={cx('dtx-pager', className)}>
       <div className="dtx-pager__info">
         <span className="dtx-num" aria-live="polite">
-          {total ? `${fmt.format(from)}–${fmt.format(to)} trên ${fmt.format(total)} ${itemLabel}` : `0 ${itemLabel}`}
+          {total ? t('range', { from: fmt.format(from), to: fmt.format(to), total: fmt.format(total), item }) : `0 ${item}`}
         </span>
         {onPageSizeChange && (
           <span className="dtx-pager__size">
-            <span aria-hidden="true">Mỗi trang</span>
+            <span aria-hidden="true">{t('perPage')}</span>
             <Select
               size="sm"
-              aria-label={`Số ${itemLabel} mỗi trang`}
+              aria-label={t('itemsPerPage', { item })}
               items={sizes.map((n) => ({ value: String(n), label: String(n) }))}
               value={String(pageSize)}
               onValueChange={(v) => {
@@ -78,7 +81,7 @@ export function Pagination({
         )}
       </div>
       <div className="dtx-pager__nav">
-        {arrow(-1, 'Trang trước', <IconChevronLeft aria-hidden="true" />)}
+        {arrow(-1, t('previousPage'), <IconChevronLeft aria-hidden="true" />)}
         <ul className="dtx-pager__pages">
           {pageItems(current, count).map((p, i) =>
             p === null ? (
@@ -90,7 +93,7 @@ export function Pagination({
                 <button
                   type="button"
                   className="dtx-pager__btn dtx-num"
-                  aria-label={`Trang ${p}`}
+                  aria-label={t('page', { number: p })}
                   aria-current={p === current ? 'page' : undefined}
                   onClick={() => go(p)}
                 >
@@ -101,9 +104,9 @@ export function Pagination({
           )}
         </ul>
         <span className="dtx-pager__compact dtx-num">
-          Trang {fmt.format(current)} / {fmt.format(count)}
+          {t('pageOf', { current: fmt.format(current), total: fmt.format(count) })}
         </span>
-        {arrow(1, 'Trang sau', <IconChevronRight aria-hidden="true" />)}
+        {arrow(1, t('nextPage'), <IconChevronRight aria-hidden="true" />)}
       </div>
     </nav>
   );
@@ -130,11 +133,12 @@ export function CursorPagination({
   summary,
   pageLabel,
   loading = false,
-  'aria-label': label = 'Phân trang',
+  'aria-label': label,
   className,
 }: CursorPaginationProps) {
+  const { t } = useTranslation('shared');
   return (
-    <nav aria-label={label} className={cx('dtx-pager', className)}>
+    <nav aria-label={label ?? t('pagination')} className={cx('dtx-pager', className)}>
       <div className="dtx-pager__info">
         {summary && (
           <span className="dtx-num" aria-live="polite">
@@ -147,21 +151,21 @@ export function CursorPagination({
           type="button"
           className="dtx-pager__btn dtx-pager__btn--label"
           disabled={!hasPrev || loading}
-          aria-label="Trang trước"
+          aria-label={t('previousPage')}
           onClick={onPrev}
         >
           <IconChevronLeft aria-hidden="true" />
-          <span>Trước</span>
+          <span>{t('previous')}</span>
         </button>
         {pageLabel && <span className="dtx-pager__page-label dtx-num">{pageLabel}</span>}
         <button
           type="button"
           className="dtx-pager__btn dtx-pager__btn--label"
           disabled={!hasNext || loading}
-          aria-label="Trang sau"
+          aria-label={t('nextPage')}
           onClick={onNext}
         >
-          <span>Sau</span>
+          <span>{t('next')}</span>
           <IconChevronRight aria-hidden="true" />
         </button>
       </div>

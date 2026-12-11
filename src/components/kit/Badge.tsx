@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { IconAlertTriangle, IconCheckCircle, IconCircleAlert, IconInfo, IconX } from './icons';
 
@@ -33,11 +34,12 @@ export function Badge({
   live,
   icon,
   onRemove,
-  removeLabel = 'Xoá',
+  removeLabel,
   className,
   children,
   ...rest
 }: BadgeProps) {
+  const { t } = useTranslation('shared');
   return (
     <span
       className={cx(
@@ -54,7 +56,7 @@ export function Badge({
       {icon}
       {children}
       {onRemove && (
-        <button type="button" className="dtx-badge__remove" aria-label={removeLabel} onClick={onRemove}>
+        <button type="button" className="dtx-badge__remove" aria-label={removeLabel ?? t('remove')} onClick={onRemove}>
           <IconX size={10} strokeWidth={2.5} />
         </button>
       )}

@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
@@ -16,33 +18,34 @@ export const ROLES_PATH = '/user-management/roles';
 export function useVisibleTabs(): TabItem[] {
   const { can } = usePermissions();
   return [
-    ...(can('users:read') ? [{ to: USERS_PATH, label: 'Người dùng' }] : []),
-    ...(can('roles:read') ? [{ to: ROLES_PATH, label: 'Vai trò' }] : []),
+    ...(can('users:read') ? [{ to: USERS_PATH, label: i18n.t('users:text48') }] : []),
+    ...(can('roles:read') ? [{ to: ROLES_PATH, label: i18n.t('users:text12') }] : []),
   ];
 }
 
 /**
- * Khung của module "Quản lý người dùng": hai trang danh sách có tiêu đề + hành động chính + tabs,
+ * Khung của module i18n.t('users:text18'): hai trang danh sách có tiêu đề + hành động chính + tabs,
  * trang tạo/chi tiết tự có tiêu đề riêng (breadcrumb dẫn về danh sách).
  */
 export function UserManagementPage() {
+  useTranslation('users');
   const { status, can, refresh } = usePermissions();
   const tabs = useVisibleTabs();
   const pathname = useLocation().pathname.replace(/\/$/, '');
 
-  if (status === 'idle' || status === 'loading') return <SkeletonText lines={4} label="Đang tải quyền…" />;
+  if (status === 'idle' || status === 'loading') return <SkeletonText lines={4} label={i18n.t('users:text96')} />;
   if (status === 'error')
     return (
       <Alert
         tone="err"
-        title="Không tải được quyền"
+        title={i18n.t('users:text97')}
         action={
           <Button variant="secondary" size="sm" onClick={refresh}>
-            Thử lại
+            {i18n.t('users:text6')}
           </Button>
         }
       >
-        Vui lòng thử lại.
+        {i18n.t('users:text98')}
       </Alert>
     );
   if (tabs.length === 0) return <ForbiddenPage />;
@@ -52,24 +55,24 @@ export function UserManagementPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Quản lý người dùng</h1>
-          <p className="hint">Quản lý tài khoản, vai trò và quyền hạn.</p>
+          <h1>{i18n.t('users:text18')}</h1>
+          <p className="hint">{i18n.t('users:text99')}</p>
         </div>
         {pathname === USERS_PATH && can('users:write') && (
           <LinkButton to={`${USERS_PATH}/new`}>
             <IconPlus aria-hidden="true" />
-            Tạo người dùng
+            {i18n.t('users:text3')}
           </LinkButton>
         )}
         {pathname === ROLES_PATH && can('roles:write') && (
           <LinkButton to={`${ROLES_PATH}?create=1`}>
             <IconPlus aria-hidden="true" />
-            Tạo vai trò
+            {i18n.t('users:text74')}
           </LinkButton>
         )}
       </div>
       <div className="um-tabs">
-        <Tabs items={tabs} label="Quản lý người dùng" activePath={pathname}>
+        <Tabs items={tabs} label={i18n.t('users:text18')} activePath={pathname}>
           <Outlet />
         </Tabs>
       </div>
@@ -81,6 +84,6 @@ export function UserManagementPage() {
 export function UserManagementIndex() {
   const { status } = usePermissions();
   const tabs = useVisibleTabs();
-  if (status === 'idle' || status === 'loading') return <SkeletonText lines={4} label="Đang tải quyền…" />;
+  if (status === 'idle' || status === 'loading') return <SkeletonText lines={4} label={i18n.t('users:text96')} />;
   return tabs.length > 0 ? <Navigate to={tabs[0].to} replace /> : <ForbiddenPage />;
 }

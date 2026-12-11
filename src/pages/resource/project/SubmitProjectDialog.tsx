@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../../api/apiClient';
 import { errorMessage } from '../../../api/errorMessage';
 import { resourceApi, type Project, type TaskStatus, type TimesheetStatus } from '../../../api/resourceApi';
@@ -32,6 +33,7 @@ export function SubmitProjectDialog({
   onOpenChange: (open: boolean) => void;
   onSubmitted: (updated: Project) => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [step, setStep] = useState<DialogStep>('checklist');
@@ -51,8 +53,8 @@ export function SubmitProjectDialog({
     (checklist?.pendingApprovals ?? []).forEach((item) => {
       const label =
         item.subjectType === 'task'
-          ? resource.getTask(item.subjectId).then((task) => `Duyệt công việc ${task.key} · ${task.title}`)
-          : sheets.get(item.subjectId).then((sheet) => `Duyệt bảng chấm công tuần ${formatDate(sheet.weekStart)}`);
+          ? resource.getTask(item.subjectId).then((task) => t('approvalTask', { key: task.key, title: task.title }))
+          : sheets.get(item.subjectId).then((sheet) => t('approvalWeek', { date: formatDate(sheet.weekStart) }));
       label
         .then((text) => {
           if (active) setApprovalLabels((current) => ({ ...current, [item.subjectId]: text }));
@@ -62,7 +64,7 @@ export function SubmitProjectDialog({
     return () => {
       active = false;
     };
-  }, [checklist, resource, sheets]);
+  }, [checklist, resource, sheets, t]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -123,7 +125,7 @@ export function SubmitProjectDialog({
     step === 'checklist' ? (
       <>
         <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
-          Đóng
+          {t('close')}
         </Button>
         <Button
           variant="secondary"
@@ -131,7 +133,7 @@ export function SubmitProjectDialog({
           disabled={loading || busy}
           onClick={() => setReloadCount((c) => c + 1)}
         >
-          Kiểm tra lại
+          {t('checkAgain')}
         </Button>
         <Button
           size="sm"
@@ -141,7 +143,7 @@ export function SubmitProjectDialog({
             setStep('confirm');
           }}
         >
-          Tiếp tục nộp dự án
+          {t('continueSubmit')}
         </Button>
       </>
     ) : (
@@ -155,10 +157,10 @@ export function SubmitProjectDialog({
             setStep('checklist');
           }}
         >
-          Quay lại
+          {t('back')}
         </Button>
         <Button size="sm" disabled={busy} onClick={() => void handleConfirmSubmit()}>
-          {busy ? 'Đang nộp…' : 'Xác nhận nộp dự án'}
+          {t(busy ? 'submitting' : 'confirmSubmit')}
         </Button>
       </>
     );
@@ -173,8 +175,8 @@ export function SubmitProjectDialog({
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      title="Nộp dự án"
-      description={`Kiểm tra điều kiện sẵn sàng của dự án ${project.key} trước khi gửi Quản lý cấp cao xem xét.`}
+      title={t('submit')}
+      description={t('submitDescription', { key: project.key })}
       footer={footer}
     >
       {step === 'checklist' && (
@@ -183,10 +185,10 @@ export function SubmitProjectDialog({
           {readinessError && (
             <Alert
               tone="err"
-              title="Không kiểm tra được điều kiện nộp dự án"
+              title={t('readinessError')}
               action={
                 <Button variant="secondary" size="sm" onClick={() => setReloadCount((c) => c + 1)}>
-                  Thử lại
+                  {t('retry')}
                 </Button>
               }
             >
@@ -199,12 +201,12 @@ export function SubmitProjectDialog({
           {checklist && (
             <>
               {checklist.ready && !submitError && (
-                <Alert tone="ok" title="Đủ điều kiện nộp dự án">
-                  Tất cả điều kiện kiểm tra đã đạt. Bấm Tiếp tục nộp dự án để xác nhận.
+                <Alert tone="ok" title={t('readyTitle')}>
+                  {t('readyDescription')}
                 </Alert>
               )}
 
-              <ul className="pm-readiness-list" aria-label="Danh sách kiểm tra điều kiện nộp dự án">
+              <ul className="pm-readiness-list" aria-label={t('readinessChecklist')}>
                 <li className="pm-readiness-item">
                   <span
                     className={`pm-readiness-icon ${checklist.noTasks ? 'dtx-tone-err' : 'dtx-tone-ok'}`}
@@ -214,15 +216,15 @@ export function SubmitProjectDialog({
                   </span>
                   <div className="pm-readiness-body">
                     <div className="pm-readiness-title">
-                      <span>Dự án có ít nhất 1 công việc</span>
+                      <span>{t('oneTask')}</span>
                       <Badge size="sm" tone={checklist.noTasks ? 'err' : 'ok'}>
-                        {checklist.noTasks ? 'Chưa đạt' : 'Đạt'}
+                        {t(checklist.noTasks ? 'notPassed' : 'passed')}
                       </Badge>
                     </div>
                     {checklist.noTasks && (
                       <div className="pm-readiness-links">
                         <Link to={projectTasksUrl} onClick={close}>
-                          Đi tới danh sách công việc
+                          {t('goTasks')}
                         </Link>
                       </div>
                     )}
@@ -240,13 +242,13 @@ export function SubmitProjectDialog({
                   </span>
                   <div className="pm-readiness-body">
                     <div className="pm-readiness-title">
-                      <span>Tất cả công việc đã hoàn thành</span>
+                      <span>{t('allTasksDone')}</span>
                       <Badge size="sm" tone={tasksPassed ? 'ok' : checklist.noTasks ? 'neutral' : 'err'}>
                         {tasksPassed
-                          ? 'Đạt'
+                          ? t('passed')
                           : checklist.noTasks
-                            ? 'Chưa có công việc'
-                            : `Còn ${checklist.incompleteTasks.length} việc`}
+                            ? t('noTasks')
+                            : t('tasksRemaining', { count: checklist.incompleteTasks.length })}
                       </Badge>
                     </div>
                     {checklist.incompleteTasks.length > 0 && (
@@ -279,9 +281,9 @@ export function SubmitProjectDialog({
                   </span>
                   <div className="pm-readiness-body">
                     <div className="pm-readiness-title">
-                      <span>Mọi tuần có giờ đều đã được duyệt</span>
+                      <span>{t('allWeeksApproved')}</span>
                       <Badge size="sm" tone={weeksPassed ? 'ok' : 'err'}>
-                        {weeksPassed ? 'Đạt' : `Còn ${checklist.unapprovedWeeks.length} tuần`}
+                        {weeksPassed ? t('passed') : t('weeksRemaining', { count: checklist.unapprovedWeeks.length })}
                       </Badge>
                     </div>
                     {checklist.unapprovedWeeks.length > 0 && (
@@ -292,7 +294,7 @@ export function SubmitProjectDialog({
                           return (
                             <li key={week.weekStart}>
                               <Link to={target} onClick={close}>
-                                Tuần {formatDate(week.weekStart)}
+                                {t('week', { date: formatDate(week.weekStart) })}
                               </Link>
                               <Badge size="sm" tone="warn">
                                 {statusLabel}
@@ -314,9 +316,9 @@ export function SubmitProjectDialog({
                   </span>
                   <div className="pm-readiness-body">
                     <div className="pm-readiness-title">
-                      <span>Không còn yêu cầu phê duyệt đang chờ</span>
+                      <span>{t('noPendingApprovals')}</span>
                       <Badge size="sm" tone={approvalsPassed ? 'ok' : 'err'}>
-                        {approvalsPassed ? 'Đạt' : `Còn ${checklist.pendingApprovals.length} yêu cầu`}
+                        {approvalsPassed ? t('passed') : t('approvalsRemaining', { count: checklist.pendingApprovals.length })}
                       </Badge>
                     </div>
                     {checklist.pendingApprovals.length > 0 && (
@@ -329,7 +331,7 @@ export function SubmitProjectDialog({
                               : `/projects/${encodeURIComponent(project.id)}/time`;
                           const text =
                             approvalLabels[item.subjectId] ??
-                            `Yêu cầu duyệt ${item.subjectType === 'task' ? 'công việc' : 'bảng chấm công'}`;
+                            t(item.subjectType === 'task' ? 'taskApproval' : 'timesheetApproval');
                           return (
                             <li key={item.requestId || `${item.subjectType}-${item.subjectId}-${index}`}>
                               <Link to={target} onClick={close}>
@@ -351,9 +353,8 @@ export function SubmitProjectDialog({
       {step === 'confirm' && (
         <div className="pm-dialog-form">
           {submitError && <Alert tone="err">{submitError}</Alert>}
-          <Alert tone="warn" title="Xác nhận nộp dự án">
-            Sau khi nộp, dự án sẽ chuyển sang trạng thái <strong>Chờ duyệt</strong>. Mọi thao tác chỉnh sửa dự án, công
-            việc, thành viên và chấm công sẽ bị khóa cho đến khi Quản lý cấp cao phê duyệt hoặc từ chối.
+          <Alert tone="warn" title={t('confirmSubmit')}>
+            {t('submitWarningBefore')} <strong>{t('submitWarningStatus')}</strong>{t('submitWarningAfter')}
           </Alert>
         </div>
       )}

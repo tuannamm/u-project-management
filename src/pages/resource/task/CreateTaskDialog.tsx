@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../../api/apiClient';
 import { resourceApi, type TaskPriority } from '../../../api/resourceApi';
 import { Alert } from '../../../components/kit/Alert';
@@ -40,6 +41,7 @@ export function CreateTaskDialog({
   onDone: () => void;
   canAssignAny: boolean;
 }) {
+  const { t } = useTranslation('tasks');
   const { project, members } = useProject();
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -63,16 +65,12 @@ export function CreateTaskDialog({
     }
   }, [open]);
 
-  const errors = useMemo(
-    () =>
-      validateTaskForm({
+  const errors = validateTaskForm({
         title: form.title,
         description: form.description,
         estimate: form.estimate,
         labels: form.labels,
-      }),
-    [form.title, form.description, form.estimate, form.labels],
-  );
+      });
 
   // Thành viên thường chỉ được để trống hoặc giao cho chính mình.
   const assignable = useMemo(
@@ -80,17 +78,14 @@ export function CreateTaskDialog({
     [canAssignAny, members, meId],
   );
 
-  const priorityOptions = useMemo<SelectOption[]>(
-    () => PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
-    [],
-  );
+  const priorityOptions = (PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })) as SelectOption[]);
 
   const assigneeOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Chưa giao' },
+      { value: '', label: t('unassigned') },
       ...assignable.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
     ],
-    [assignable, nameOf],
+    [assignable, nameOf, t],
   );
 
   function closeDialog() {
@@ -142,17 +137,17 @@ export function CreateTaskDialog({
         if (!next) idem.renew();
         onOpenChange(next);
       }}
-      title="Thêm công việc"
-      description={`Tạo công việc mới cho dự án ${project.key}.`}
+      title={t('add')}
+      description={t('createDescription', { key: project.key })}
     >
-      <form noValidate className="pm-dialog-form" aria-label="Thêm công việc" onSubmit={submit}>
+      <form noValidate className="pm-dialog-form" aria-label={t('add')} onSubmit={submit}>
         {error && <Alert tone="err">{error}</Alert>}
 
-        <Field label="Tiêu đề *" error={submitted ? errors.title : undefined}>
+        <Field label={t('titleRequired')} error={submitted ? errors.title : undefined}>
           <Input
             required
             maxLength={200}
-            placeholder="Nhập tiêu đề công việc"
+            placeholder={t('enterTitle')}
             value={form.title}
             onChange={(e) => setForm((c) => ({ ...c, title: e.target.value }))}
           />
@@ -164,33 +159,33 @@ export function CreateTaskDialog({
           required
           onEmptyChange={setNoTypes}
           value={form.typeId}
-          error={submitted && !form.typeId ? 'Vui lòng chọn loại công việc.' : undefined}
+          error={submitted && !form.typeId ? t('typeMissing') : undefined}
           onChange={(typeId) => setForm((c) => ({ ...c, typeId }))}
         />
 
-        <Field label="Mô tả" error={submitted ? errors.description : undefined}>
+        <Field label={t('description')} error={submitted ? errors.description : undefined}>
           <Textarea
             rows={3}
             maxLength={2000}
-            placeholder="Chi tiết yêu cầu hoặc tiêu chí nghiệm thu…"
+            placeholder={t('descriptionPlaceholder')}
             value={form.description}
             onChange={(e) => setForm((c) => ({ ...c, description: e.target.value }))}
           />
         </Field>
 
         <div className="pm-form-grid">
-          <Field label="Ưu tiên">
+          <Field label={t('priority')}>
             <Select
-              aria-label="Ưu tiên"
+              aria-label={t('priority')}
               items={priorityOptions}
               value={form.priority}
               onValueChange={(next) => setForm((c) => ({ ...c, priority: (next ?? 'medium') as TaskPriority }))}
             />
           </Field>
 
-          <Field label="Người thực hiện">
+          <Field label={t('assigneeLabel')}>
             <Select
-              aria-label="Người thực hiện"
+              aria-label={t('assigneeLabel')}
               searchable={assignable.length > 6}
               items={assigneeOptions}
               value={form.assigneeId}
@@ -198,20 +193,20 @@ export function CreateTaskDialog({
             />
           </Field>
 
-          <Field label="Hạn hoàn thành">
+          <Field label={t('dueDate')}>
             <DatePicker
-              aria-label="Hạn hoàn thành"
+              aria-label={t('dueDate')}
               value={form.dueDate || null}
               onValueChange={(next) => setForm((c) => ({ ...c, dueDate: next ?? '' }))}
             />
           </Field>
 
-          <Field label="Ước lượng (phút)" error={submitted ? errors.estimate : undefined}>
+          <Field label={t('estimate')} error={submitted ? errors.estimate : undefined}>
             <Input
               type="number"
               min={1}
               max={100000}
-              placeholder="Ví dụ: 120"
+              placeholder={t('exampleMinutes')}
               value={form.estimate}
               onChange={(e) => setForm((c) => ({ ...c, estimate: e.target.value }))}
             />
@@ -219,12 +214,12 @@ export function CreateTaskDialog({
         </div>
 
         <Field
-          label="Nhãn"
-          description="Cách nhau bằng dấu phẩy, tối đa 10 nhãn."
+          label={t('labels')}
+          description={t('labelsHelp')}
           error={submitted ? errors.labels : undefined}
         >
           <Input
-            placeholder="Ví dụ: frontend, urgent"
+            placeholder={t('labelsExample')}
             value={form.labels}
             onChange={(e) => setForm((c) => ({ ...c, labels: e.target.value }))}
           />
@@ -232,10 +227,10 @@ export function CreateTaskDialog({
 
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={closeDialog}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={busy || noTypes}>
-            {busy ? 'Đang tạo…' : 'Tạo công việc'}
+            {t(busy ? 'creating' : 'create')}
           </Button>
         </div>
       </form>

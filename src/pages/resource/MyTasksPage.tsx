@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { resourceApi, type SortOrder, type TaskSort, type TaskStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
@@ -23,20 +24,14 @@ const LIMIT = 10;
 
 type TaskSortKey = 'number:desc' | 'number:asc' | 'createdAt:desc' | 'createdAt:asc';
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Mọi trạng thái' },
-  ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] })),
-];
-
-const SORT_OPTIONS: SelectOption[] = [
-  { value: 'number:desc', label: 'Mã mới nhất' },
-  { value: 'number:asc', label: 'Mã cũ nhất' },
-  { value: 'createdAt:desc', label: 'Ngày tạo mới nhất' },
-  { value: 'createdAt:asc', label: 'Ngày tạo cũ nhất' },
-];
-
 /** Công việc được giao cho tôi, ở các dự án tôi còn tham gia. */
 export function MyTasksPage() {
+  const { t } = useTranslation('tasks');
+  const statusOptions: SelectOption[] = [{ value: '', label: t('allStatuses') }, ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] }))];
+  const sortOptions: SelectOption[] = [
+    { value: 'number:desc', label: t('newestKey') }, { value: 'number:asc', label: t('oldestKey') },
+    { value: 'createdAt:desc', label: t('newest') }, { value: 'createdAt:asc', label: t('oldest') },
+  ];
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<TaskStatus | ''>('');
@@ -73,26 +68,26 @@ export function MyTasksPage() {
   const emptyNode = status || typeId ? (
     <EmptyState
       icon={<IconCheckSquare />}
-      title="Không có công việc khớp bộ lọc"
+      title={t('noFilterMatch')}
       action={
         <Button variant="secondary" size="sm" onClick={clearFilters}>
-          Xóa bộ lọc
+          {t('clearFilters')}
         </Button>
       }
     >
-      Thử đổi bộ lọc để xem thêm công việc của bạn.
+      {t('tryFilters')}
     </EmptyState>
   ) : (
     <EmptyState
       icon={<IconCheckSquare />}
-      title="Bạn chưa được giao công việc nào."
+      title={t('noneAssigned')}
       action={
         <LinkButton to="/projects" variant="secondary" size="sm">
-          Xem danh sách dự án
+          {t('viewProjects')}
         </LinkButton>
       }
     >
-      Các công việc được giao cho bạn sẽ xuất hiện tại đây.
+      {t('assignedAppear')}
     </EmptyState>
   );
 
@@ -102,8 +97,8 @@ export function MyTasksPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Công việc của tôi</h1>
-          <p className="hint">Theo dõi các công việc đang được giao cho bạn trên toàn bộ dự án tham gia.</p>
+          <h1>{t('myTasks')}</h1>
+          <p className="hint">{t('myTasksDescription')}</p>
         </div>
       </div>
 
@@ -111,8 +106,8 @@ export function MyTasksPage() {
         <div className="pm-toolbar">
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Lọc theo trạng thái"
-              items={STATUS_OPTIONS}
+              aria-label={t('filterStatus')}
+              items={statusOptions}
               value={status}
               onValueChange={(next) => {
                 setCursorStack([]);
@@ -130,8 +125,8 @@ export function MyTasksPage() {
           />
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Sắp xếp công việc"
-              items={SORT_OPTIONS}
+              aria-label={t('sortTasks')}
+              items={sortOptions}
               value={sortKey}
               onValueChange={(next) => {
                 setCursorStack([]);
@@ -142,7 +137,7 @@ export function MyTasksPage() {
           {hasFilters && (
             <div className="pm-toolbar__actions">
               <Button variant="ghost" onClick={clearFilters}>
-                Xóa bộ lọc
+                {t('clearFilters')}
               </Button>
             </div>
           )}
@@ -152,10 +147,10 @@ export function MyTasksPage() {
           <div className="pm-alert-wrap">
             <Alert
               tone="err"
-              title="Không tải được công việc của tôi"
+              title={t('myTasksError')}
               action={
                 <Button variant="secondary" size="sm" onClick={reload}>
-                  Thử lại
+                  {t('retry')}
                 </Button>
               }
             >
@@ -166,7 +161,7 @@ export function MyTasksPage() {
 
         {!error && (
           <DataTable
-            caption="Công việc của tôi"
+            caption={t('myTasks')}
             loading={loading && !data}
             loadingRows={5}
             rows={data?.items ?? []}
@@ -175,7 +170,7 @@ export function MyTasksPage() {
             columns={[
               {
                 key: 'key',
-                header: 'Mã',
+                header: t('key'),
                 render: (task) => (
                   <Link className="dtx-id" to={`/tasks/${task.id}`}>
                     {task.key}
@@ -184,12 +179,12 @@ export function MyTasksPage() {
               },
               {
                 key: 'title',
-                header: 'Tiêu đề',
+                header: t('title'),
                 render: (task) => <Link to={`/tasks/${task.id}`}>{task.title}</Link>,
               },
               {
                 key: 'project',
-                header: 'Dự án',
+                header: t('project'),
                 render: (task) => (
                   <Link to={`/projects/${task.projectId}/tasks`}>
                     {task.projectName ? `${task.projectKey} · ${task.projectName}` : task.projectKey}
@@ -198,12 +193,12 @@ export function MyTasksPage() {
               },
               {
                 key: 'type',
-                header: 'Loại',
+                header: t('type'),
                 render: (task) => <TypeBadge type={task.type} />,
               },
               {
                 key: 'status',
-                header: 'Trạng thái',
+                header: t('status'),
                 render: (task) => (
                   <StatusBadge tone={TASK_TONE[task.status]} dot>
                     {TASK_STATUS_LABEL[task.status]}
@@ -212,7 +207,7 @@ export function MyTasksPage() {
               },
               {
                 key: 'priority',
-                header: 'Ưu tiên',
+                header: t('priority'),
                 render: (task) => (
                   <StatusBadge tone={PRIORITY_TONE[task.priority]}>
                     {PRIORITY_LABEL[task.priority]}
@@ -221,7 +216,7 @@ export function MyTasksPage() {
               },
               {
                 key: 'due',
-                header: 'Hạn',
+                header: t('due'),
                 render: (task) => (
                   <span className="dtx-num">{formatDate(task.dueDate ?? undefined)}</span>
                 ),
@@ -237,8 +232,8 @@ export function MyTasksPage() {
                 hasPrev={cursorStack.length > 0}
                 hasNext={Boolean(pageInfo.hasNext && pageInfo.nextCursor)}
                 loading={loading}
-                pageLabel={`Trang ${cursorStack.length + 1}`}
-                summary={`Đang hiển thị ${data.items.length} công việc`}
+                pageLabel={t('page', { number: cursorStack.length + 1 })}
+                summary={t('count', { count: data.items.length })}
                 onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
                 onNext={() => {
                   const next = pageInfo.nextCursor;
@@ -252,7 +247,7 @@ export function MyTasksPage() {
                   page={data.page ?? 1}
                   total={data.total}
                   pageSize={data.limit}
-                  itemLabel="công việc"
+                  itemLabel={t('taskItem')}
                   onPageChange={() => undefined}
                 />
               )

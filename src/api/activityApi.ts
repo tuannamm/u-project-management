@@ -35,6 +35,7 @@ export interface ActivityLog {
   causationId?: string;
   actor: ActivityActor;
   target?: ActivityTarget;
+  detail?: { key: string; params: Record<string, string | number | boolean | null> };
   scope?: ActivityScope;
   data?: unknown;
 }

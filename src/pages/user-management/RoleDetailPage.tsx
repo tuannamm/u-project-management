@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -33,6 +35,7 @@ const USERS_PAGE_SIZE = 10;
 
 /** Chi tiết vai trò: thông tin, ma trận permission (Lưu/Huỷ), user của role, xoá role custom. */
 export function RoleDetailPage() {
+  useTranslation('users');
   const { key = '' } = useParams();
   const navigate = useNavigate();
   const { api, can } = usePermissions();
@@ -56,8 +59,8 @@ export function RoleDetailPage() {
   useBreadcrumbs(
     role
       ? [
-          { label: 'Quản lý người dùng', to: '/user-management' },
-          { label: 'Vai trò', to: '/user-management/roles' },
+          { label: i18n.t('users:text18'), to: '/user-management' },
+          { label: i18n.t('users:text12'), to: '/user-management/roles' },
           { label: role.name },
         ]
       : null,
@@ -102,14 +105,14 @@ export function RoleDetailPage() {
       <div className="pm-page">
         <Alert
           tone="err"
-          title="Không tải được vai trò"
+          title={i18n.t('users:text19')}
           action={
             <div className="pm-alert-inline-actions">
               <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Thử lại
+                {i18n.t('users:text6')}
               </Button>
               <LinkButton to="/user-management/roles" variant="ghost" size="sm">
-                Về danh sách
+                {i18n.t('users:text20')}
               </LinkButton>
             </div>
           }
@@ -118,7 +121,7 @@ export function RoleDetailPage() {
         </Alert>
       </div>
     );
-  if (!role) return <SkeletonText lines={5} label="Đang tải vai trò…" />;
+  if (!role) return <SkeletonText lines={5} label={i18n.t('users:text21')} />;
 
   const isSystem = role.kind === 'system';
   const editable = canWrite && !isSystem;
@@ -132,14 +135,14 @@ export function RoleDetailPage() {
     setSubmitted(true);
     if (roleNameError(info.name)) return;
     const description = info.description.trim();
-    void act('Đã lưu thông tin.', async () => {
+    void act(i18n.t('users:text22'), async () => {
       adopt(await authz.updateRole(key, { name: info.name.trim(), description }));
     });
   }
 
   /** UI2: gửi phần thêm và phần bớt (mỗi bên một mảng); gọi tuần tự, lỗi giữa chừng thì tải lại để phản ánh đúng server. */
   function savePermissions() {
-    void act('Đã lưu quyền.', async () => {
+    void act(i18n.t('users:text23'), async () => {
       try {
         let latest = role as Role;
         if (toAdd.length) latest = await authz.addPermissions(key, toAdd);
@@ -159,7 +162,7 @@ export function RoleDetailPage() {
     authz
       .deleteRole(key)
       .then(() => {
-        toast({ title: 'Đã xoá vai trò.', tone: 'ok' });
+        toast({ title: i18n.t('users:text24'), tone: 'ok' });
         navigate('/user-management/roles', { replace: true });
       })
       .catch((failure: unknown) => {
@@ -188,28 +191,28 @@ export function RoleDetailPage() {
           <div className="pm-meta-strip">
             <code className="um-key">{role.key}</code>
             <StatusBadge tone={KIND_TONE[role.kind]}>{KIND_LABEL[role.kind]}</StatusBadge>
-            <span>{role.userCount} người dùng</span>
+            <span>{i18n.t('users:roleUserCount', { count: role.userCount })}</span>
           </div>
         </div>
         <LinkButton to="/user-management/roles" variant="secondary">
-          Về danh sách
+          {i18n.t('users:text20')}
         </LinkButton>
       </div>
-      {error && <Alert tone="err" title="Thao tác không thành công">{error}</Alert>}
+      {error && <Alert tone="err" title={i18n.t('users:text26')}>{error}</Alert>}
 
       <Card aria-labelledby="um-role-info">
-        <CardHeader id="um-role-info" title="Thông tin" />
+        <CardHeader id="um-role-info" title={i18n.t('users:text27')} />
         <CardBody>
           <form className="pm-form" noValidate onSubmit={saveInfo}>
-            <Field label="Tên hiển thị" error={submitted && roleNameError(info.name)} description={isSystem ? 'Vai trò hệ thống không thể chỉnh sửa.' : undefined}>
+            <Field label={i18n.t('users:text28')} error={submitted && roleNameError(info.name)} description={isSystem ? i18n.t('users:text29') : undefined}>
               <Input required maxLength={100} disabled={!editable} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} />
             </Field>
-            <Field label="Mô tả">
+            <Field label={i18n.t('users:text30')}>
               <Input maxLength={255} disabled={!editable} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
             </Field>
             {editable && (
               <div className="pm-form-actions">
-                <Button type="submit" disabled={busy}>Lưu thông tin</Button>
+                <Button type="submit" disabled={busy}>{i18n.t('users:text31')}</Button>
               </div>
             )}
           </form>
@@ -217,16 +220,16 @@ export function RoleDetailPage() {
       </Card>
 
       <Card aria-labelledby="um-role-permissions">
-        <CardHeader id="um-role-permissions" title="Quyền hạn" />
+        <CardHeader id="um-role-permissions" title={i18n.t('users:text32')} />
         <CardBody>
           {isSystem ? (
             <>
-              <p><strong>Toàn bộ quyền</strong></p>
-              <p className="hint">Chỉ đọc: vai trò này luôn có mọi quyền trong danh mục.</p>
+              <p><strong>{i18n.t('users:text33')}</strong></p>
+              <p className="hint">{i18n.t('users:text34')}</p>
             </>
           ) : (
             <>
-              {matrix.length === 0 && <p className="hint">Chưa có quyền nào.</p>}
+              {matrix.length === 0 && <p className="hint">{i18n.t('users:text35')}</p>}
               <div className="um-groups">
                 {matrix.map((group) => (
                   <fieldset key={group.resource} className="permission-group">
@@ -253,11 +256,11 @@ export function RoleDetailPage() {
               {editable && canReadPermissions && (
                 <div className="um-save-bar">
                   <span className="hint" role="status">
-                    {changes === 0 ? 'Chưa có thay đổi' : `${changes} thay đổi chưa lưu (+${toAdd.length} / −${toRemove.length})`}
+                    {changes === 0 ? i18n.t('users:text36') : i18n.t('users:unsavedChanges', { count: changes, added: toAdd.length, removed: toRemove.length })}
                   </span>
                   <div className="actions">
-                    <Button variant="secondary" disabled={busy || changes === 0} onClick={() => setSelected(new Set(role.permissionKeys))}>Huỷ</Button>
-                    <Button disabled={busy || changes === 0} onClick={savePermissions}>Lưu quyền</Button>
+                    <Button variant="secondary" disabled={busy || changes === 0} onClick={() => setSelected(new Set(role.permissionKeys))}>{i18n.t('users:text37')}</Button>
+                    <Button disabled={busy || changes === 0} onClick={savePermissions}>{i18n.t('users:text38')}</Button>
                   </div>
                 </div>
               )}
@@ -270,23 +273,23 @@ export function RoleDetailPage() {
 
       {canDelete && (
         <Card aria-labelledby="um-role-delete">
-          <CardHeader id="um-role-delete" title="Vùng nguy hiểm" />
+          <CardHeader id="um-role-delete" title={i18n.t('users:text39')} />
           <CardBody className="um-action">
             <p className="hint">
               {inUse
-                ? `Không thể xoá khi vẫn còn ${role.userCount} người dùng thuộc vai trò này.`
-                : 'Xoá vai trò là thao tác không thể hoàn tác.'}
+                ? i18n.t('users:deleteBlocked', { count: role.userCount })
+                : i18n.t('users:text40')}
             </p>
-            <Button variant="danger" disabled={busy || inUse} onClick={() => setConfirming(true)}>Xoá vai trò</Button>
+            <Button variant="danger" disabled={busy || inUse} onClick={() => setConfirming(true)}>{i18n.t('users:text41')}</Button>
           </CardBody>
         </Card>
       )}
 
       {confirming && (
         <ConfirmDialog
-          title={`Xoá vai trò ${role.name}?`}
-          description="Vai trò và các quyền đã gán cho nó sẽ bị xoá vĩnh viễn."
-          confirmLabel="Xoá"
+          title={i18n.t('users:deleteRoleTitle', { name: role.name })}
+          description={i18n.t('users:text42')}
+          confirmLabel={i18n.t('users:text43')}
           danger
           onConfirm={remove}
           onCancel={() => setConfirming(false)}
@@ -309,6 +312,7 @@ function RoleUsers({
   authz: ReturnType<typeof authorizationApi>;
   identity: ReturnType<typeof identityApi>;
 }) {
+  useTranslation('users');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<RoleUserPage | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -346,15 +350,15 @@ function RoleUsers({
 
   return (
     <Card aria-labelledby="um-role-users">
-      <CardHeader id="um-role-users" title="Người dùng thuộc vai trò" />
+      <CardHeader id="um-role-users" title={i18n.t('users:text44')} />
       {error ? (
         <div className="pm-alert-wrap">
           <Alert
             tone="err"
-            title="Không tải được người dùng của vai trò"
+            title={i18n.t('users:text45')}
             action={
               <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
-                Thử lại
+                {i18n.t('users:text6')}
               </Button>
             }
           >
@@ -363,16 +367,16 @@ function RoleUsers({
         </div>
       ) : (
         <DataTable
-          caption="Người dùng của vai trò"
+          caption={i18n.t('users:text46')}
           loading={!data}
           loadingRows={3}
           rows={data?.items ?? []}
           rowKey={(item) => item.userId}
-          empty="Chưa có người dùng nào."
+          empty={i18n.t('users:text47')}
           columns={[
             {
               key: 'user',
-              header: 'Người dùng',
+              header: i18n.t('users:text48'),
               render: (item) =>
                 canReadUsers ? (
                   <Link to={`/user-management/users/${encodeURIComponent(item.userId)}`}>{names[item.userId] ?? item.userId}</Link>
@@ -380,13 +384,13 @@ function RoleUsers({
                   <code className="um-key">{item.userId}</code>
                 ),
             },
-            { key: 'assignedAt', header: 'Gán lúc', render: (item) => <span className="dtx-num">{shortTime(item.assignedAt)}</span> },
+            { key: 'assignedAt', header: i18n.t('users:text49'), render: (item) => <span className="dtx-num">{shortTime(item.assignedAt)}</span> },
           ]}
         />
       )}
       {!error && data && data.total > data.limit && (
         <div className="pm-card-foot">
-          <Pagination page={data.page} total={data.total} pageSize={data.limit} itemLabel="người dùng" onPageChange={setPage} />
+          <Pagination page={data.page} total={data.total} pageSize={data.limit} itemLabel={i18n.t('users:text25')} onPageChange={setPage} />
         </div>
       )}
     </Card>

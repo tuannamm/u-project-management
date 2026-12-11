@@ -1,3 +1,6 @@
+import { formatPersonName } from '../../i18n/format';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -27,6 +30,7 @@ type Pending = 'status' | 'reset' | null;
 
 /** Chi tiết user: sửa hồ sơ, đổi role, vô hiệu hoá/kích hoạt, gửi email đặt lại mật khẩu. */
 export function UserDetailPage() {
+  useTranslation('users');
   const { id = '' } = useParams();
   const location = useLocation();
   const { user: me } = useAuth();
@@ -52,8 +56,8 @@ export function UserDetailPage() {
   useBreadcrumbs(
     account
       ? [
-          { label: 'Quản lý người dùng', to: '/user-management' },
-          { label: 'Người dùng', to: '/user-management/users' },
+          { label: i18n.t('users:text18'), to: '/user-management' },
+          { label: i18n.t('users:text48'), to: '/user-management/users' },
           { label: account.username },
         ]
       : null,
@@ -71,7 +75,7 @@ export function UserDetailPage() {
         try {
           setRoles((await authz.listRoles()).items);
         } catch {
-          setWarning('Không thể tải danh sách vai trò.');
+          setWarning(i18n.t('users:text5'));
         }
       }
       setRole(assigned?.role ?? null);
@@ -113,7 +117,7 @@ export function UserDetailPage() {
     event.preventDefault();
     setSubmitted(true);
     if (invalidEmail) return;
-    void act('Đã lưu thông tin.', () =>
+    void act(i18n.t('users:text22'), () =>
       identity.updateUser(id, {
         email: form.email.trim(),
         ...(form.firstName.trim() && { firstName: form.firstName.trim() }),
@@ -127,14 +131,14 @@ export function UserDetailPage() {
       <div className="pm-page um-narrow">
         <Alert
           tone="err"
-          title="Không tải được người dùng"
+          title={i18n.t('users:text75')}
           action={
             <div className="pm-alert-inline-actions">
               <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Thử lại
+                {i18n.t('users:text6')}
               </Button>
               <LinkButton to="/user-management/users" variant="ghost" size="sm">
-                Về danh sách
+                {i18n.t('users:text20')}
               </LinkButton>
             </div>
           }
@@ -143,10 +147,10 @@ export function UserDetailPage() {
         </Alert>
       </div>
     );
-  if (!account) return <SkeletonText lines={5} label="Đang tải người dùng…" />;
+  if (!account) return <SkeletonText lines={5} label={i18n.t('users:text76')} />;
 
   const isSelf = me?.id === account.userId;
-  const displayName = [account.lastName, account.firstName].filter(Boolean).join(' ');
+  const displayName = formatPersonName(account);
   const roleItems = [
     ...(role && !roles.some((item) => item.key === role.key) ? [{ value: role.key, label: role.name }] : []),
     ...roles.map((item) => ({ value: item.key, label: item.name })),
@@ -158,7 +162,7 @@ export function UserDetailPage() {
     if (!account) return;
     if (kind === 'status')
       void act(account.enabled ? STATUS_TEXT.disabledDone : STATUS_TEXT.enabledDone, () => identity.setEnabled(id, !account.enabled));
-    if (kind === 'reset') void act('Đã gửi email đặt lại mật khẩu.', () => identity.sendPasswordReset(id));
+    if (kind === 'reset') void act(i18n.t('users:text77'), () => identity.sendPasswordReset(id));
   }
 
   return (
@@ -173,38 +177,38 @@ export function UserDetailPage() {
                 {account.enabled ? STATUS_TEXT.active : STATUS_TEXT.inactive}
               </StatusBadge>
               <StatusBadge tone={account.emailVerified ? 'info' : 'warning'}>
-                {account.emailVerified ? 'Email đã xác minh' : 'Email chưa xác minh'}
+                {account.emailVerified ? i18n.t('users:text78') : i18n.t('users:text79')}
               </StatusBadge>
             </div>
           </div>
         </div>
         <LinkButton to="/user-management/users" variant="secondary">
-          Về danh sách
+          {i18n.t('users:text20')}
         </LinkButton>
       </div>
 
       {warning && <Alert tone="warn" title={warning} onClose={() => setWarning(null)} />}
-      {error && <Alert tone="err" title="Thao tác không thành công">{error}</Alert>}
+      {error && <Alert tone="err" title={i18n.t('users:text26')}>{error}</Alert>}
 
       <Card aria-labelledby="um-profile-title">
-        <CardHeader id="um-profile-title" title="Thông tin" />
+        <CardHeader id="um-profile-title" title={i18n.t('users:text27')} />
         <CardBody>
           <form className="pm-form" noValidate onSubmit={saveProfile}>
             <Field label="Email" error={submitted && invalidEmail}>
               <Input required type="email" maxLength={255} disabled={!canWrite} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </Field>
             <div className="pm-form-grid">
-              <Field label="Họ">
+              <Field label={i18n.t('users:text10')}>
                 <Input maxLength={255} disabled={!canWrite} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
               </Field>
-              <Field label="Tên">
+              <Field label={i18n.t('users:text11')}>
                 <Input maxLength={255} disabled={!canWrite} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
               </Field>
             </div>
             {canWrite && (
               <div className="pm-form-actions">
                 <Button type="submit" disabled={busy}>
-                  Lưu
+                  {i18n.t('users:text80')}
                 </Button>
               </div>
             )}
@@ -214,21 +218,21 @@ export function UserDetailPage() {
 
       {canReadRoles && (
         <Card aria-labelledby="um-role-title">
-          <CardHeader id="um-role-title" title="Vai trò" />
+          <CardHeader id="um-role-title" title={i18n.t('users:text12')} />
           <CardBody className="um-stack">
-            <Field label="Vai trò hiện tại" description={isSelf ? 'Bạn không thể tự đổi vai trò của chính mình.' : undefined}>
+            <Field label={i18n.t('users:text81')} description={isSelf ? i18n.t('users:text82') : undefined}>
               <Select
                 items={roleItems}
                 value={role?.key ?? ''}
                 disabled={!canAssign || busy || isSelf || roles.length === 0}
                 onValueChange={(next) => {
-                  if (next && next !== role?.key) void act('Đã đổi vai trò.', () => authz.assignRole(id, next));
+                  if (next && next !== role?.key) void act(i18n.t('users:text83'), () => authz.assignRole(id, next));
                 }}
               />
             </Field>
             {role && (
               <p className="hint">
-                Xem quyền của vai trò: <Link to={`/user-management/roles/${encodeURIComponent(role.key)}`}>{role.name}</Link>
+                {i18n.t('users:text84')} <Link to={`/user-management/roles/${encodeURIComponent(role.key)}`}>{role.name}</Link>
               </p>
             )}
           </CardBody>
@@ -237,24 +241,24 @@ export function UserDetailPage() {
 
       {canWrite && (
         <Card aria-labelledby="um-account-title">
-          <CardHeader id="um-account-title" title="Tài khoản" />
+          <CardHeader id="um-account-title" title={i18n.t('users:text85')} />
           <CardBody className="um-actions-list">
             <div className="um-action">
               <p className="hint">
                 {isSelf
-                  ? 'Bạn không thể tự vô hiệu hoá tài khoản của chính mình.'
+                  ? i18n.t('users:text86')
                   : account.enabled
-                    ? 'Vô hiệu hoá sẽ chặn đăng nhập và kết thúc các phiên đang mở.'
-                    : 'Kích hoạt để người dùng đăng nhập lại được.'}
+                    ? i18n.t('users:text87')
+                    : i18n.t('users:text88')}
               </p>
               <Button variant={account.enabled ? 'danger' : 'secondary'} disabled={busy || isSelf} onClick={() => setPending('status')}>
-                {account.enabled ? 'Vô hiệu hoá tài khoản' : 'Kích hoạt tài khoản'}
+                {account.enabled ? i18n.t('users:text89') : i18n.t('users:text90')}
               </Button>
             </div>
             <div className="um-action">
-              <p className="hint">Gửi liên kết đặt lại mật khẩu tới email của người dùng.</p>
+              <p className="hint">{i18n.t('users:text91')}</p>
               <Button variant="secondary" disabled={busy} onClick={() => setPending('reset')}>
-                Gửi email đặt lại mật khẩu
+                {i18n.t('users:text92')}
               </Button>
             </div>
           </CardBody>
@@ -273,9 +277,9 @@ export function UserDetailPage() {
       )}
       {pending === 'reset' && (
         <ConfirmDialog
-          title="Gửi email đặt lại mật khẩu?"
-          description={`Email sẽ được gửi tới ${account.email || 'địa chỉ của người dùng'}.`}
-          confirmLabel="Gửi email"
+          title={i18n.t('users:text93')}
+          description={i18n.t('users:emailSentTo', { email: account.email || i18n.t('users:text94') })}
+          confirmLabel={i18n.t('users:text95')}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
         />

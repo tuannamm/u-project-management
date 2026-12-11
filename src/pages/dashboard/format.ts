@@ -1,15 +1,12 @@
 import type { ApprovalAgeBucket, BudgetLevel, DashboardReadinessReason } from '../../api/dashboardApi';
 import type { Tone } from '../../components/kit/Badge';
 import { formatHoursValue } from '../resource/project/budgetMath';
-
-const percentFormatter = new Intl.NumberFormat('vi-VN', {
-  style: 'percent',
-  maximumFractionDigits: 0,
-});
+import i18n from '../../i18n';
+import { intlLocale } from '../../i18n/format';
 
 /** Định dạng phút sang giờ tiếng Việt có đơn vị (vd. 90 -> "1,5 giờ"). */
 export function formatHours(minutes: number): string {
-  return `${formatHoursValue(minutes)} giờ`;
+  return i18n.t('dashboard:hours', { value: formatHoursValue(minutes) });
 }
 
 /** Đổi phút sang số giờ làm tròn 2 chữ số thập phân để vẽ biểu đồ. */
@@ -18,20 +15,20 @@ export function minutesToHours(minutes: number): number {
 }
 
 export function formatPercent(ratio: number): string {
-  return percentFormatter.format(ratio);
+  return new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(ratio);
 }
 
 /** "2026-12-07" -> "07/12". */
 export function formatShortDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-');
-  return month && day ? `${day}/${month}` : isoDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  return new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 export const BUDGET_LEVEL_LABEL: Record<BudgetLevel, string> = {
-  none: 'Không giới hạn',
-  ok: 'Trong ngân sách',
-  warn: 'Sắp vượt ngân sách',
-  over: 'Vượt ngân sách',
+  get none() { return i18n.t('dashboard:budgetNone'); },
+  get ok() { return i18n.t('dashboard:budgetOk'); },
+  get warn() { return i18n.t('dashboard:budgetWarn'); },
+  get over() { return i18n.t('dashboard:budgetOver'); },
 };
 
 export const BUDGET_LEVEL_TONE: Record<BudgetLevel, Tone> = {
@@ -42,21 +39,21 @@ export const BUDGET_LEVEL_TONE: Record<BudgetLevel, Tone> = {
 };
 
 export const APPROVAL_TYPE_LABEL: Record<string, string> = {
-  project: 'Dự án',
-  timesheet: 'Bảng chấm công',
-  task: 'Công việc',
+  get project() { return i18n.t('dashboard:approvalProject'); },
+  get timesheet() { return i18n.t('dashboard:approvalTimesheet'); },
+  get task() { return i18n.t('dashboard:approvalTask'); },
 };
 
 export const APPROVAL_AGE_LABEL: Record<ApprovalAgeBucket, string> = {
-  lt1d: 'Dưới 1 ngày',
-  '1to3d': '1–3 ngày',
-  '3to7d': '3–7 ngày',
-  gt7d: 'Trên 7 ngày',
+  get lt1d() { return i18n.t('dashboard:ageLt1'); },
+  get '1to3d'() { return i18n.t('dashboard:age1to3'); },
+  get '3to7d'() { return i18n.t('dashboard:age3to7'); },
+  get gt7d() { return i18n.t('dashboard:ageGt7'); },
 };
 
 export const READINESS_REASON_LABEL: Record<DashboardReadinessReason, string> = {
-  NO_TASKS: 'Dự án chưa có công việc',
-  TASK_NOT_DONE: 'Còn công việc chưa hoàn thành',
-  WEEK_NOT_APPROVED: 'Còn tuần chấm công chưa được duyệt',
-  APPROVAL_PENDING: 'Còn yêu cầu phê duyệt đang chờ',
+  get NO_TASKS() { return i18n.t('dashboard:noTasks'); },
+  get TASK_NOT_DONE() { return i18n.t('dashboard:tasksNotDone'); },
+  get WEEK_NOT_APPROVED() { return i18n.t('dashboard:weekNotApproved'); },
+  get APPROVAL_PENDING() { return i18n.t('dashboard:approvalPending'); },
 };

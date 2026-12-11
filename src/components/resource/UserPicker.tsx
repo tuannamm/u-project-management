@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { directoryApi, type DirectoryUser } from '../../api/directoryApi';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { Field, Input } from '../kit/Field';
@@ -17,7 +18,7 @@ export function UserPicker({
   required,
   description,
   error,
-  placeholder = '— Chọn người dùng —',
+  placeholder,
 }: {
   label: string;
   onChange: (user: DirectoryUser | null) => void;
@@ -27,6 +28,7 @@ export function UserPicker({
   error?: string;
   placeholder?: string;
 }) {
+  const { t } = useTranslation('shared');
   const { api } = usePermissions();
   const directory = useMemo(() => directoryApi(api), [api]);
   const [query, setQuery] = useState('');
@@ -101,8 +103,8 @@ export function UserPicker({
           <Input
             id={searchId}
             type="search"
-            aria-label={`Tìm ${label}`}
-            placeholder="Tìm theo tên, tên đăng nhập, email…"
+            aria-label={t('searchLabel', { label })}
+            placeholder={t('searchDirectory')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             autoComplete="off"
@@ -112,8 +114,8 @@ export function UserPicker({
           aria-label={label}
           items={options}
           value={selected?.userId ?? null}
-          placeholder={failed ? 'Không tải được danh bạ' : placeholder}
-          emptyText={failed ? 'Không tải được danh bạ' : 'Không có người dùng phù hợp'}
+          placeholder={failed ? t('directoryError') : (placeholder ?? t('selectUser'))}
+          emptyText={t(failed ? 'directoryError' : 'noMatchingUsers')}
           onValueChange={handleSelect}
         />
       </div>

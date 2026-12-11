@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../api/errorMessage';
 import {
   resourceApi,
@@ -56,18 +57,18 @@ import './project/resource-pages.css';
 
 const LIMIT = 50;
 
-const GROUP_OPTIONS: SelectOption[] = [
-  { value: 'none', label: 'Không nhóm' },
-  { value: 'member', label: 'Theo thành viên' },
-  { value: 'task', label: 'Theo công việc' },
-  { value: 'week', label: 'Theo tuần' },
-];
-
 /**
  * Màn xem xét dự án dành cho Quản lý cấp cao (SM):
  * xem toàn bộ bản ghi chấm công mọi tuần, lọc/nhóm, sửa/thêm/xóa bản ghi và theo dõi quyết toán ngân sách.
  */
 export function ProjectReviewPage() {
+  const { t } = useTranslation('projects');
+  const groupOptions: SelectOption[] = [
+    { value: 'none', label: t('reviewText0') },
+    { value: 'member', label: t('reviewText1') },
+    { value: 'task', label: t('reviewText2') },
+    { value: 'week', label: t('reviewText3') },
+  ];
   const { projectId = '' } = useParams();
   const { api, can } = usePermissions();
   const meId = useMeId();
@@ -159,10 +160,10 @@ export function ProjectReviewPage() {
     for (const e of review?.entries.items ?? []) ids.add(e.userId);
     if (memberFilter) ids.add(memberFilter);
     return [
-      { value: '', label: 'Mọi thành viên' },
+      { value: '', label: t('reviewText4') },
       ...[...ids].map((id) => ({ value: id, label: nameOf(id) })),
     ];
-  }, [data?.members, review?.totals.byMember, review?.entries.items, memberFilter, nameOf]);
+  }, [data?.members, review?.totals.byMember, review?.entries.items, memberFilter, nameOf, t]);
 
   const taskFilterOptions = useMemo<SelectOption[]>(() => {
     const ids = new Set<string>();
@@ -171,10 +172,10 @@ export function ProjectReviewPage() {
     for (const e of review?.entries.items ?? []) if (e.taskId) ids.add(e.taskId);
     if (taskFilter) ids.add(taskFilter);
     return [
-      { value: '', label: 'Mọi công việc' },
+      { value: '', label: t('reviewText5') },
       ...[...ids].map((id) => ({ value: id, label: taskLabel(id) })),
     ];
-  }, [tasks.items, review?.totals.byTask, review?.entries.items, taskFilter, taskLabel]);
+  }, [tasks.items, review?.totals.byTask, review?.entries.items, taskFilter, taskLabel, t]);
 
   const weekFilterOptions = useMemo<SelectOption[]>(() => {
     const weeks = new Set<string>();
@@ -183,13 +184,13 @@ export function ProjectReviewPage() {
     if (weekFilter) weeks.add(weekFilter);
     const sorted = [...weeks].sort((a, b) => b.localeCompare(a));
     return [
-      { value: '', label: 'Mọi tuần' },
+      { value: '', label: t('reviewText6') },
       ...sorted.map((weekStart) => ({
         value: weekStart,
         label: `${formatDate(weekStart)} – ${formatDate(addDays(weekStart, 6))}`,
       })),
     ];
-  }, [review?.totals.byWeek, review?.entries.items, weekFilter]);
+  }, [review?.totals.byWeek, review?.entries.items, weekFilter, t]);
 
   const groupedEntries = useMemo(
     () => groupReviewEntries(review?.entries.items ?? [], groupBy),
@@ -201,14 +202,14 @@ export function ProjectReviewPage() {
       <div className="pm-page">
         <Alert
           tone="err"
-          title="Không tải được màn xem xét dự án"
+          title={t('reviewText7')}
           action={
             <div className="pm-alert-inline-actions">
               <Button variant="secondary" size="sm" onClick={reload}>
-                Thử lại
+                {t('reviewText8')}
               </Button>
               <LinkButton to={`/projects/${encodeURIComponent(projectId)}/tasks`} variant="ghost" size="sm">
-                Về chi tiết dự án
+                {t('reviewText9')}
               </LinkButton>
             </div>
           }
@@ -221,7 +222,7 @@ export function ProjectReviewPage() {
 
   if (!data || !review) {
     return (
-      <div className="pm-page" aria-busy="true" aria-label="Đang tải xem xét dự án">
+      <div className="pm-page" aria-busy="true" aria-label={t('reviewText10')}>
         <Skeleton width={220} height={24} />
         <div className="pm-kpi-grid">
           {Array.from({ length: 4 }, (_, i) => (
@@ -293,27 +294,27 @@ export function ProjectReviewPage() {
     task: new Map(totals.byTask.map((item) => [item.taskId, item.durationMinutes])),
     week: new Map(totals.byWeek.map((item) => [item.weekStart, item.durationMinutes])),
   };
-  const emptyTitle = filtering ? 'Không có bản ghi khớp bộ lọc' : 'Chưa có bản ghi chấm công nào';
+  const emptyTitle = filtering ? t('reviewText11') : t('reviewText12');
 
   /** Tổng nhóm: lấy từ tổng toàn dự án của server; đang lọc thì chỉ tính được trên trang. */
   function groupTotalLabel(key: string, pageMinutes: number): string {
     if (!filtering && groupBy !== 'none') {
-      return `Tổng toàn dự án: ${formatMinutes(serverTotals[groupBy].get(key) ?? 0)}`;
+      return t('reviewProjectTotal', { time: formatMinutes(serverTotals[groupBy].get(key) ?? 0) });
     }
-    return `${multiPage ? 'Tổng trên trang này' : 'Tổng'}: ${formatMinutes(pageMinutes)}`;
+    return `${multiPage ? t('reviewText13') : t('reviewText14')}: ${formatMinutes(pageMinutes)}`;
   }
 
   function groupHeadingLabel(key: string): string {
     if (groupBy === 'member') return nameOf(key);
     if (groupBy === 'task') return taskLabel(key || null);
-    if (groupBy === 'week') return `Tuần ${formatDate(key)} – ${formatDate(addDays(key, 6))}`;
-    return 'Tất cả bản ghi';
+    if (groupBy === 'week') return t('reviewWeekRange', { from: formatDate(key), to: formatDate(addDays(key, 6)) });
+    return t('reviewText15');
   }
 
   const columns: Column<ProjectReviewEntry>[] = [
     {
       key: 'member',
-      header: 'Thành viên',
+      header: t('reviewText16'),
       render: (entry) => {
         const display = nameOf(entry.userId);
         return (
@@ -326,7 +327,7 @@ export function ProjectReviewPage() {
     },
     {
       key: 'task',
-      header: 'Công việc',
+      header: t('reviewText17'),
       render: (entry) =>
         entry.taskId ? (
           <Link to={`/tasks/${encodeURIComponent(entry.taskId)}`}>{taskLabel(entry.taskId)}</Link>
@@ -336,17 +337,17 @@ export function ProjectReviewPage() {
     },
     {
       key: 'date',
-      header: 'Ngày',
+      header: t('reviewText18'),
       render: (entry) => (
         <span className="dtx-num">
           {formatDate(entry.workDate)}
-          <span className="hint"> · Tuần {formatDate(entry.weekStart)}</span>
+          <span className="hint"> {t('reviewText19')} {formatDate(entry.weekStart)}</span>
         </span>
       ),
     },
     {
       key: 'duration',
-      header: 'Thời lượng',
+      header: t('reviewText20'),
       align: 'right',
       render: (entry) => {
         const approved = computeEntryApprovedMinutes(entry);
@@ -356,7 +357,7 @@ export function ProjectReviewPage() {
             <strong className="dtx-num">{formatMinutes(entry.durationMinutes)}</strong>
             {(approved > 0 || entry.deletedAt) && (
               <div className="hint dtx-num">
-                Đã duyệt: {formatMinutes(approved)} · Chênh: {formatSignedMinutes(delta)}
+                {t('reviewText21')} {formatMinutes(approved)} {t('reviewText22')} {formatSignedMinutes(delta)}
               </div>
             )}
           </div>
@@ -365,13 +366,13 @@ export function ProjectReviewPage() {
     },
     {
       key: 'meta',
-      header: 'Ghi chú & Trạng thái',
+      header: t('reviewText23'),
       render: (entry) => (
         <div className="pm-entry-meta">
           {entry.note && <span>{entry.note}</span>}
           {entry.original && (
             <div className="pm-entry-original">
-              Ban đầu: {taskLabel(entry.original.taskId)} ·{' '}
+              {t('reviewText24')} {taskLabel(entry.original.taskId)} ·{' '}
               <span className="dtx-num">{formatDate(entry.original.workDate)}</span> ·{' '}
               <span className="dtx-num">{formatMinutes(entry.original.durationMinutes)}</span>
             </div>
@@ -379,27 +380,27 @@ export function ProjectReviewPage() {
           <div className="pm-entry-badges">
             {entry.addedBySm && (
               <Badge size="sm" tone="violet">
-                SM thêm
+                {t('reviewText25')}
               </Badge>
             )}
             {entry.editedBySm && (
               <Badge size="sm" tone="brand">
-                SM sửa
+                {t('reviewText26')}
               </Badge>
             )}
             {entry.approval && (
               <Badge size="sm" tone="ok">
-                Đã duyệt
+                {t('reviewText27')}
               </Badge>
             )}
             {entry.deletedAt && (
               <Badge size="sm" tone="err">
-                Đã xóa
+                {t('reviewText28')}
               </Badge>
             )}
             {entry.billable && (
               <Badge size="sm" tone="neutral">
-                Tính phí
+                {t('reviewText29')}
               </Badge>
             )}
           </div>
@@ -410,8 +411,8 @@ export function ProjectReviewPage() {
       ? [
           {
             key: 'actions',
-            header: <span className="dtx-sr">Thao tác</span>,
-            mobileLabel: 'Thao tác',
+            header: <span className="dtx-sr">{t('reviewText30')}</span>,
+            mobileLabel: t('reviewText30'),
             align: 'right' as const,
             render: (entry: ProjectReviewEntry) =>
               entry.deletedAt ? null : (
@@ -425,7 +426,7 @@ export function ProjectReviewPage() {
                     }}
                   >
                     <IconPencil aria-hidden="true" />
-                    Sửa
+                    {t('reviewText31')}
                   </Button>
                   <Button
                     variant="danger"
@@ -436,7 +437,7 @@ export function ProjectReviewPage() {
                     }}
                   >
                     <IconTrash aria-hidden="true" />
-                    Xóa
+                    {t('reviewText32')}
                   </Button>
                 </div>
               ),
@@ -453,27 +454,27 @@ export function ProjectReviewPage() {
       <div className="pm-page-head">
         <div>
           <p className="hint" style={{ margin: '0 0 6px' }}>
-            <Link to={`/projects/${encodeURIComponent(project.id)}/tasks`}>← Chi tiết dự án</Link>
+            <Link to={`/projects/${encodeURIComponent(project.id)}/tasks`}>{t('reviewText33')}</Link>
           </p>
           <div className="pm-head-badges">
             <Badge tone="brand">{project.key}</Badge>
             <StatusBadge tone={PROJECT_STATUS_TONE[project.status]} dot>
               {PROJECT_STATUS_LABEL[project.status]}
             </StatusBadge>
-            {reviewRound > 0 && <Badge tone="neutral">Vòng duyệt {reviewRound}</Badge>}
+            {reviewRound > 0 && <Badge tone="neutral">{t('reviewText34')} {reviewRound}</Badge>}
           </div>
-          <h1>Xem xét dự án: {project.name}</h1>
+          <h1>{t('reviewText35')} {project.name}</h1>
           <p className="hint">
             {awaitingDecision
-              ? 'Xem toàn bộ bản ghi chấm công qua các tuần, điều chỉnh nếu cần và kiểm tra quyết toán ngân sách trước khi duyệt.'
-              : 'Bản ghi chấm công qua các tuần và số liệu quyết toán của dự án (chỉ xem).'}
+              ? t('reviewText36')
+              : t('reviewText37')}
           </p>
         </div>
 
-        <div className="actions" role="group" aria-label="Thao tác xem xét dự án">
+        <div className="actions" role="group" aria-label={t('reviewText38')}>
           <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
             <IconRefresh aria-hidden="true" />
-            Làm mới
+            {t('reviewText39')}
           </Button>
           {canEditEntries && (
             <Button
@@ -484,12 +485,12 @@ export function ProjectReviewPage() {
               }}
             >
               <IconPlus aria-hidden="true" />
-              Thêm bản ghi
+              {t('reviewText40')}
             </Button>
           )}
           {awaitingDecision && (
             <LinkButton to={approvalPath} variant="secondary" size="sm">
-              {approvalRequestId ? 'Đi tới yêu cầu phê duyệt' : 'Mở danh sách phê duyệt'}
+              {approvalRequestId ? t('reviewText41') : t('reviewText42')}
             </LinkButton>
           )}
         </div>
@@ -505,8 +506,8 @@ export function ProjectReviewPage() {
       )}
 
       {project.status === 'submitted' && isParticipant && (
-        <Alert tone="warn" title="Chỉ xem">
-          Bạn là thành viên hoặc quản lý dự án này nên không thể thêm, sửa hoặc xóa bản ghi trong màn xem xét.
+        <Alert tone="warn" title={t('reviewText43')}>
+          {t('reviewText44')}
         </Alert>
       )}
 
@@ -516,25 +517,25 @@ export function ProjectReviewPage() {
         </Alert>
       )}
 
-      <section aria-label="Quyết toán ngân sách dự án" className="pm-page" style={{ gap: 12 }}>
+      <section aria-label={t('reviewText45')} className="pm-page" style={{ gap: 12 }}>
         <div className="pm-kpi-grid">
           <KpiCard
-            label="Ngân sách giờ"
+            label={t('reviewText46')}
             badge={
               <Badge tone={settlement.hasBudget ? 'brand' : 'neutral'}>
-                {settlement.hasBudget ? 'Cố định' : 'Không giới hạn'}
+                {settlement.hasBudget ? t('reviewText47') : t('reviewText48')}
               </Badge>
             }
             value={
               settlement.hasBudget && settlement.budgetMinutes !== null
                 ? formatHoursValue(settlement.budgetMinutes)
-                : 'Không giới hạn'
+                : t('reviewText48')
             }
-            unit={settlement.hasBudget ? 'giờ' : undefined}
+            unit={settlement.hasBudget ? t('reviewText49') : undefined}
             tone={settlement.hasBudget ? 'brand' : 'neutral'}
             viz={
               settlement.hasBudget ? (
-                <div className="pm-budget-bar" role="img" aria-label="Phân bổ ngân sách và quyết toán">
+                <div className="pm-budget-bar" role="img" aria-label={t('reviewText50')}>
                   {settlement.overBudget ? (
                     <div className="pm-budget-bar__over" />
                   ) : (
@@ -547,43 +548,43 @@ export function ProjectReviewPage() {
                 </div>
               ) : undefined
             }
-            caption={settlement.hasBudget ? 'Giới hạn tổng giờ của dự án' : 'Dự án không thiết lập giới hạn giờ'}
+            caption={settlement.hasBudget ? t('reviewText51') : t('reviewText52')}
           />
 
           <KpiCard
-            label="Đã sử dụng"
+            label={t('reviewText53')}
             value={formatHoursValue(settlement.consumedMinutes)}
-            unit="giờ"
+            unit={t('reviewText49')}
             tone="brand"
-            caption="Tổng giờ đã quyết toán trước đó"
+            caption={t('reviewText54')}
           />
 
           <KpiCard
-            label="Đang giữ chỗ"
+            label={t('reviewText55')}
             value={formatHoursValue(settlement.reservedMinutes)}
-            unit="giờ"
+            unit={t('reviewText49')}
             tone={settlement.reservedMinutes > 0 ? 'warn' : 'neutral'}
-            caption="Giờ đang được giữ cho các yêu cầu chờ duyệt"
+            caption={t('reviewText56')}
           />
 
           <KpiCard
-            label="Chênh lệch quyết toán"
+            label={t('reviewText57')}
             badge={
               settlement.overBudget ? (
-                <Badge tone="err">Vượt ngân sách</Badge>
+                <Badge tone="err">{t('reviewText58')}</Badge>
               ) : settlement.deltaMinutes < 0 ? (
-                <Badge tone="ok">Hoàn ngân sách</Badge>
+                <Badge tone="ok">{t('reviewText59')}</Badge>
               ) : undefined
             }
             value={formatSignedHours(settlement.deltaMinutes)}
-            unit="giờ"
+            unit={t('reviewText49')}
             tone={deltaTone}
             caption={
               settlement.hasBudget
                 ? settlement.overBudget
-                  ? `Thiếu ${formatHoursValue(settlement.shortfallMinutes)} giờ để duyệt`
-                  : `Còn lại sau quyết toán: ${formatHoursValue(settlement.remainingAfterMinutes ?? 0)} giờ`
-                : 'Cộng dồn chênh lệch so với giờ đã duyệt'
+                  ? t('reviewShortfall', { hours: formatHoursValue(settlement.shortfallMinutes) })
+                  : t('reviewRemaining', { hours: formatHoursValue(settlement.remainingAfterMinutes ?? 0) })
+                : t('reviewText60')
             }
           />
         </div>
@@ -591,46 +592,43 @@ export function ProjectReviewPage() {
         {awaitingDecision && settlement.overBudget && (
           <Alert
             tone="err"
-            title="Cảnh báo vượt ngân sách dự án"
+            title={t('reviewText61')}
             action={
               <LinkButton to={approvalPath} variant="secondary" size="sm">
-                Mở yêu cầu phê duyệt
+                {t('reviewText62')}
               </LinkButton>
             }
           >
-            Ngân sách: {settlement.budgetMinutes !== null ? `${formatHoursValue(settlement.budgetMinutes)} giờ` : 'Không giới hạn'} ·
-            Đã sử dụng: {formatHoursValue(settlement.consumedMinutes)} giờ · Đang giữ:{' '}
-            {formatHoursValue(settlement.reservedMinutes)} giờ · Chênh lệch quyết toán:{' '}
-            {formatSignedHours(settlement.deltaMinutes)} giờ · Vượt: {formatHoursValue(settlement.shortfallMinutes)} giờ.
-            Không thể phê duyệt dự án khi đang vượt ngân sách — hãy giảm hoặc xóa bớt bản ghi giờ trước khi duyệt.
+            {t('reviewText63')} {settlement.budgetMinutes !== null ? t('reviewHours', { hours: formatHoursValue(settlement.budgetMinutes) }) : t('reviewText48')} {t('reviewText64')} {formatHoursValue(settlement.consumedMinutes)} {t('reviewText65')}{' '}
+            {formatHoursValue(settlement.reservedMinutes)} {t('reviewText66')}{' '}
+            {formatSignedHours(settlement.deltaMinutes)} {t('reviewText67')} {formatHoursValue(settlement.shortfallMinutes)} {t('reviewText68')}
           </Alert>
         )}
 
         {awaitingDecision && settlement.hasBudget && !settlement.overBudget && (
           <Alert
             tone="ok"
-            title="Trong hạn mức ngân sách"
+            title={t('reviewText69')}
             action={
               <LinkButton to={approvalPath} variant="secondary" size="sm">
-                {approvalRequestId ? 'Phê duyệt / Từ chối dự án' : 'Đi tới phê duyệt'}
+                {approvalRequestId ? t('reviewText70') : t('reviewText71')}
               </LinkButton>
             }
           >
-            Sau quyết toán dự kiến còn lại{' '}
-            <strong>{formatHoursValue(settlement.remainingAfterMinutes ?? 0)} giờ</strong>. Bạn có thể chuyển sang yêu
-            cầu phê duyệt để ra quyết định.
+            {t('reviewText72')}{' '}
+            <strong>{formatHoursValue(settlement.remainingAfterMinutes ?? 0)} {t('reviewText49')}</strong>{t('reviewText73')}
           </Alert>
         )}
       </section>
 
       <Card>
         <CardHeader
-          title="Tổng hợp thời gian toàn dự án"
+          title={t('reviewText74')}
           action={
             <div className="pm-entry-badges">
-              <Badge tone="brand">Tổng hiện tại: {formatMinutes(totals.totalMinutes)}</Badge>
+              <Badge tone="brand">{t('reviewText75')} {formatMinutes(totals.totalMinutes)}</Badge>
               {filtering && review.filteredTotals && (
-                <Badge tone="violet">Theo bộ lọc: {formatMinutes(review.filteredTotals.totalMinutes)}</Badge>
+                <Badge tone="violet">{t('reviewText76')} {formatMinutes(review.filteredTotals.totalMinutes)}</Badge>
               )}
             </div>
           }
@@ -638,10 +636,10 @@ export function ProjectReviewPage() {
         <CardBody>
           <div className="pm-review-totals-grid">
             <div className="pm-review-totals-card">
-              <h3>Theo thành viên</h3>
+              <h3>{t('reviewText1')}</h3>
               {totals.byMember.length === 0 ? (
                 <p className="hint" style={{ margin: 0 }}>
-                  Chưa có dữ liệu.
+                  {t('reviewText77')}
                 </p>
               ) : (
                 <ul className="pm-review-totals-list">
@@ -656,10 +654,10 @@ export function ProjectReviewPage() {
             </div>
 
             <div className="pm-review-totals-card">
-              <h3>Theo công việc</h3>
+              <h3>{t('reviewText2')}</h3>
               {totals.byTask.length === 0 ? (
                 <p className="hint" style={{ margin: 0 }}>
-                  Chưa có dữ liệu.
+                  {t('reviewText77')}
                 </p>
               ) : (
                 <ul className="pm-review-totals-list">
@@ -674,10 +672,10 @@ export function ProjectReviewPage() {
             </div>
 
             <div className="pm-review-totals-card">
-              <h3>Theo tuần</h3>
+              <h3>{t('reviewText3')}</h3>
               {totals.byWeek.length === 0 ? (
                 <p className="hint" style={{ margin: 0 }}>
-                  Chưa có dữ liệu.
+                  {t('reviewText77')}
                 </p>
               ) : (
                 <ul className="pm-review-totals-list">
@@ -701,13 +699,13 @@ export function ProjectReviewPage() {
       <Card>
         <div className="dtx-card__head">
           <h2 className="dtx-card__title" ref={listHeading} tabIndex={-1}>
-            Bản ghi chấm công
+            {t('reviewText78')}
           </h2>
         </div>
-        <div className="pm-toolbar" role="search" aria-label="Lọc và nhóm bản ghi chấm công">
+        <div className="pm-toolbar" role="search" aria-label={t('reviewText79')}>
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Lọc theo thành viên"
+              aria-label={t('reviewText80')}
               items={memberOptions}
               value={memberFilter}
               onValueChange={(next) => changeFilter(setMemberFilter, next ?? '')}
@@ -715,7 +713,7 @@ export function ProjectReviewPage() {
           </div>
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Lọc theo công việc"
+              aria-label={t('reviewText81')}
               items={taskFilterOptions}
               value={taskFilter}
               onValueChange={(next) => changeFilter(setTaskFilter, next ?? '')}
@@ -723,7 +721,7 @@ export function ProjectReviewPage() {
           </div>
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Lọc theo tuần"
+              aria-label={t('reviewText82')}
               items={weekFilterOptions}
               value={weekFilter}
               onValueChange={(next) => changeFilter(setWeekFilter, next ?? '')}
@@ -731,8 +729,8 @@ export function ProjectReviewPage() {
           </div>
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Nhóm bản ghi"
-              items={GROUP_OPTIONS}
+              aria-label={t('reviewText83')}
+              items={groupOptions}
               value={groupBy}
               onValueChange={(next) => setGroupBy((next ?? 'none') as ReviewGroupBy)}
             />
@@ -740,7 +738,7 @@ export function ProjectReviewPage() {
           {hasFilters && (
             <div className="pm-toolbar__actions">
               <Button variant="ghost" onClick={clearFilters}>
-                Xóa bộ lọc
+                {t('reviewText84')}
               </Button>
             </div>
           )}
@@ -748,7 +746,7 @@ export function ProjectReviewPage() {
 
         {groupBy === 'none' ? (
           <DataTable
-            caption="Danh sách bản ghi chấm công dự án"
+            caption={t('reviewText85')}
             loading={loading && entries.length === 0}
             loadingRows={5}
             rows={entries}
@@ -760,14 +758,14 @@ export function ProjectReviewPage() {
                 action={
                   hasFilters ? (
                     <Button variant="secondary" size="sm" onClick={clearFilters}>
-                      Xóa bộ lọc
+                      {t('reviewText84')}
                     </Button>
                   ) : undefined
                 }
               >
                 {hasFilters
-                  ? 'Thử bỏ bớt điều kiện lọc để xem thêm bản ghi.'
-                  : 'Dự án chưa ghi nhận giờ làm việc nào.'}
+                  ? t('reviewText86')
+                  : t('reviewText87')}
               </EmptyState>
             }
             columns={columns}
@@ -780,7 +778,7 @@ export function ProjectReviewPage() {
               action={
                 hasFilters ? (
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Xóa bộ lọc
+                    {t('reviewText84')}
                   </Button>
                 ) : undefined
               }
@@ -794,20 +792,20 @@ export function ProjectReviewPage() {
                   <h3>{groupHeadingLabel(group.key)}</h3>
                   <div className="pm-entry-badges">
                     <Badge size="sm" tone="neutral">
-                      {group.entries.length} bản ghi{multiPage && ' trên trang này'}
+                      {group.entries.length} {t('reviewText88')}{multiPage && t('reviewOnPage')}
                     </Badge>
                     <Badge size="sm" tone="brand">
                       {groupTotalLabel(group.key, group.totalMinutes)}
                     </Badge>
                     {group.deltaMinutes !== 0 && (
                       <Badge size="sm" tone={group.deltaMinutes > 0 ? 'warn' : 'ok'}>
-                        {multiPage ? 'Chênh trên trang này' : 'Chênh'}: {formatSignedMinutes(group.deltaMinutes)}
+                        {multiPage ? t('reviewText90') : t('reviewText91')}: {formatSignedMinutes(group.deltaMinutes)}
                       </Badge>
                     )}
                   </div>
                 </div>
                 <DataTable
-                  caption={`Bản ghi nhóm ${groupHeadingLabel(group.key)}`}
+                  caption={t('reviewGroupCaption', { name: groupHeadingLabel(group.key) })}
                   rows={group.entries}
                   rowKey={(entry) => entry.id}
                   columns={columns}
@@ -824,7 +822,7 @@ export function ProjectReviewPage() {
               hasNext={Boolean(pageInfo.hasNext && pageInfo.nextCursor)}
               loading={loading}
               pageLabel={`Trang ${cursorStack.length + 1}`}
-              summary={`Đang hiển thị ${entries.length} bản ghi trên trang`}
+              summary={t('reviewCount', { count: entries.length })}
               onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
               onNext={() => {
                 const next = pageInfo.nextCursor;
@@ -878,7 +876,7 @@ export function ProjectReviewPage() {
             setDeleting(null);
             handleMutationSuccess(
               'delete',
-              'Đã xóa bản ghi chấm công và cập nhật lại số liệu quyết toán.',
+              t('reviewText92'),
               result,
             );
           }}
@@ -915,6 +913,7 @@ function ReviewEntryDialog({
   onRefresh: () => void;
   onSaved: (message: string, result: ProjectReviewEntryResult) => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const todayDate = today();
@@ -944,10 +943,7 @@ function ReviewEntryDialog({
   // Chữ ký của nội dung người dùng nhập; version/reviewRound không tính để thử lại vẫn cùng một key.
   const addSignature = useRef('');
 
-  const errors: ReviewEntryFormErrors = useMemo(
-    () => validateReviewEntryForm(form, todayDate),
-    [form, todayDate],
-  );
+  const errors: ReviewEntryFormErrors = validateReviewEntryForm(form, todayDate);
 
   const taskOptions = useMemo<SelectOption[]>(() => {
     const items = tasks.map((t) => ({ value: t.id, label: `${t.key} · ${t.title}` }));
@@ -987,7 +983,7 @@ function ReviewEntryDialog({
           idem.key(),
         );
         idem.renew();
-        onSaved('Đã thêm bản ghi chấm công và cập nhật số liệu quyết toán.', result);
+        onSaved(t('reviewText93'), result);
       } else if (entry) {
         const result = await resource.updateProjectReviewEntry(project.id, entry.id, {
           reviewRound,
@@ -998,7 +994,7 @@ function ReviewEntryDialog({
           note: form.note.trim(),
           billable: form.billable,
         });
-        onSaved('Đã cập nhật bản ghi chấm công và làm mới quyết toán.', result);
+        onSaved(t('reviewText94'), result);
       }
     } catch (failure) {
       idem.onError(failure);
@@ -1015,36 +1011,36 @@ function ReviewEntryDialog({
       onOpenChange={(next) => {
         if (!next && !busy) onClose();
       }}
-      title={mode === 'add' ? 'Thêm bản ghi chấm công' : 'Điều chỉnh bản ghi chấm công'}
-      description="Nhập giờ theo bội số 0,25 (tối đa 24 giờ/ngày). Không chọn ngày trong tương lai."
+      title={mode === 'add' ? t('reviewText95') : t('reviewText96')}
+      description={t('reviewText97')}
     >
       <form
         noValidate
         className="pm-dialog-form"
-        aria-label={mode === 'add' ? 'Thêm bản ghi chấm công' : 'Điều chỉnh bản ghi chấm công'}
+        aria-label={mode === 'add' ? t('reviewText95') : t('reviewText96')}
         onSubmit={(e) => void submit(e)}
       >
         {Boolean(submitError) &&
           (isStaleReviewError(submitError) ? (
             <Alert
               tone="err"
-              title="Dữ liệu đã thay đổi"
+              title={t('reviewText98')}
               action={
                 <Button type="button" variant="secondary" size="sm" onClick={onRefresh}>
-                  Tải lại dữ liệu
+                  {t('reviewText99')}
                 </Button>
               }
             >
-              {errorMessage(submitError)} Vui lòng tải lại để cập nhật phiên bản và vòng duyệt mới nhất.
+              {errorMessage(submitError)} {t('reviewText100')}
             </Alert>
           ) : (
             <Alert tone="err">{errorMessage(submitError)}</Alert>
           ))}
 
-        <Field label="Công việc *" error={submitted ? errors.taskId : undefined}>
+        <Field label={t('reviewText101')} error={submitted ? errors.taskId : undefined}>
           <Select
-            aria-label="Công việc"
-            placeholder="Chọn công việc"
+            aria-label={t('reviewText17')}
+            placeholder={t('reviewText102')}
             items={taskOptions}
             value={form.taskId || null}
             onValueChange={(next) => setForm((c) => ({ ...c, taskId: next ?? '' }))}
@@ -1053,15 +1049,15 @@ function ReviewEntryDialog({
         {tasksCursor && (
           <div>
             <Button type="button" variant="ghost" size="sm" disabled={tasksLoading} onClick={onLoadMoreTasks}>
-              {tasksLoading ? 'Đang tải công việc…' : 'Tải thêm công việc'}
+              {tasksLoading ? t('reviewText103') : t('reviewText104')}
             </Button>
           </div>
         )}
 
         <div className="pm-form-grid">
-          <Field label="Ngày làm việc *" error={submitted ? errors.workDate : undefined}>
+          <Field label={t('reviewText105')} error={submitted ? errors.workDate : undefined}>
             <DatePicker
-              aria-label="Ngày làm việc"
+              aria-label={t('reviewText106')}
               value={form.workDate || null}
               max={todayDate}
               onValueChange={(next) => setForm((c) => ({ ...c, workDate: next ?? '' }))}
@@ -1070,28 +1066,28 @@ function ReviewEntryDialog({
           </Field>
 
           <Field
-            label="Số giờ *"
-            description="Bước 0,25 giờ (tối đa 24 giờ)"
+            label={t('reviewText107')}
+            description={t('reviewText108')}
             error={submitted ? errors.hours : undefined}
           >
             <Input
-              aria-label="Số giờ"
+              aria-label={t('reviewText109')}
               type="number"
               min={0.25}
               max={24}
               step={0.25}
-              placeholder="Ví dụ: 1.5"
+              placeholder={t('reviewText110')}
               value={form.hours}
               onChange={(e) => setForm((c) => ({ ...c, hours: e.target.value }))}
             />
           </Field>
         </div>
 
-        <Field label="Ghi chú" error={submitted ? errors.note : undefined}>
+        <Field label={t('reviewText111')} error={submitted ? errors.note : undefined}>
           <Input
-            aria-label="Ghi chú"
+            aria-label={t('reviewText111')}
             maxLength={500}
-            placeholder="Lý do điều chỉnh hoặc mô tả công việc…"
+            placeholder={t('reviewText112')}
             value={form.note}
             onChange={(e) => setForm((c) => ({ ...c, note: e.target.value }))}
           />
@@ -1103,15 +1099,15 @@ function ReviewEntryDialog({
             checked={form.billable}
             onChange={(e) => setForm((c) => ({ ...c, billable: e.target.checked }))}
           />
-          <span>Tính phí</span>
+          <span>{t('reviewText29')}</span>
         </label>
 
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            Hủy
+            {t('reviewText113')}
           </Button>
           <Button type="submit" size="sm" disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu bản ghi'}
+            {busy ? t('reviewText114') : t('reviewText115')}
           </Button>
         </div>
       </form>
@@ -1138,6 +1134,7 @@ function DeleteReviewEntryDialog({
   onRefresh: () => void;
   onDeleted: (result: ProjectReviewEntryResult) => void;
 }) {
+  const { t } = useTranslation('projects');
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [busy, setBusy] = useState(false);
@@ -1171,15 +1168,15 @@ function DeleteReviewEntryDialog({
       onOpenChange={(next) => {
         if (!next && !busy) onClose();
       }}
-      title="Xóa bản ghi chấm công"
-      description="Bản ghi sẽ được đánh dấu xóa và cập nhật chênh lệch quyết toán ngân sách."
+      title={t('reviewText116')}
+      description={t('reviewText117')}
       footer={
         <>
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            Hủy
+            {t('reviewText113')}
           </Button>
           <Button variant="danger" size="sm" disabled={busy} onClick={() => void confirmDelete()}>
-            {busy ? 'Đang xóa…' : 'Xác nhận xóa'}
+            {busy ? t('reviewText118') : t('reviewText119')}
           </Button>
         </>
       }
@@ -1189,28 +1186,28 @@ function DeleteReviewEntryDialog({
           (isStaleReviewError(error) ? (
             <Alert
               tone="err"
-              title="Dữ liệu đã thay đổi"
+              title={t('reviewText98')}
               action={
                 <Button type="button" variant="secondary" size="sm" onClick={onRefresh}>
-                  Tải lại dữ liệu
+                  {t('reviewText99')}
                 </Button>
               }
             >
-              {errorMessage(error)} Vui lòng tải lại để cập nhật phiên bản và vòng duyệt mới nhất.
+              {errorMessage(error)} {t('reviewText100')}
             </Alert>
           ) : (
             <Alert tone="err">{errorMessage(error)}</Alert>
           ))}
         <p style={{ margin: 0 }}>
-          Thành viên: <strong>{ownerName}</strong>
+          {t('reviewText120')} <strong>{ownerName}</strong>
         </p>
         <p style={{ margin: 0 }}>
-          Công việc: <strong>{taskName}</strong> · Ngày: <strong>{formatDate(entry.workDate)}</strong> · Thời lượng:{' '}
+          {t('reviewText121')} <strong>{taskName}</strong> {t('reviewText122')} <strong>{formatDate(entry.workDate)}</strong> {t('reviewText123')}{' '}
           <strong>{formatMinutes(entry.durationMinutes)}</strong>
         </p>
         {approvedMinutes > 0 && (
           <Alert tone="warn">
-            Bản ghi này đã từng duyệt {formatMinutes(approvedMinutes)}. Khi xóa, chênh lệch quyết toán sẽ hoàn lại{' '}
+            {t('reviewText124')} {formatMinutes(approvedMinutes)}{t('reviewText125')}{' '}
             {formatMinutes(approvedMinutes)}.
           </Alert>
         )}

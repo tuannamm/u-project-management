@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { activityApi } from '../../../api/activityApi';
 import { dashboardApi } from '../../../api/dashboardApi';
 import { Avatar } from '../../../components/kit/Avatar';
@@ -14,6 +15,7 @@ import { useUserNames } from '../../../hooks/useUserNames';
 import { formatDate } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { activityTargetLink, describeActivity, typeLabel } from '../../activities/activityQuery';
+import { activityDetailLabel } from '../../activities/activityDetail';
 import { resolveActivityActor } from '../../resource/project/activityFormat';
 import { ChartFrame, ChartViewToggle } from '../ChartFrame';
 import { WidgetCard } from '../WidgetCard';
@@ -25,6 +27,7 @@ const ADMIN_SCOPES = ['admin'] as const;
 const enc = encodeURIComponent;
 
 function UsersSummaryWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getAdmin(['users']), [dashboard]);
@@ -41,17 +44,17 @@ function UsersSummaryWidget({ refreshNonce }: { refreshNonce: number }) {
     () =>
       users
         ? [
-            { value: users.active, color: 'var(--dtx-tone-ok-solid)', label: 'Đang hoạt động' },
-            { value: users.disabled, color: 'var(--dtx-tone-err-solid)', label: 'Bị khóa' },
+            { value: users.active, color: 'var(--dtx-tone-ok-solid)', label: t('active') },
+            { value: users.disabled, color: 'var(--dtx-tone-err-solid)', label: t('disabled') },
           ]
         : [],
-    [users],
+    [users, t],
   );
 
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Người dùng hệ thống"
+      title={t('systemUsers')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -60,25 +63,25 @@ function UsersSummaryWidget({ refreshNonce }: { refreshNonce: number }) {
       onRetry={retry}
       action={
         <Link className="pm-widget__link" to="/user-management/users">
-          Quản lý người dùng
+          {t('manageUsers')}
         </Link>
       }
-      skeleton={<SkeletonText lines={3} label="Đang tải thống kê người dùng" />}
+      skeleton={<SkeletonText lines={3} label={t('loadingUsers')} />}
     >
       {users && (
         <div className="pm-widget__stack">
           <div className="pm-stat-head">
             <span className="pm-stat-head__value dtx-num">{total}</span>
-            <span className="pm-stat-head__label">tài khoản</span>
+            <span className="pm-stat-head__label">{t('accounts')}</span>
           </div>
           <CategoryBar segments={segments} legend />
           <dl className="pm-stat-grid pm-stat-grid--2">
             <div className="pm-stat-cell">
-              <dt>Đang hoạt động</dt>
+              <dt>{t('active')}</dt>
               <dd className="dtx-num">{users.active}</dd>
             </div>
             <div className="pm-stat-cell">
-              <dt>Bị khóa</dt>
+              <dt>{t('disabled')}</dt>
               <dd className="dtx-num">{users.disabled}</dd>
             </div>
           </dl>
@@ -89,6 +92,7 @@ function UsersSummaryWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function ActivityByDayWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const load = useCallback(() => dashboard.getAdmin(['activityByDay']), [dashboard]);
@@ -104,26 +108,23 @@ function ActivityByDayWidget({ refreshNonce }: { refreshNonce: number }) {
     () => (days ?? []).reduce((sum, item) => sum + item.count, 0),
     [days],
   );
-  const labels = useMemo(() => (days ?? []).map((item) => formatShortDay(item.day)), [days]);
+  const labels = (days ?? []).map((item) => formatShortDay(item.day));
   const series = useMemo(
     () => [
       {
-        name: 'Hoạt động',
+        name: t('activity'),
         color: 'var(--dtx-primary)',
         data: (days ?? []).map((item) => item.count),
       },
     ],
-    [days],
+    [days, t],
   );
-  const tableRows = useMemo(
-    () => (days ?? []).map((item) => [formatDate(item.day), item.count]),
-    [days],
-  );
+  const tableRows = (days ?? []).map((item) => [formatDate(item.day), item.count]);
 
   return (
     <WidgetCard
       containerRef={containerRef}
-      title="Số hoạt động theo ngày (30 ngày)"
+      title={t('activity30')}
       asOf={data?.asOf}
       loading={loading}
       refetching={refetching}
@@ -142,20 +143,20 @@ function ActivityByDayWidget({ refreshNonce }: { refreshNonce: number }) {
         <div className="pm-widget__stack">
           <div className="pm-stat-head">
             <span className="pm-stat-head__value dtx-num">{totalCount}</span>
-            <span className="pm-stat-head__label">hoạt động trong 30 ngày</span>
+            <span className="pm-stat-head__label">{t('activity30Count')}</span>
           </div>
           <ChartFrame
             showTable={showTable}
-            tableCaption="Số hoạt động theo ngày trong 30 ngày gần nhất"
-            columns={['Ngày', 'Số hoạt động']}
+            tableCaption={t('activity30Table')}
+            columns={[t('day'), t('activityCount')]}
             rows={tableRows}
           >
             <AreaChart
               labels={labels}
               series={series}
               height={190}
-              label="Số hoạt động theo ngày"
-              description="Số lượng hoạt động hệ thống mỗi ngày trong 30 ngày gần nhất"
+              label={t('dailyActivity')}
+              description={t('dailyActivityDescription')}
             />
           </ChartFrame>
         </div>
@@ -165,6 +166,7 @@ function ActivityByDayWidget({ refreshNonce }: { refreshNonce: number }) {
 }
 
 function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
+  const { t } = useTranslation('dashboard');
   const { api, can } = usePermissions();
   const activity = useMemo(() => activityApi(api), [api]);
   const canReadActivities = can('activities:read') || can('activities:read-all');
@@ -191,7 +193,7 @@ function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
     <WidgetCard
       containerRef={containerRef}
       className="pm-widget--wide"
-      title="Hoạt động gần đây"
+      title={t('recentActivity')}
       loading={loading}
       refetching={refetching}
       hasData={!canReadActivities || Boolean(data)}
@@ -200,23 +202,23 @@ function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
       action={
         canReadActivities && (
           <Link className="pm-widget__link" to="/activities">
-            Xem tất cả
+            {t('viewAll')}
           </Link>
         )
       }
-      skeleton={<SkeletonText lines={5} label="Đang tải hoạt động gần đây" />}
+      skeleton={<SkeletonText lines={5} label={t('loadingActivity')} />}
     >
       {!canReadActivities ? (
         <EmptyState
           size="sm"
           icon={<IconActivity />}
-          title="Cần quyền activities:read hoặc activities:read-all để xem nhật ký hoạt động"
+          title={t('activityPermission')}
         >
-          Tài khoản của bạn hiện chỉ có quyền xem thống kê người dùng.
+          {t('usersOnly')}
         </EmptyState>
       ) : data && data.items.length === 0 ? (
-        <EmptyState size="sm" icon={<IconActivity />} title="Chưa có hoạt động nào">
-          Các thay đổi mới trên hệ thống sẽ hiển thị tại đây.
+        <EmptyState size="sm" icon={<IconActivity />} title={t('noActivity')}>
+          {t('activityAppears')}
         </EmptyState>
       ) : (
         data && (
@@ -224,7 +226,7 @@ function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
             {data.items.map((entry) => {
               const actor = resolveActivityActor(entry.actor, nameOf);
               const link = activityTargetLink(entry, canReadAllTimesheets);
-              const label = entry.target?.label || entry.target?.id;
+              const label = activityDetailLabel(entry) || entry.target?.id;
               return (
                 <li key={entry.id} className="pm-activity-item">
                   <Avatar size="sm" shape="circle" name={actor} title="" />

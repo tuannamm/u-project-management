@@ -1,0 +1,22 @@
+{
+  "redirecting": "Đang chuyển tới trang đăng nhập…",
+  "serverDownTitle": "Không kết nối được máy chủ đăng nhập",
+  "serverDownBody": "Vui lòng kiểm tra Keycloak đang chạy rồi thử lại.",
+  "retry": "Thử lại",
+  "permLoading": "Đang tải quyền…",
+  "permError": "Không tải được quyền. Vui lòng thử lại.",
+  "callbackError": "Không hoàn tất được đăng nhập. Vui lòng tải lại trang.",
+  "callbackLoading": "Đang đăng nhập…",
+  "forbiddenTitle": "Không có quyền truy cập",
+  "forbiddenBody": "Tài khoản của bạn chưa được cấp quyền cho nội dung này.",
+  "toDashboard": "Về trang chính",
+  "notFound": "Không tìm thấy trang",
+  "toHome": "Về trang chủ",
+  "pagerLabel": "Phân trang",
+  "prev": "Trước",
+  "next": "Sau",
+  "pagerInfo": "Trang {{page}} / {{pages}} · {{total}} mục",
+  "confirmGroup": "Xác nhận",
+  "no": "Không",
+  "anonymous": "Người dùng"
+}

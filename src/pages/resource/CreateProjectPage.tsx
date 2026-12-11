@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
 import { resourceApi } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -30,6 +31,7 @@ const INITIAL_FORM: CreateProjectFormState = {
 
 /** Tạo dự án (projects:create). Mã dự án viết hoa, không đổi được sau khi tạo. */
 export function CreateProjectPage() {
+  const { t } = useTranslation('projects');
   const { api, can } = usePermissions();
   const meId = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -43,7 +45,7 @@ export function CreateProjectPage() {
   const [typesVersion, setTypesVersion] = useState(0);
   const [noTypes, setNoTypes] = useState(false);
 
-  const errors = useMemo(() => validateCreateProject(form), [form]);
+  const errors = validateCreateProject(form);
   const isSeniorManager = can('approvals:decide');
   const excludedManagers = useMemo(() => (isSeniorManager && meId ? [meId] : []), [isSeniorManager, meId]);
 
@@ -98,11 +100,11 @@ export function CreateProjectPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Tạo dự án</h1>
-          <p className="hint">Thiết lập thông tin chung, người quản lý và ngân sách giờ ban đầu cho dự án mới.</p>
+          <h1>{t('create')}</h1>
+          <p className="hint">{t('createDescription')}</p>
         </div>
         <LinkButton to="/projects" variant="secondary">
-          Quay lại danh sách
+          {t('backToList')}
         </LinkButton>
       </div>
 
@@ -110,32 +112,32 @@ export function CreateProjectPage() {
         <CardBody>
           <form noValidate className="pm-form" onSubmit={submit}>
             {error && (
-              <Alert tone="err" title="Không tạo được dự án">
+              <Alert tone="err" title={t('createError')}>
                 {error}
               </Alert>
             )}
 
             <div className="pm-form-grid">
               <Field
-                label="Mã dự án *"
-                description="2–10 ký tự chữ/số, bắt đầu bằng chữ cái (ví dụ DXPM). Tự động viết hoa và không đổi được sau khi tạo."
+                label={t('keyRequired')}
+                description={t('keyHelp')}
                 error={fieldError('key')}
               >
                 <Input
                   required
                   maxLength={10}
-                  placeholder="Ví dụ: DXPM"
+                  placeholder={t('keyExample')}
                   value={form.key}
                   onChange={(e) => update('key', e.target.value)}
                   onBlur={() => touch('key')}
                 />
               </Field>
 
-              <Field label="Tên dự án *" error={fieldError('name')}>
+              <Field label={t('nameRequired')} error={fieldError('name')}>
                 <Input
                   required
                   maxLength={100}
-                  placeholder="Nhập tên dự án"
+                  placeholder={t('enterName')}
                   value={form.name}
                   onChange={(e) => update('name', e.target.value)}
                   onBlur={() => touch('name')}
@@ -156,11 +158,11 @@ export function CreateProjectPage() {
               }}
             />
 
-            <Field label="Mô tả" error={fieldError('description')}>
+            <Field label={t('descriptionLabel')} error={fieldError('description')}>
               <Textarea
                 rows={3}
                 maxLength={2000}
-                placeholder="Mục tiêu và phạm vi của dự án…"
+                placeholder={t('descriptionPlaceholder')}
                 value={form.description}
                 onChange={(e) => update('description', e.target.value)}
                 onBlur={() => touch('description')}
@@ -168,13 +170,11 @@ export function CreateProjectPage() {
             </Field>
 
             <UserPicker
-              label="Quản lý dự án"
+              label={t('projectManager')}
               required
               exclude={excludedManagers}
               description={
-                isSeniorManager
-                  ? 'Quản lý cấp cao không thể đảm nhận vai trò quản lý dự án.'
-                  : 'Chọn người chịu trách nhiệm điều phối dự án.'
+                t(isSeniorManager ? 'seniorManagerHint' : 'managerHint')
               }
               error={fieldError('managerId')}
               onChange={(user) => {
@@ -184,9 +184,9 @@ export function CreateProjectPage() {
             />
 
             <div className="pm-form-grid">
-              <Field label="Ngày bắt đầu" error={fieldError('startDate')}>
+              <Field label={t('startDate')} error={fieldError('startDate')}>
                 <DatePicker
-                  aria-label="Ngày bắt đầu"
+                  aria-label={t('startDate')}
                   value={form.startDate || null}
                   onValueChange={(next) => {
                     touch('startDate');
@@ -195,9 +195,9 @@ export function CreateProjectPage() {
                 />
               </Field>
 
-              <Field label="Ngày kết thúc" error={fieldError('endDate')}>
+              <Field label={t('endDate')} error={fieldError('endDate')}>
                 <DatePicker
-                  aria-label="Ngày kết thúc"
+                  aria-label={t('endDate')}
                   value={form.endDate || null}
                   min={form.startDate || undefined}
                   onValueChange={(next) => {
@@ -209,8 +209,8 @@ export function CreateProjectPage() {
             </div>
 
             <Field
-              label="Ngân sách giờ (tùy chọn)"
-              description="Số giờ tối đa cho dự án, bội số của 0,25 (ví dụ 120 hoặc 40.5). Không thể chỉnh sửa sau khi tạo."
+              label={t('optionalBudget')}
+              description={t('budgetHelp')}
               error={fieldError('budgetHours')}
             >
               <Input
@@ -218,7 +218,7 @@ export function CreateProjectPage() {
                 step="0.25"
                 min="0.25"
                 max="1000000"
-                placeholder="Để trống nếu không giới hạn"
+                placeholder={t('unlimitedPlaceholder')}
                 value={form.budgetHours}
                 onChange={(e) => update('budgetHours', e.target.value)}
                 onBlur={() => touch('budgetHours')}
@@ -227,10 +227,10 @@ export function CreateProjectPage() {
 
             <div className="pm-form-actions">
               <Button type="submit" disabled={busy || noTypes}>
-                {busy ? 'Đang tạo…' : 'Tạo dự án'}
+                {t(busy ? 'creating' : 'create')}
               </Button>
               <LinkButton to="/projects" variant="secondary">
-                Hủy
+                {t('cancel')}
               </LinkButton>
             </div>
           </form>

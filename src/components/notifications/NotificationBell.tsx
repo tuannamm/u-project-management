@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { notificationApi, type NotificationRecord } from '../../api/notificationApi';
@@ -6,13 +7,6 @@ import { useNotifications } from '../../realtime/NotificationsProvider';
 import { Notification } from '../kit/Notification';
 import { formatNotificationBody, formatNotificationTitle } from './notificationLabels';
 import './notifications.css';
-
-const T = {
-  label: 'Thông báo',
-  unread: (n: number) => `Bạn có ${n} thông báo chưa đọc`,
-  error: 'Không tải hoặc cập nhật được thông báo.',
-  all: 'Xem tất cả',
-};
 
 export function notificationPath(item: NotificationRecord): string {
   const link = item.link;
@@ -28,6 +22,8 @@ export function notificationPath(item: NotificationRecord): string {
 }
 
 export function NotificationBell() {
+  const { t } = useTranslation('notifications');
+  const T = { label: t('title'), unread: (count: number) => t('announcement', { count }), error: t('bellError'), all: t('viewAll') };
   const { api } = usePermissions();
   const service = useMemo(() => notificationApi(api), [api]);
   const { count, revision, refresh } = useNotifications();

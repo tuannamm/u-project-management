@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { notificationApi } from '../../api/notificationApi';
@@ -16,24 +17,15 @@ import { usePermissions } from '../../permissions/PermissionsProvider';
 import { useNotifications } from '../../realtime/NotificationsProvider';
 import { ConfirmDialog } from '../user-management/ConfirmDialog';
 
-const T = {
-  title: 'Thông báo',
-  intro: 'Các cập nhật mới về dự án, công việc và phê duyệt.',
-  markAll: 'Đánh dấu tất cả đã đọc',
-  filter: 'Lọc thông báo',
-  filters: [{ value: 'all', label: 'Tất cả' }, { value: 'unread', label: 'Chưa đọc' }, { value: 'read', label: 'Đã đọc' }],
-  deleteAll: 'Xóa tất cả',
-  deleteAllTitle: 'Xóa tất cả thông báo?',
-  deleteAllText: 'Không thể khôi phục thông báo đã xóa.',
-  deleteOne: (title: string) => `Xóa thông báo ${title}`,
-  error: 'Không thể tải hoặc cập nhật thông báo',
-  retry: 'Thử lại',
-  empty: 'Không có thông báo phù hợp',
-  emptyText: 'Thông báo mới sẽ hiện ở đây.',
-  unread: 'Chưa đọc: ',
-};
-
 export function NotificationsPage() {
+  const { t } = useTranslation('notifications');
+  const T = {
+    title: t('title'), intro: t('intro'), markAll: t('markAll'), filter: t('filter'),
+    filters: [{ value: 'all', label: t('all') }, { value: 'unread', label: t('unread') }, { value: 'read', label: t('read') }],
+    deleteAll: t('deleteAll'), deleteAllTitle: t('deleteAllTitle'), deleteAllText: t('deleteAllText'),
+    deleteOne: (title: string) => t('deleteOne', { title }), error: t('error'), retry: t('retry'),
+    empty: t('empty'), emptyText: t('emptyText'), unread: t('unreadPrefix'),
+  };
   const { api } = usePermissions();
   const service = useMemo(() => notificationApi(api), [api]);
   const { revision, refresh } = useNotifications();

@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 /** Phần của problem+json (RFC 9457) mà UI dùng. */
 interface Problem {
   code?: string;
@@ -107,7 +109,7 @@ export function createApiClient({
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     } catch {
-      throw new ApiError({ status: 0, detail: 'Không kết nối được máy chủ' });
+      throw new ApiError({ status: 0, detail: i18n.t('errors:network') });
     }
   }
 

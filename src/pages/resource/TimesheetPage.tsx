@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -19,49 +20,49 @@ import { usePickerPages } from './timesheet/usePickerPages';
 import './project/resource-pages.css';
 import './timesheet/timesheet.css';
 
-const T = {
-  title: 'Chấm công của tôi',
-  intro: 'Ghi giờ theo công việc và tuần. Quản lý dự án gửi bảng công để duyệt.',
-  project: 'Dự án',
-  chooseProject: 'Chọn dự án',
-  searchProject: 'Tìm dự án…',
-  loadMoreProjects: 'Tải thêm dự án',
-  prevWeek: 'Tuần trước',
-  nextWeek: 'Tuần sau',
-  thisWeek: 'Tuần này',
-  week: 'Tuần đang xem',
-  pickTitle: 'Chọn dự án để xem bảng công',
-  pickText: 'Chọn một dự án ở trên, sau đó nhập số giờ vào ô của từng công việc theo ngày.',
-  noProjectTitle: 'Bạn chưa có dự án nào',
-  noProjectText: 'Khi được thêm vào dự án, bạn có thể chấm công tại đây.',
-  noTaskTitle: 'Chưa có công việc trong dự án',
-  noTaskText: 'Hãy nhờ quản lý dự án tạo công việc, sau đó quay lại ghi giờ.',
-  loading: 'Đang tải…',
-  loadingTasks: 'Đang tải công việc…',
-  retry: 'Thử lại',
-  loadError: 'Không tải được dữ liệu',
-  saveError: 'Chưa lưu được',
-  invalidHours: 'Giờ phải từ 0,25 đến 24 và là bội số của 0,25.',
-  approvalLink: 'Xem yêu cầu duyệt',
-  rejected: 'Lý do từ chối: ',
-  membersOnly: 'Chỉ thành viên dự án được ghi giờ của mình.',
-  help: 'Nhập giờ theo bước 0,25. Ô có nhiều bản ghi hoặc đã được duyệt chỉ hiển thị tổng.',
-  caption: 'Giờ công theo công việc và ngày',
-  task: 'Công việc',
-  total: 'Tổng',
-  dayTotal: 'Tổng ngày',
-  weekTotal: 'Tổng tuần',
-  loadMoreTasks: 'Tải thêm công việc',
-  approved: 'Đã duyệt',
-  smOnly: 'Chỉ quản lý cấp cao sửa',
-  hours: 'Giờ',
-  hoursLabel: (key: string, date: string) => `${key}, ${date}, giờ`,
-  multiTitle: 'Ô có nhiều bản ghi',
-  saveEntry: 'Lưu bản ghi',
-};
-
 export const isEditableWeek = (status: string): boolean => status !== 'submitted';
 export function TimesheetPage() {
+  const { t } = useTranslation('timesheets');
+  const T = {
+    title: t('title'),
+    intro: t('intro'),
+    project: t('project'),
+    chooseProject: t('chooseProject'),
+    searchProject: t('searchProject'),
+    loadMoreProjects: t('loadMoreProjects'),
+    prevWeek: t('prevWeek'),
+    nextWeek: t('nextWeek'),
+    thisWeek: t('thisWeek'),
+    week: t('week'),
+    pickTitle: t('pickTitle'),
+    pickText: t('pickText'),
+    noProjectTitle: t('noProjectTitle'),
+    noProjectText: t('noProjectText'),
+    noTaskTitle: t('noTaskTitle'),
+    noTaskText: t('noTaskText'),
+    loading: t('loading'),
+    loadingTasks: t('loadingTasks'),
+    retry: t('retry'),
+    loadError: t('loadError'),
+    saveError: t('saveError'),
+    invalidHours: t('invalidHours'),
+    approvalLink: t('approvalLink'),
+    rejected: t('rejected'),
+    membersOnly: t('membersOnly'),
+    help: t('help'),
+    caption: t('caption'),
+    task: t('task'),
+    total: t('total'),
+    dayTotal: t('dayTotal'),
+    weekTotal: t('weekTotal'),
+    loadMoreTasks: t('loadMoreTasks'),
+    approved: t('approved'),
+    smOnly: t('smOnly'),
+    hours: t('hours'),
+    multiTitle: t('multiTitle'),
+    saveEntry: t('saveEntry'),
+    hoursLabel: (key: string, date: string) => t('hoursLabel', { key, date }),
+  };
   const { api } = usePermissions();
   const me = useMeId();
   const resource = useMemo(() => resourceApi(api), [api]);

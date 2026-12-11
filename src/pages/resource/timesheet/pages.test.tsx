@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/apiClient';
 import * as week from '../../../lib/week';
 import { fakeApi, renderWithAccess } from '../../../testUtils';
 import { resourceRoutes } from '../routes';
+import i18n from '../../../i18n';
 
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 const pageInfo = { limit: 100, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null };
@@ -37,6 +38,15 @@ async function pickProject() {
 
 beforeEach(() => { jest.spyOn(week, 'today').mockReturnValue('2026-03-11'); });
 afterEach(() => jest.restoreAllMocks());
+
+test('switches timesheet labels and dates when language changes', async () => {
+  setup('/timesheet', [], memberHandlers());
+  await pickProject();
+  await screen.findByLabelText('PM-1, 09/03/2026, giờ');
+  await act(async () => { await i18n.changeLanguage('en'); });
+  expect(screen.getByRole('heading', { name: 'My timesheet' })).toBeInTheDocument();
+  expect(screen.getByLabelText('PM-1, 03/09/2026, hours')).toBeInTheDocument();
+});
 
 test('member logs quarter hours, future days are disabled, and approval is read only', async () => {
   const fake = setup('/timesheet', [], memberHandlers());

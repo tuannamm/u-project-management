@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type Keycloak from 'keycloak-js';
+import i18n from '../i18n';
 import { clearReturnTo, saveReturnTo } from './returnTo';
 
 /**
@@ -95,7 +96,7 @@ export function AuthProvider({ keycloak, children, location = window.location }:
   const redirectToLogin = useCallback(() => {
     // Nhớ trang đang xem để quay lại sau khi đăng nhập (chưa kể /callback).
     if (location.pathname !== '/callback') saveReturnTo(location.pathname + location.search);
-    void keycloak.login({ redirectUri: callbackUrl });
+    void keycloak.login({ redirectUri: callbackUrl, locale: i18n.language });
   }, [keycloak, location, callbackUrl]);
 
   useEffect(() => {
@@ -111,6 +112,7 @@ export function AuthProvider({ keycloak, children, location = window.location }:
 
     // StrictMode chạy effect hai lần ở môi trường dev, nhưng Keycloak chỉ được init một lần.
     const initialized = (initialization.current ??= keycloak.init({
+      locale: i18n.language,
       onLoad: 'login-required', // chưa có phiên thì chuyển thẳng sang trang đăng nhập
       pkceMethod: 'S256',
       checkLoginIframe: false,

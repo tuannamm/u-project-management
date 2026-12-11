@@ -1,3 +1,6 @@
+import { formatPersonName } from '../../i18n/format';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { authorizationApi } from '../../api/authorizationApi';
@@ -30,10 +33,11 @@ const PAGE_SIZE = 10;
 
 type RoleMap = Record<string, string | undefined>;
 
-const fullName = (user: UserAccount) => [user.lastName, user.firstName].filter(Boolean).join(' ');
+const fullName = (user: UserAccount) => formatPersonName(user);
 
 /** Danh sách user (users:read): tìm kiếm, phân trang, role của từng dòng. */
 export function UsersPage() {
+  useTranslation('users');
   const { api, can } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
   const authz = useMemo(() => authorizationApi(api), [api]);
@@ -113,29 +117,29 @@ export function UsersPage() {
     search || offset > 0 || status !== 'all' ? (
       <EmptyState
         icon={<IconSearch />}
-        title="Không tìm thấy người dùng phù hợp"
+        title={i18n.t('users:text100')}
         action={
           <Button variant="secondary" size="sm" onClick={clearSearch}>
-            {search || status !== 'all' ? 'Xóa bộ lọc' : 'Về trang đầu'}
+            {search || status !== 'all' ? i18n.t('users:text56') : i18n.t('users:text101')}
           </Button>
         }
       >
-        Thử từ khóa khác hoặc xem lại danh sách từ đầu.
+        {i18n.t('users:text102')}
       </EmptyState>
     ) : (
       <EmptyState
         icon={<IconUser />}
-        title="Chưa có người dùng nào"
+        title={i18n.t('users:text103')}
         action={
           <Can permission="users:write">
             <LinkButton to="/user-management/users/new" size="sm">
               <IconPlus aria-hidden="true" />
-              Thêm người dùng đầu tiên
+              {i18n.t('users:text104')}
             </LinkButton>
           </Can>
         }
       >
-        Tài khoản mới sẽ hiển thị tại đây.
+        {i18n.t('users:text105')}
       </EmptyState>
     );
 
@@ -145,8 +149,8 @@ export function UsersPage() {
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
           <Input
-            aria-label="Tìm người dùng"
-            placeholder="Tên đăng nhập, email…"
+            aria-label={i18n.t('users:text106')}
+            placeholder={i18n.t('users:text107')}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -163,11 +167,11 @@ export function UsersPage() {
         />
         <div className="pm-toolbar__actions">
           <Button type="submit" variant="secondary">
-            Tìm kiếm
+            {i18n.t('users:text108')}
           </Button>
           {(search || draft || status !== 'all') && (
             <Button variant="ghost" onClick={clearSearch}>
-              Xóa bộ lọc
+              {i18n.t('users:text56')}
             </Button>
           )}
         </div>
@@ -183,10 +187,10 @@ export function UsersPage() {
         <div className="pm-alert-wrap">
           <Alert
             tone="err"
-            title="Không tải được danh sách người dùng"
+            title={i18n.t('users:text109')}
             action={
               <Button variant="secondary" size="sm" onClick={reload}>
-                Thử lại
+                {i18n.t('users:text6')}
               </Button>
             }
           >
@@ -197,7 +201,7 @@ export function UsersPage() {
 
       {!error && (
         <DataTable
-          caption="Danh sách người dùng"
+          caption={i18n.t('users:text110')}
           loading={loading}
           rows={users}
           rowKey={(user) => user.userId}
@@ -205,7 +209,7 @@ export function UsersPage() {
           columns={[
             {
               key: 'username',
-              header: 'Tên đăng nhập',
+              header: i18n.t('users:text9'),
               render: (user) => (
                 <span className="pm-user-cell">
                   <Avatar size="sm" shape="circle" name={fullName(user) || user.username} title="" />
@@ -218,11 +222,11 @@ export function UsersPage() {
             },
             { key: 'email', header: 'Email', render: (user) => user.email || '—' },
             ...(canReadRoles
-              ? [{ key: 'role', header: 'Vai trò', render: (user: UserAccount) => roles[user.userId] ?? '—' }]
+              ? [{ key: 'role', header: i18n.t('users:text12'), render: (user: UserAccount) => roles[user.userId] ?? '—' }]
               : []),
             {
               key: 'status',
-              header: 'Trạng thái',
+              header: i18n.t('users:text111'),
               render: (user) => (
                 <StatusBadge tone={user.enabled ? 'success' : 'danger'} dot>
                   {user.enabled ? T.active : T.inactive}
@@ -263,8 +267,8 @@ export function UsersPage() {
             hasPrev={offset > 0}
             hasNext={users.length >= PAGE_SIZE}
             loading={loading}
-            pageLabel={`Trang ${offset / PAGE_SIZE + 1}`}
-            summary={`Đang hiển thị ${users.length} người dùng`}
+            pageLabel={i18n.t('users:pageN', { page: offset / PAGE_SIZE + 1 })}
+            summary={i18n.t('users:showingUsers', { count: users.length })}
             onPrev={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             onNext={() => setOffset(offset + PAGE_SIZE)}
           />

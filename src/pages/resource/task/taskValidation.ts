@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 export interface TaskFormState {
   title: string;
   description: string;
@@ -20,27 +21,27 @@ export function validateTaskForm(input: TaskFormState): TaskFormErrors {
   const description = input.description.trim();
 
   if (!title) {
-    errors.title = 'Vui lòng nhập tiêu đề công việc.';
+    errors.title = i18n.t('tasks:titleMissing');
   } else if (title.length > 200) {
-    errors.title = 'Tiêu đề tối đa 200 ký tự.';
+    errors.title = i18n.t('tasks:titleTooLong');
   }
 
   if (description.length > 2000) {
-    errors.description = 'Mô tả tối đa 2000 ký tự.';
+    errors.description = i18n.t('tasks:descriptionTooLong');
   }
 
   if (input.estimate.trim() !== '') {
     const minutes = Number(input.estimate);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 100_000) {
-      errors.estimate = 'Ước lượng phải là số nguyên từ 1 đến 100.000 phút.';
+      errors.estimate = i18n.t('tasks:estimateInvalid');
     }
   }
 
   const labels = parseTaskLabels(input.labels);
   if (labels.length > 10) {
-    errors.labels = 'Tối đa 10 nhãn cho mỗi công việc.';
+    errors.labels = i18n.t('tasks:tooManyLabels');
   } else if (labels.some((label) => label.length > 30)) {
-    errors.labels = 'Mỗi nhãn tối đa 30 ký tự.';
+    errors.labels = i18n.t('tasks:labelTooLong');
   }
 
   return errors;

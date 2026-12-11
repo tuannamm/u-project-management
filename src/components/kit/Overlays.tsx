@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { Badge, toneIcon, type StatusTone } from './Badge';
 import { Button } from './Button';
@@ -203,6 +204,7 @@ export function Drawer({
   onOpenChange,
   className,
 }: DrawerProps) {
+  const { t } = useTranslation('shared');
   const [inner, setInner] = useState(defaultOpen);
   const isOpen = open ?? inner;
   const setOpen = useCallback(
@@ -251,7 +253,7 @@ export function Drawer({
                       </p>
                     )}
                   </div>
-                  <Button variant="ghost" size="sm" icon aria-label="Đóng" onClick={close}>
+                  <Button variant="ghost" size="sm" icon aria-label={t('close')} onClick={close}>
                     <IconX size={18} />
                   </Button>
                 </div>
@@ -305,6 +307,7 @@ interface ToastEntry extends ToastOptions {
 const ToastCtx = createContext<((opts: ToastOptions) => string) | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t: translate } = useTranslation('shared');
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const counter = useRef(0);
 
@@ -350,7 +353,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="dtx-toast__close"
-                  aria-label="Đóng"
+                  aria-label={translate('close')}
                   onClick={() => dismiss(t.id)}
                 >
                   <IconX size={14} />

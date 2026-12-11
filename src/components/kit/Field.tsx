@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 
 interface FieldContextValue {
@@ -102,6 +103,7 @@ export function Textarea({
   id,
   ...rest
 }: TextareaProps) {
+  const { t } = useTranslation('shared');
   const field = useFieldControlProps();
   const [typed, setTyped] = useState(String(defaultValue ?? '').length);
   const length = value === undefined ? typed : String(value).length;
@@ -138,7 +140,7 @@ export function Textarea({
         {length} / {maxLength}
       </span>
       <span className="dtx-sr" aria-live="polite">
-        {left <= 0 ? `Đã đạt giới hạn ${maxLength} ký tự` : left <= 20 ? `Còn ${left} ký tự` : ''}
+        {left <= 0 ? t('limitReached', { count: maxLength }) : left <= 20 ? t('charactersLeft', { count: left }) : ''}
       </span>
     </div>
   );

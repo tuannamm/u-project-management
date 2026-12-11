@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { resourceApi, type ProjectStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
@@ -34,22 +35,21 @@ type ProjectSortKey =
   | 'key:asc'
   | 'key:desc';
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Mọi trạng thái' },
-  ...PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_LABEL[s] })),
-];
-
-const SORT_OPTIONS: SelectOption[] = [
-  { value: 'createdAt:desc', label: 'Ngày tạo mới nhất' },
-  { value: 'createdAt:asc', label: 'Ngày tạo cũ nhất' },
-  { value: 'name:asc', label: 'Tên dự án (A → Z)' },
-  { value: 'name:desc', label: 'Tên dự án (Z → A)' },
-  { value: 'key:asc', label: 'Mã dự án (A → Z)' },
-  { value: 'key:desc', label: 'Mã dự án (Z → A)' },
-];
-
 /** Danh sách dự án: ai cũng thấy dự án mình tham gia, projects:read-all thấy tất cả (gateway/service lọc). */
 export function ProjectsPage() {
+  const { t } = useTranslation('projects');
+  const statusOptions: SelectOption[] = [
+    { value: '', label: t('allStatuses') },
+    ...PROJECT_STATUSES.map((s) => ({ value: s, label: PROJECT_STATUS_LABEL[s] })),
+  ];
+  const sortOptions: SelectOption[] = [
+    { value: 'createdAt:desc', label: t('newest') },
+    { value: 'createdAt:asc', label: t('oldest') },
+    { value: 'name:asc', label: t('nameAsc') },
+    { value: 'name:desc', label: t('nameDesc') },
+    { value: 'key:asc', label: t('keyAsc') },
+    { value: 'key:desc', label: t('keyDesc') },
+  ];
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<ProjectStatus | ''>('');
@@ -109,29 +109,29 @@ export function ProjectsPage() {
     status || typeId || search ? (
       <EmptyState
         icon={<IconFolderKanban />}
-        title="Không tìm thấy dự án phù hợp"
+        title={t('noMatching')}
         action={
           <Button variant="secondary" size="sm" onClick={clearFilters}>
-            Xóa bộ lọc
+            {t('clearFilters')}
           </Button>
         }
       >
-        Thử điều chỉnh từ khóa hoặc bộ lọc khác.
+        {t('adjustFilters')}
       </EmptyState>
     ) : (
       <EmptyState
         icon={<IconFolderKanban />}
-        title="Chưa có dự án nào"
+        title={t('noProjects')}
         action={
           <Can permission="projects:create">
             <LinkButton to="/projects/new" size="sm">
               <IconPlus aria-hidden="true" />
-              Tạo dự án
+              {t('create')}
             </LinkButton>
           </Can>
         }
       >
-        Các dự án bạn quản lý hoặc tham gia sẽ hiển thị tại đây.
+        {t('projectsAppear')}
       </EmptyState>
     );
 
@@ -139,13 +139,13 @@ export function ProjectsPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Dự án</h1>
-          <p className="hint">Theo dõi tiến độ, thành viên và thời gian của các dự án.</p>
+          <h1>{t('projects')}</h1>
+          <p className="hint">{t('description')}</p>
         </div>
         <Can permission="projects:create">
           <LinkButton to="/projects/new">
             <IconPlus aria-hidden="true" />
-            Tạo dự án
+            {t('create')}
           </LinkButton>
         </Can>
       </div>
@@ -155,16 +155,16 @@ export function ProjectsPage() {
           <div className="pm-toolbar__search">
             <IconSearch aria-hidden="true" />
             <Input
-              aria-label="Tìm dự án"
-              placeholder="Mã hoặc tên dự án…"
+              aria-label={t('searchProjects')}
+              placeholder={t('searchPlaceholder')}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
           </div>
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Lọc theo trạng thái"
-              items={STATUS_OPTIONS}
+              aria-label={t('filterStatus')}
+              items={statusOptions}
               value={status}
               onValueChange={(next) => {
                 setCursorStack([]);
@@ -184,8 +184,8 @@ export function ProjectsPage() {
           />
           <div className="pm-toolbar__select">
             <Select
-              aria-label="Sắp xếp dự án"
-              items={SORT_OPTIONS}
+              aria-label={t('sortProjects')}
+              items={sortOptions}
               value={sortKey}
               onValueChange={(next) => {
                 setCursorStack([]);
@@ -196,11 +196,11 @@ export function ProjectsPage() {
           </div>
           <div className="pm-toolbar__actions">
             <Button type="submit" variant="secondary">
-              Tìm kiếm
+              {t('search')}
             </Button>
             {hasFilters && (
               <Button type="button" variant="ghost" onClick={clearFilters}>
-                Xóa bộ lọc
+                {t('clearFilters')}
               </Button>
             )}
           </div>
@@ -210,10 +210,10 @@ export function ProjectsPage() {
           <div className="pm-alert-wrap">
             <Alert
               tone="err"
-              title="Không tải được danh sách dự án"
+              title={t('loadError')}
               action={
                 <Button variant="secondary" size="sm" onClick={reload}>
-                  Thử lại
+                  {t('retry')}
                 </Button>
               }
             >
@@ -224,7 +224,7 @@ export function ProjectsPage() {
 
         {!error && (
           <DataTable
-            caption="Danh sách dự án"
+            caption={t('projectList')}
             loading={loading && !data}
             loadingRows={5}
             rows={data?.items ?? []}
@@ -233,7 +233,7 @@ export function ProjectsPage() {
             columns={[
               {
                 key: 'key',
-                header: 'Mã',
+                header: t('key'),
                 render: (project) => (
                   <Link className="dtx-id" to={`/projects/${project.id}`}>
                     {project.key}
@@ -242,17 +242,17 @@ export function ProjectsPage() {
               },
               {
                 key: 'name',
-                header: 'Tên dự án',
+                header: t('name'),
                 render: (project) => <Link to={`/projects/${project.id}`}>{project.name}</Link>,
               },
               {
                 key: 'type',
-                header: 'Loại',
+                header: t('type'),
                 render: (project) => <TypeBadge type={project.type} />,
               },
               {
                 key: 'manager',
-                header: 'Quản lý',
+                header: t('manager'),
                 render: (project) => {
                   const managerLabel = project.managerName?.trim() || nameOf(project.managerId);
                   return (
@@ -265,13 +265,13 @@ export function ProjectsPage() {
               },
               {
                 key: 'members',
-                header: 'Thành viên',
+                header: t('members'),
                 align: 'right',
                 render: (project) => <span className="dtx-num">{project.memberCount}</span>,
               },
               {
                 key: 'createdAt',
-                header: 'Ngày tạo',
+                header: t('created'),
                 render: (project) => (
                   <span className="dtx-num" title={shortTime(project.createdAt)}>
                     {formatDate(project.createdAt.slice(0, 10))}
@@ -280,7 +280,7 @@ export function ProjectsPage() {
               },
               {
                 key: 'status',
-                header: 'Trạng thái',
+                header: t('status'),
                 render: (project) => (
                   <div className="pm-entry-badges">
                     <StatusBadge tone={PROJECT_STATUS_TONE[project.status]} dot>
@@ -288,7 +288,7 @@ export function ProjectsPage() {
                     </StatusBadge>
                     {(project.reviewRound ?? 0) > 0 && (
                       <Badge size="sm" tone="neutral">
-                        Vòng {project.reviewRound}
+                        {t('round', { number: project.reviewRound })}
                       </Badge>
                     )}
                   </div>
@@ -305,8 +305,8 @@ export function ProjectsPage() {
                 hasPrev={cursorStack.length > 0}
                 hasNext={Boolean(pageInfo.hasNext && pageInfo.nextCursor)}
                 loading={loading}
-                pageLabel={`Trang ${cursorStack.length + 1}`}
-                summary={`Đang hiển thị ${data.items.length} dự án`}
+                pageLabel={t('page', { number: cursorStack.length + 1 })}
+                summary={t('count', { count: data.items.length })}
                 onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
                 onNext={() => {
                   const next = pageInfo.nextCursor;
@@ -320,7 +320,7 @@ export function ProjectsPage() {
                   page={data.page ?? legacyPage}
                   total={data.total}
                   pageSize={data.limit}
-                  itemLabel="dự án"
+                  itemLabel={t('projectItem')}
                   onPageChange={setLegacyPage}
                 />
               )

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { approvalApi, type ApprovalRequest } from '../../api/approvalApi';
@@ -13,22 +15,23 @@ import { useUserNames } from '../../hooks/useUserNames';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { formatHoursValue } from '../resource/project/budgetMath';
 import { computeSettlementSummary, formatSignedHours } from '../resource/project/projectReviewLogic';
+import { intlLocale } from '../../i18n/format';
 
 export function decisionError(error: unknown): string {
   const outer = error instanceof ApiError && error.details && typeof error.details === 'object' ? error.details as Record<string, unknown> : {};
   if (error instanceof ApiError && error.code === 'APPROVAL_PRECHECK_REJECTED' && outer.reason === 'BUDGET_EXCEEDED') {
     const details = outer.details && typeof outer.details === 'object' ? outer.details as Record<string, unknown> : outer;
     const labels: Array<[string, string]> = [
-      ['budgetMinutes', 'Ngân sách'],
-      ['consumedMinutes', 'Đã dùng'],
-      ['reservedMinutes', 'Đang giữ'],
-      ['requestedMinutes', 'Yêu cầu'],
-      ['shortfallMinutes', 'Vượt'],
+      ['budgetMinutes', i18n.t('approvals:text26')],
+      ['consumedMinutes', i18n.t('approvals:text27')],
+      ['reservedMinutes', i18n.t('approvals:text28')],
+      ['requestedMinutes', i18n.t('approvals:text19')],
+      ['shortfallMinutes', i18n.t('approvals:text29')],
     ];
-    const numbers = labels.filter(([key]) => typeof details[key] === 'number').map(([key, label]) => `${label}: ${formatHoursValue(Number(details[key]))} giờ`);
-    return `Vượt quá ngân sách giờ của dự án.${numbers.length ? ' ' + numbers.join('; ') + '.' : ''}`;
+    const numbers = labels.filter(([key]) => typeof details[key] === 'number').map(([key, label]) => `${label}: ${i18n.t('approvals:hoursValue', { value: formatHoursValue(Number(details[key])) })}`);
+    return `${i18n.t('approvals:budgetExceeded')}${numbers.length ? ' ' + numbers.join('; ') + '.' : ''}`;
   }
-  if (error instanceof ApiError && (error.status === 403 || error.status === 409 || error.code === 'ALREADY_DECIDED')) return `${errorMessage(error)} Hãy tải lại yêu cầu.`;
+  if (error instanceof ApiError && (error.status === 403 || error.status === 409 || error.code === 'ALREADY_DECIDED')) return `${errorMessage(error)} ${i18n.t('approvals:reloadRequest')}`;
   return errorMessage(error);
 }
 export function canDecide(request: ApprovalRequest, userId: string | undefined, hasPermission: boolean): boolean {
@@ -57,6 +60,7 @@ type SubjectSummary =
 type NameOf = (id: string | null | undefined) => string;
 
 function ApprovalSummary({ request, subject, nameOf, canReview }: { request: ApprovalRequest; subject: SubjectSummary | null; nameOf: NameOf; canReview: boolean }) {
+  useTranslation('approvals');
   const path = request.subject.type === 'task'
     ? `/tasks/${encodeURIComponent(request.subject.id)}`
     : request.subject.type === 'timesheet'
@@ -68,39 +72,38 @@ function ApprovalSummary({ request, subject, nameOf, canReview }: { request: App
     ? `/projects/${encodeURIComponent(request.subject.id)}/review`
     : undefined;
   const description = subject?.type === 'task' ? subject.text : subject?.type === 'timesheet'
-    ? `Dự án: ${subject.project}; người: ${subject.people.map(nameOf).join(', ') || 'Không có bản ghi'}; tuần: ${subject.week}; tổng: ${formatHoursValue(subject.hours * 60)} giờ`
+    ? i18n.t('approvals:timesheetSummary', { project: subject.project, people: subject.people.map(nameOf).join(', ') || i18n.t('approvals:text30'), week: subject.week, hours: formatHoursValue(subject.hours * 60) })
     : subject?.type === 'project'
-      ? `Dự án: ${subject.key} · ${subject.name} · Trạng thái: ${PROJECT_STATUS_LABEL[subject.status]}${subject.reviewRound > 0 ? ` · Vòng duyệt ${subject.reviewRound}` : ''} · Quản lý: ${nameOf(subject.managerId)} · Thành viên: ${subject.memberCount}`
+      ? i18n.t('approvals:projectSummary', { key: subject.key, name: subject.name, status: PROJECT_STATUS_LABEL[subject.status], round: subject.reviewRound > 0 ? i18n.t('approvals:round', { number: subject.reviewRound }) : '', manager: nameOf(subject.managerId), members: subject.memberCount })
       : request.scope?.label;
-  const requester = request.requestedBy.type === 'system' ? 'Hệ thống' : nameOf(request.requestedBy.id);
+  const requester = request.requestedBy.type === 'system' ? i18n.t('approvals:text31') : nameOf(request.requestedBy.id);
   return <>
     <h2>{request.subject.label}</h2>
     <p>{description}</p>
     {subject?.type === 'project' && (
       <div className="notice" role={subject.overBudget ? 'alert' : 'status'}>
-        <strong>{subject.overBudget ? 'Cảnh báo vượt ngân sách' : 'Thông tin ngân sách dự án'}</strong>
+        <strong>{subject.overBudget ? i18n.t('approvals:text32') : i18n.t('approvals:text33')}</strong>
         <p style={{ margin: '4px 0 0' }}>
-          Ngân sách: {subject.budgetMinutes !== null ? `${formatHoursValue(subject.budgetMinutes)} giờ` : 'Không giới hạn'} ·
-          Đã dùng: {formatHoursValue(subject.consumedMinutes)} giờ ·
-          Đang giữ: {formatHoursValue(subject.reservedMinutes)} giờ
-          {subject.deltaMinutes !== undefined && ` · Chênh lệch quyết toán: ${formatSignedHours(subject.deltaMinutes)} giờ`}
-          {subject.overBudget && subject.shortfallMinutes !== undefined && ` · Vượt: ${formatHoursValue(subject.shortfallMinutes)} giờ`}
+          {i18n.t('approvals:text34')} {subject.budgetMinutes !== null ? i18n.t('approvals:hoursValue', { value: formatHoursValue(subject.budgetMinutes) }) : i18n.t('approvals:text35')} {i18n.t('approvals:text36')} {formatHoursValue(subject.consumedMinutes)} {i18n.t('approvals:text37')} {formatHoursValue(subject.reservedMinutes)} {i18n.t('approvals:text38')}
+          {subject.deltaMinutes !== undefined && i18n.t('approvals:settlementDelta', { hours: formatSignedHours(subject.deltaMinutes) })}
+          {subject.overBudget && subject.shortfallMinutes !== undefined && i18n.t('approvals:shortfall', { hours: formatHoursValue(subject.shortfallMinutes) })}
         </p>
       </div>
     )}
-    {reviewPath && <p><Link to={reviewPath}>Xem xét bản ghi và quyết toán dự án</Link></p>}
-    {path && <p><Link to={path}>Xem chi tiết {request.subject.type === 'task' ? 'công việc' : request.subject.type === 'project' ? 'dự án' : 'bảng chấm công'}</Link></p>}
-    <p>Người gửi: {requester}</p>
-    <p>Trạng thái: {({ pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Đã từ chối' })[request.status]}</p>
+    {reviewPath && <p><Link to={reviewPath}>{i18n.t('approvals:text39')}</Link></p>}
+    {path && <p><Link to={path}>{i18n.t('approvals:text40')} {request.subject.type === 'task' ? i18n.t('approvals:text41') : request.subject.type === 'project' ? i18n.t('approvals:text42') : i18n.t('approvals:text43')}</Link></p>}
+    <p>{i18n.t('approvals:text44')} {requester}</p>
+    <p>{i18n.t('approvals:text45')} {({ pending: i18n.t('approvals:text13'), approved: i18n.t('approvals:text14'), rejected: i18n.t('approvals:text15') })[request.status]}</p>
   </>;
 }
 
 function ApprovalHistory({ request, nameOf }: { request: ApprovalRequest; nameOf: NameOf }) {
+  useTranslation('approvals');
   const decision = request.decision;
   return <>
-    <h3>Lịch sử</h3>
-    <p>Đã gửi: {new Date(request.createdAt).toLocaleString('vi-VN')}</p>
-    {decision && <p>{decision.auto ? 'Tự động duyệt' : nameOf(decision.by)} · {new Date(decision.at).toLocaleString('vi-VN')} · {decision.note || 'Không có ghi chú'}</p>}
+    <h3>{i18n.t('approvals:text46')}</h3>
+    <p>{i18n.t('approvals:text47')} {new Date(request.createdAt).toLocaleString(intlLocale())}</p>
+    {decision && <p>{decision.auto ? i18n.t('approvals:text48') : nameOf(decision.by)} · {new Date(decision.at).toLocaleString(intlLocale())} · {decision.note || i18n.t('approvals:text49')}</p>}
   </>;
 }
 
@@ -108,17 +111,19 @@ function DecisionForm({ note, invalid, busy, onNoteChange, onDecide }: {
   note: string; invalid: boolean; busy: boolean;
   onNoteChange: (value: string) => void; onDecide: (reject: boolean) => void;
 }) {
+  useTranslation('approvals');
   return <>
-    <Field label="Ghi chú hoặc lý do từ chối" error={invalid ? 'Vui lòng nhập lý do từ chối.' : undefined}>
+    <Field label={i18n.t('approvals:text50')} error={invalid ? i18n.t('approvals:text51') : undefined}>
       <Textarea value={note} onChange={event => onNoteChange(event.target.value)} />
     </Field>
-    <p><Button disabled={busy} onClick={() => onDecide(false)}>Phê duyệt</Button>{' '}
-      <Button variant="danger" disabled={busy} onClick={() => onDecide(true)}>Từ chối</Button>
+    <p><Button disabled={busy} onClick={() => onDecide(false)}>{i18n.t('approvals:text0')}</Button>{' '}
+      <Button variant="danger" disabled={busy} onClick={() => onDecide(true)}>{i18n.t('approvals:text52')}</Button>
     </p>
   </>;
 }
 
 export function ApprovalDetailPage() {
+  useTranslation('approvals');
   const { id = '' } = useParams();
   const { api, can } = usePermissions();
   const { user } = useAuth();
@@ -197,16 +202,16 @@ export function ApprovalDetailPage() {
   };
   return <div className="pm-page">
     <div className="pm-page-head"><div>
-      <h1>Chi tiết phê duyệt</h1>
-      <p className="hint"><Link to="/approvals">Quay lại phê duyệt</Link></p>
+      <h1>{i18n.t('approvals:text53')}</h1>
+      <p className="hint"><Link to="/approvals">{i18n.t('approvals:text54')}</Link></p>
     </div></div>
     <Card><CardBody>
       {loading && !data && <SkeletonText lines={3} />}
-      {error && <Alert tone="err" title="Không tải được yêu cầu" action={<Button onClick={reload}>Thử lại</Button>}>{error}</Alert>}
+      {error && <Alert tone="err" title={i18n.t('approvals:text16')} action={<Button onClick={reload}>{i18n.t('approvals:text17')}</Button>}>{error}</Alert>}
       {data && <>
         <ApprovalSummary request={data} subject={subject.data} nameOf={nameOf} canReview={can('approvals:decide')} />
         <ApprovalHistory request={data} nameOf={nameOf} />
-        {failure && <Alert tone="err" title="Không thể xử lý yêu cầu" action={<Button variant="secondary" onClick={reload}>Tải lại</Button>}>{failure}</Alert>}
+        {failure && <Alert tone="err" title={i18n.t('approvals:text55')} action={<Button variant="secondary" onClick={reload}>{i18n.t('approvals:text56')}</Button>}>{failure}</Alert>}
         {canDecide(data, user?.id, can('approvals:decide')) && <DecisionForm
           note={note} invalid={invalid} busy={busy}
           onNoteChange={value => { setNote(value); setInvalid(false); }}

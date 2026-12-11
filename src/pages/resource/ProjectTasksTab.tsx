@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   resourceApi,
   type SortOrder,
@@ -37,25 +38,15 @@ const LIMIT = 10;
 
 type TaskSortKey = 'number:desc' | 'number:asc' | 'createdAt:desc' | 'createdAt:asc';
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Mọi trạng thái' },
-  ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] })),
-];
-
-const PRIORITY_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Mọi mức ưu tiên' },
-  ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
-];
-
-const SORT_OPTIONS: SelectOption[] = [
-  { value: 'number:desc', label: 'Mã mới nhất' },
-  { value: 'number:asc', label: 'Mã cũ nhất' },
-  { value: 'createdAt:desc', label: 'Ngày tạo mới nhất' },
-  { value: 'createdAt:asc', label: 'Ngày tạo cũ nhất' },
-];
-
 /** Tab Công việc của dự án: bộ lọc, sắp xếp, phân trang con trỏ và hộp thoại tạo mới. */
 export function ProjectTasksTab() {
+  const { t } = useTranslation('tasks');
+  const statusOptions: SelectOption[] = [{ value: '', label: t('allStatuses') }, ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] }))];
+  const priorityOptions: SelectOption[] = [{ value: '', label: t('allPriorities') }, ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))];
+  const sortOptions: SelectOption[] = [
+    { value: 'number:desc', label: t('newestKey') }, { value: 'number:asc', label: t('oldestKey') },
+    { value: 'createdAt:desc', label: t('newest') }, { value: 'createdAt:asc', label: t('oldest') },
+  ];
   const { project, members, canManage } = useProject();
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -100,10 +91,10 @@ export function ProjectTasksTab() {
 
   const assigneeOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Mọi người thực hiện' },
+      { value: '', label: t('allAssignees') },
       ...members.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
     ],
-    [members, nameOf],
+    [members, nameOf, t],
   );
 
   const hasFilters = Boolean(status || priority || assigneeId || typeId || search || draft || sortKey !== 'number:desc');
@@ -129,35 +120,35 @@ export function ProjectTasksTab() {
     status || priority || assigneeId || typeId || search ? (
       <EmptyState
         icon={<IconCheckSquare />}
-        title="Không tìm thấy công việc phù hợp"
+        title={t('noMatching')}
         action={
           <Button variant="secondary" size="sm" onClick={clearFilters}>
-            Xóa bộ lọc
+            {t('clearFilters')}
           </Button>
         }
       >
-        Thử điều chỉnh bộ lọc hoặc từ khóa tìm kiếm.
+        {t('adjustFilters')}
       </EmptyState>
     ) : (
       <EmptyState
         icon={<IconCheckSquare />}
-        title="Chưa có công việc nào."
+        title={t('noTasks')}
         action={
           project.status === 'active' ? (
             <Button size="sm" onClick={() => setCreating(true)}>
               <IconPlus aria-hidden="true" />
-              Thêm công việc
+              {t('add')}
             </Button>
           ) : undefined
         }
       >
         {project.status === 'active'
-          ? 'Tạo công việc đầu tiên để bắt đầu theo dõi tiến độ dự án.'
+          ? t('firstTask')
           : project.status === 'submitted'
-            ? 'Dự án đang chờ duyệt nên không thể thêm công việc mới.'
+            ? t('pendingLocked')
             : project.status === 'completed'
-              ? 'Dự án đã hoàn tất nên không thể thêm công việc mới.'
-              : 'Dự án đang lưu trữ nên không thể thêm công việc mới.'}
+              ? t('completedLocked')
+              : t('archivedLocked')}
       </EmptyState>
     );
 
@@ -166,11 +157,11 @@ export function ProjectTasksTab() {
   return (
     <div>
       <div className="pm-tab-head">
-        <h2>Công việc</h2>
+        <h2>{t('tasks')}</h2>
         {project.status === 'active' && (
           <Button size="sm" onClick={() => setCreating(true)}>
             <IconPlus aria-hidden="true" />
-            Thêm công việc
+            {t('add')}
           </Button>
         )}
       </div>
@@ -179,16 +170,16 @@ export function ProjectTasksTab() {
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
           <Input
-            aria-label="Tìm công việc"
-            placeholder="Tiêu đề, mã công việc…"
+            aria-label={t('searchTasks')}
+            placeholder={t('searchPlaceholder')}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
         </div>
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Lọc theo trạng thái"
-            items={STATUS_OPTIONS}
+            aria-label={t('filterStatus')}
+            items={statusOptions}
             value={status}
             onValueChange={(next) => {
               setCursorStack([]);
@@ -198,8 +189,8 @@ export function ProjectTasksTab() {
         </div>
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Lọc theo độ ưu tiên"
-            items={PRIORITY_OPTIONS}
+            aria-label={t('filterPriority')}
+            items={priorityOptions}
             value={priority}
             onValueChange={(next) => {
               setCursorStack([]);
@@ -209,7 +200,7 @@ export function ProjectTasksTab() {
         </div>
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Lọc theo người thực hiện"
+            aria-label={t('filterAssignee')}
             items={assigneeOptions}
             value={assigneeId}
             onValueChange={(next) => {
@@ -228,8 +219,8 @@ export function ProjectTasksTab() {
         />
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Sắp xếp công việc"
-            items={SORT_OPTIONS}
+            aria-label={t('sortTasks')}
+            items={sortOptions}
             value={sortKey}
             onValueChange={(next) => {
               setCursorStack([]);
@@ -239,11 +230,11 @@ export function ProjectTasksTab() {
         </div>
         <div className="pm-toolbar__actions">
           <Button type="submit" variant="secondary">
-            Tìm kiếm
+            {t('search')}
           </Button>
           {hasFilters && (
             <Button type="button" variant="ghost" onClick={clearFilters}>
-              Xóa bộ lọc
+              {t('clearFilters')}
             </Button>
           )}
         </div>
@@ -252,10 +243,10 @@ export function ProjectTasksTab() {
       {error && (
         <Alert
           tone="err"
-          title="Không tải được danh sách công việc"
+          title={t('loadError')}
           action={
             <Button variant="secondary" size="sm" onClick={reload}>
-              Thử lại
+              {t('retry')}
             </Button>
           }
         >
@@ -265,7 +256,7 @@ export function ProjectTasksTab() {
 
       {!error && (
         <DataTable
-          caption="Danh sách công việc"
+          caption={t('taskList')}
           loading={loading && !data}
           loadingRows={5}
           rows={data?.items ?? []}
@@ -274,7 +265,7 @@ export function ProjectTasksTab() {
           columns={[
             {
               key: 'key',
-              header: 'Mã',
+              header: t('key'),
               render: (task) => (
                 <Link className="dtx-id" to={`/tasks/${task.id}`}>
                   {task.key}
@@ -283,17 +274,17 @@ export function ProjectTasksTab() {
             },
             {
               key: 'title',
-              header: 'Tiêu đề',
+              header: t('title'),
               render: (task) => <Link to={`/tasks/${task.id}`}>{task.title}</Link>,
             },
             {
               key: 'type',
-              header: 'Loại',
+              header: t('type'),
               render: (task) => <TypeBadge type={task.type} />,
             },
             {
               key: 'status',
-              header: 'Trạng thái',
+              header: t('status'),
               render: (task) => (
                 <StatusBadge tone={TASK_TONE[task.status]} dot>
                   {TASK_STATUS_LABEL[task.status]}
@@ -302,7 +293,7 @@ export function ProjectTasksTab() {
             },
             {
               key: 'priority',
-              header: 'Ưu tiên',
+              header: t('priority'),
               render: (task) => (
                 <StatusBadge tone={PRIORITY_TONE[task.priority]}>
                   {PRIORITY_LABEL[task.priority]}
@@ -311,9 +302,9 @@ export function ProjectTasksTab() {
             },
             {
               key: 'assignee',
-              header: 'Thực hiện',
+              header: t('assignee'),
               render: (task) => {
-                if (!task.assigneeId) return <span className="hint">Chưa giao</span>;
+                if (!task.assigneeId) return <span className="hint">{t('unassigned')}</span>;
                 const label = task.assigneeName?.trim() || nameOf(task.assigneeId);
                 return (
                   <span className="pm-user-cell">
@@ -325,7 +316,7 @@ export function ProjectTasksTab() {
             },
             {
               key: 'due',
-              header: 'Hạn',
+              header: t('due'),
               render: (task) => (
                 <span className="dtx-num">{formatDate(task.dueDate ?? undefined)}</span>
               ),
@@ -341,8 +332,8 @@ export function ProjectTasksTab() {
               hasPrev={cursorStack.length > 0}
               hasNext={Boolean(pageInfo.hasNext && pageInfo.nextCursor)}
               loading={loading}
-              pageLabel={`Trang ${cursorStack.length + 1}`}
-              summary={`Đang hiển thị ${data.items.length} công việc`}
+              pageLabel={t('page', { number: cursorStack.length + 1 })}
+              summary={t('count', { count: data.items.length })}
               onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
               onNext={() => {
                 const next = pageInfo.nextCursor;
@@ -356,7 +347,7 @@ export function ProjectTasksTab() {
                 page={data.page ?? 1}
                 total={data.total}
                 pageSize={data.limit}
-                itemLabel="công việc"
+                itemLabel={t('taskItem')}
                 onPageChange={() => undefined}
               />
             )

@@ -1,20 +1,22 @@
+import i18n from '../../i18n';
 import type { NotificationRecord } from '../../api/notificationApi';
 import type { Tone } from '../kit/Badge';
 
 export const NOTIFICATION_TEMPLATE_LABEL: Record<string, string> = {
-  'project.submitted': 'Dự án cần duyệt',
-  'project.review_approved': 'Dự án đã được duyệt',
-  'project.review_rejected': 'Dự án bị từ chối',
-  'approval.pending': 'Yêu cầu cần duyệt',
-  'approval.approved': 'Đã được duyệt',
-  'approval.rejected': 'Bị từ chối',
-  'task.assigned': 'Được giao công việc',
-  'project.member_added': 'Được thêm vào dự án',
-  'project.manager_assigned': 'Chỉ định quản lý dự án',
+  'project.submitted': 'projectSubmitted',
+  'project.review_approved': 'projectApproved',
+  'project.review_rejected': 'projectRejected',
+  'approval.pending': 'approvalPending',
+  'approval.approved': 'approvalApproved',
+  'approval.rejected': 'approvalRejected',
+  'task.assigned': 'taskAssigned',
+  'project.member_added': 'memberAdded',
+  'project.manager_assigned': 'managerAssigned',
 };
 
 export function notificationTemplateLabel(template: string): string | null {
-  return NOTIFICATION_TEMPLATE_LABEL[template] ?? null;
+  const key = NOTIFICATION_TEMPLATE_LABEL[template];
+  return key ? i18n.t(`notifications:${key}`) : null;
 }
 
 export function notificationTemplateTone(template: string): Tone {
@@ -37,22 +39,22 @@ export function notificationTemplateTone(template: string): Tone {
   }
 }
 
-export function formatNotificationTitle(item: Pick<NotificationRecord, 'template' | 'title'>): string {
-  return item.title?.trim() || NOTIFICATION_TEMPLATE_LABEL[item.template] || 'Thông báo';
+export function formatNotificationTitle(item: Pick<NotificationRecord, 'template' | 'title' | 'content'>): string {
+  return item.content?.[i18n.language]?.title?.trim() || item.title?.trim() || notificationTemplateLabel(item.template) || i18n.t('notifications:title');
 }
 
-export function formatNotificationBody(item: Pick<NotificationRecord, 'template' | 'body' | 'params'>): string {
-  const body = item.body?.trim();
+export function formatNotificationBody(item: Pick<NotificationRecord, 'template' | 'body' | 'params' | 'content'>): string {
+  const body = item.content?.[i18n.language]?.body?.trim() || item.body?.trim();
   if (body) return body;
-  const projectName = item.params?.projectName ? String(item.params.projectName) : 'dự án';
+  const projectName = item.params?.projectName ? String(item.params.projectName) : i18n.t('notifications:projectFallback');
   switch (item.template) {
     case 'project.submitted':
-      return `Dự án ${projectName} đã được nộp để duyệt.`;
+      return i18n.t('notifications:submittedBody', { project: projectName });
     case 'project.review_approved':
-      return `Dự án ${projectName} đã được duyệt.`;
+      return i18n.t('notifications:approvedBody', { project: projectName });
     case 'project.review_rejected': {
       const reason = item.params?.reason ? String(item.params.reason) : '';
-      return reason ? `Dự án ${projectName} bị từ chối: ${reason}` : `Dự án ${projectName} bị từ chối.`;
+      return reason ? i18n.t('notifications:rejectedReason', { project: projectName, reason }) : i18n.t('notifications:rejectedBody', { project: projectName });
     }
     default:
       return '';

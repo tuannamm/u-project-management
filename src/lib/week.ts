@@ -1,5 +1,7 @@
 // Toán tuần cho chấm công. Ngày luôn là chuỗi 'YYYY-MM-DD' (không múi giờ) và tuần bắt đầu từ thứ Hai.
 // Tính bằng UTC để tránh lệch ngày do giờ mùa hè/múi giờ của trình duyệt.
+import i18n from '../i18n';
+import { intlLocale } from '../i18n/format';
 
 const DAY_MS = 86_400_000;
 
@@ -48,19 +50,22 @@ export function isFutureWeek(weekStart: string, todayDate: string = today()): bo
 export const isMonday = (date: string): boolean => new Date(toUtc(date)).getUTCDay() === 1;
 
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-export const weekdayLabel = (date: string): string => WEEKDAYS[new Date(toUtc(date)).getUTCDay()];
+export const weekdayLabel = (date: string): string => i18n.language === 'vi'
+  ? WEEKDAYS[new Date(toUtc(date)).getUTCDay()]
+  : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(toUtc(date));
 
 /** 2026-03-09 -> 09/03/2026 */
 export function formatDate(date?: string): string {
   if (!date) return '—';
-  const [y, m, d] = date.split('-');
-  return `${d}/${m}/${y}`;
+  return new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(toUtc(date));
 }
 
 /** 90 -> "1g 30p", 0 -> "0p". */
 export function formatMinutes(total: number): string {
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
-  if (hours === 0) return `${minutes}p`;
-  return minutes === 0 ? `${hours}g` : `${hours}g ${minutes}p`;
+  const h = i18n.language === 'en' ? 'h' : 'g';
+  const m = i18n.language === 'en' ? 'm' : 'p';
+  if (hours === 0) return `${minutes}${m}`;
+  return minutes === 0 ? `${hours}${h}` : `${hours}${h} ${minutes}${m}`;
 }

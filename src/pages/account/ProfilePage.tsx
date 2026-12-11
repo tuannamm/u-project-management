@@ -1,3 +1,6 @@
+import { nsLabels } from '../../i18n/format';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { errorMessage } from '../../api/errorMessage';
@@ -5,49 +8,25 @@ import { identityApi, type UserDetail, type UserProfile } from '../../api/identi
 import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select, SkeletonText, useToast } from '../../components/kit';
 import { useLoad } from '../../hooks/useLoad';
 import { usePermissions } from '../../permissions/PermissionsProvider';
-import { checkProfile, type ProfileForm, type ProfileIssue } from './profileForm';
+import { checkProfile, type ProfileForm } from './profileForm';
 import '../resource/project/resource-pages.css';
 import './account.css';
 
-const T = {
-  title: 'Thông tin cá nhân',
-  intro: 'Cập nhật hồ sơ của bạn.',
-  loading: 'Đang tải hồ sơ…',
-  loadError: 'Không tải được hồ sơ',
-  retry: 'Thử lại',
-  accountTitle: 'Tài khoản',
-  accountNote: 'Tên đăng nhập, họ tên và email do quản trị viên quản lý.',
-  username: 'Tên đăng nhập',
-  name: 'Họ và tên',
-  email: 'Email',
-  profileTitle: 'Hồ sơ',
-  phoneNumber: 'Số điện thoại',
-  avatarUrl: 'Ảnh đại diện (đường dẫn)',
-  avatarHint: 'Địa chỉ ảnh bắt đầu bằng http:// hoặc https://',
-  timezone: 'Múi giờ',
-  locale: 'Ngôn ngữ và định dạng',
-  choose: 'Chưa chọn',
-  searchTimezone: 'Tìm múi giờ…',
-  save: 'Lưu thay đổi',
-  saving: 'Đang lưu…',
-  cancel: 'Huỷ',
-  saved: 'Đã lưu hồ sơ.',
-  saveError: 'Không lưu được hồ sơ',
-  issues: {
-    cannotClear: 'Chưa hỗ trợ xoá giá trị đã lưu. Hãy nhập giá trị mới hoặc bấm Huỷ.',
-    badUrl: 'Đường dẫn ảnh không hợp lệ (cần http hoặc https, không kèm tài khoản).',
-  } as Record<ProfileIssue, string>,
-};
+const T = nsLabels('account', 'profile');
 
-const LOCALES = [
-  { value: 'vi-VN', label: 'Tiếng Việt (vi-VN)' },
-  { value: 'en-US', label: 'English (en-US)' },
+const locales = () => [
+  { value: 'vi-VN', label: i18n.t('account:profile.localeVi') },
+  { value: 'en-US', label: i18n.t('account:profile.localeEn') },
 ];
 
 const timezones = (): string[] =>
   (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['Asia/Ho_Chi_Minh', 'UTC'];
 
-const toForm = (profile: UserProfile | null): ProfileForm => ({
+type Names = Pick<UserDetail, 'firstName' | 'lastName'>;
+
+const toForm = (names: Names, profile: UserProfile | null): ProfileForm => ({
+  lastName: names.lastName ?? '',
+  firstName: names.firstName ?? '',
   phoneNumber: profile?.phoneNumber ?? '',
   avatarUrl: profile?.avatarUrl ?? '',
   timezone: profile?.timezone ?? '',
@@ -59,6 +38,7 @@ const withCurrent = (items: { value: string; label: string }[], current: string)
   !current || items.some((item) => item.value === current) ? items : [{ value: current, label: current }, ...items];
 
 export function ProfilePage() {
+  useTranslation('account');
   const { api } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
   const load = useCallback(() => identity.getMe(), [identity]);
@@ -80,12 +60,13 @@ export function ProfilePage() {
 }
 
 function ProfileEditor({ me }: { me: UserDetail }) {
+  useTranslation('account');
   const { api } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
   const toast = useToast();
   // AppShell truyền setter qua Outlet để avatar trên thanh trên đổi ngay sau khi lưu.
   const updateShell = useOutletContext<((me: UserDetail) => void) | undefined>();
-  const [saved, setSaved] = useState(() => toForm(me.profile));
+  const [saved, setSaved] = useState(() => toForm(me, me.profile));
   const [form, setForm] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -93,7 +74,7 @@ function ProfileEditor({ me }: { me: UserDetail }) {
   const { patch, issues } = checkProfile(saved, form);
   const dirty = Object.keys(patch).length > 0 || Object.keys(issues).length > 0;
   const set = (key: keyof ProfileForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
-  const issue = (key: keyof ProfileForm) => issues[key] && T.issues[issues[key]!];
+  const issue = (key: keyof ProfileForm) => issues[key] && i18n.t(`account:profile.issue.${issues[key]}`);
   const zones = useMemo(() => timezones().map((zone) => ({ value: zone, label: zone })), []);
 
   async function submit(event: FormEvent) {
@@ -103,10 +84,12 @@ function ProfileEditor({ me }: { me: UserDetail }) {
     setError('');
     try {
       const profile = await identity.updateMyProfile(patch);
-      const next = toForm(profile);
+      // PATCH /me trả hồ sơ, không trả tên: dùng đúng giá trị (đã trim) vừa gửi.
+      const names = { firstName: patch.firstName ?? saved.firstName, lastName: patch.lastName ?? saved.lastName };
+      const next = toForm(names, profile);
       setSaved(next);
       setForm(next);
-      updateShell?.({ ...me, profile });
+      updateShell?.({ ...me, ...names, profile });
       toast({ title: T.saved, tone: 'ok' });
     } catch (failure) {
       setError(errorMessage(failure));
@@ -114,8 +97,6 @@ function ProfileEditor({ me }: { me: UserDetail }) {
       setBusy(false);
     }
   }
-
-  const fullName = [me.lastName, me.firstName].filter(Boolean).join(' ');
 
   return (
     <>
@@ -125,8 +106,6 @@ function ProfileEditor({ me }: { me: UserDetail }) {
           <dl className="acc-readonly">
             <dt>{T.username}</dt>
             <dd>{me.username}</dd>
-            <dt>{T.name}</dt>
-            <dd>{fullName || '—'}</dd>
             <dt>{T.email}</dt>
             <dd>{me.email || '—'}</dd>
           </dl>
@@ -138,6 +117,23 @@ function ProfileEditor({ me }: { me: UserDetail }) {
         <CardBody>
           <form className="pm-form" noValidate onSubmit={(event) => void submit(event)}>
             {error && <Alert tone="err" title={T.saveError}>{error}</Alert>}
+            <div className="pm-form-grid">
+              {i18n.language === 'en' ? <>
+              <Field label={T.firstName} error={issue('firstName')}>
+                <Input autoComplete="given-name" maxLength={100} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />
+              </Field>
+              <Field label={T.lastName} error={issue('lastName')}>
+                <Input autoComplete="family-name" maxLength={100} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
+              </Field>
+              </> : <>
+              <Field label={T.lastName} error={issue('lastName')}>
+                <Input autoComplete="family-name" maxLength={100} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
+              </Field>
+              <Field label={T.firstName} error={issue('firstName')}>
+                <Input autoComplete="given-name" maxLength={100} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />
+              </Field>
+              </>}
+            </div>
             <Field label={T.phoneNumber} error={issue('phoneNumber')}>
               <Input type="tel" autoComplete="tel" maxLength={100} value={form.phoneNumber} onChange={(e) => set('phoneNumber', e.target.value)} />
             </Field>
@@ -149,7 +145,7 @@ function ProfileEditor({ me }: { me: UserDetail }) {
                 <Select searchable searchPlaceholder={T.searchTimezone} placeholder={T.choose} items={withCurrent(zones, saved.timezone)} value={form.timezone || null} onValueChange={(v) => set('timezone', v ?? '')} />
               </Field>
               <Field label={T.locale}>
-                <Select placeholder={T.choose} items={withCurrent(LOCALES, saved.locale)} value={form.locale || null} onValueChange={(v) => set('locale', v ?? '')} />
+                <Select placeholder={T.choose} items={withCurrent(locales(), saved.locale)} value={form.locale || null} onValueChange={(v) => set('locale', v ?? '')} />
               </Field>
             </div>
             <div className="pm-form-actions">

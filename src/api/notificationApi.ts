@@ -14,6 +14,7 @@ export interface NotificationRecord {
   title: string;
   body: string;
   params: Record<string, string | number>;
+  content?: Record<string, { title: string; body: string }>;
   link?: NotificationLink;
   source: string;
   sourceEventId: string;

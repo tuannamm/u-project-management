@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TypeIcon, TypeRef } from '../../api/typesApi';
 import { Badge } from '../kit/Badge';
 import {
   IconActivity, IconAlertTriangle, IconCalendar, IconCheckSquare, IconCircle, IconClipboardCheck, IconClock,
   IconFolderKanban, IconInfo, IconPencil, IconSend, IconStamp, IconUsers,
 } from '../kit/icons';
-
-export const UNTYPED_LABEL = 'Chưa phân loại';
-export const INACTIVE_SUFFIX = ' (ngừng dùng)';
 
 const ICONS: Record<TypeIcon, typeof IconCircle> = {
   folder: IconFolderKanban,
@@ -31,7 +29,8 @@ export function typeIcon(name: TypeIcon): ReactNode {
 
 /** Nhãn loại: màu + icon + tên (không dựa vào màu đơn thuần). */
 export function TypeBadge({ type }: { type?: Pick<TypeRef, 'name' | 'color' | 'icon'> | null }) {
-  if (!type) return <span className="hint">{UNTYPED_LABEL}</span>;
+  const { t } = useTranslation('shared');
+  if (!type) return <span className="hint">{t('untyped')}</span>;
   return (
     <Badge size="sm" tone={type.color} icon={typeIcon(type.icon)}>
       {type.name}

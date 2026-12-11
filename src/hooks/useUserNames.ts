@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { directoryApi } from '../api/directoryApi';
-import { isSystemId, SYSTEM_ACTOR_LABEL } from '../lib/systemActor';
+import { isSystemId, systemActorLabel } from '../lib/systemActor';
+import { useTranslation } from 'react-i18next';
 import { usePermissions } from '../permissions/PermissionsProvider';
 
 /**
@@ -8,6 +9,7 @@ import { usePermissions } from '../permissions/PermissionsProvider';
  * chỉ hỏi những id chưa có, gom thành một lần gọi. Chưa có tên (hoặc user đã bị khóa) thì rút gọn id.
  */
 export function useUserNames(ids: Array<string | null | undefined>): (id: string | null | undefined) => string {
+  useTranslation();
   const { api } = usePermissions();
   const directory = useMemo(() => directoryApi(api), [api]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -39,7 +41,7 @@ export function useUserNames(ids: Array<string | null | undefined>): (id: string
 
   return (id) => {
     if (!id) return '—';
-    if (isSystemId(id)) return SYSTEM_ACTOR_LABEL;
+    if (isSystemId(id)) return systemActorLabel();
     return names[id] ?? `${id.slice(0, 8)}…`;
   };
 }

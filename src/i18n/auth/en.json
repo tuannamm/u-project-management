@@ -1,0 +1,22 @@
+{
+  "redirecting": "Redirecting to sign in…",
+  "serverDownTitle": "Cannot reach the sign-in server",
+  "serverDownBody": "Please check that Keycloak is running and try again.",
+  "retry": "Try again",
+  "permLoading": "Loading permissions…",
+  "permError": "Could not load permissions. Please try again.",
+  "callbackError": "Sign-in could not be completed. Please reload the page.",
+  "callbackLoading": "Signing in…",
+  "forbiddenTitle": "Access denied",
+  "forbiddenBody": "Your account has not been granted permission for this content.",
+  "toDashboard": "Back to dashboard",
+  "notFound": "Page not found",
+  "toHome": "Back to home",
+  "pagerLabel": "Pagination",
+  "prev": "Previous",
+  "next": "Next",
+  "pagerInfo": "Page {{page}} of {{pages}} · {{total}} items",
+  "confirmGroup": "Confirm",
+  "no": "No",
+  "anonymous": "User"
+}

@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
 import { resourceApi, type ProjectMember } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -21,6 +22,7 @@ import { useProject } from './projectContext';
 
 /** Tab Thành viên: thêm qua danh bạ, gỡ (bắt buộc chọn người nhận thay nếu còn việc chưa xong). */
 export function ProjectMembersTab() {
+  const { t } = useTranslation('projects');
   const { project, members, canManage, reload } = useProject();
   const { api, can } = usePermissions();
   const meId = useMeId();
@@ -61,7 +63,7 @@ export function ProjectMembersTab() {
       idem.renew();
       setAdding(false);
       setNewUserId('');
-      setNotice('Đã thêm thành viên vào dự án.');
+      setNotice(t('memberNotice'));
       reload();
     } catch (failure) {
       idem.onError(failure);
@@ -74,11 +76,11 @@ export function ProjectMembersTab() {
   return (
     <div>
       <div className="pm-tab-head">
-        <h2>Thành viên</h2>
+        <h2>{t('members')}</h2>
         {editable && (
           <Button size="sm" onClick={() => openAddDialog(true)}>
             <IconPlus aria-hidden="true" />
-            Thêm thành viên
+            {t('addMember')}
           </Button>
         )}
       </div>
@@ -92,14 +94,14 @@ export function ProjectMembersTab() {
       )}
 
       <DataTable
-        caption="Thành viên dự án"
+        caption={t('memberList')}
         rows={members}
         rowKey={(m) => m.userId}
-        empty="Chưa có thành viên nào."
+        empty={t('noMembers')}
         columns={[
           {
             key: 'name',
-            header: 'Thành viên',
+            header: t('members'),
             render: (m) => {
               const display = nameOf(m.userId);
               return (
@@ -112,33 +114,33 @@ export function ProjectMembersTab() {
           },
           {
             key: 'role',
-            header: 'Vai trò',
+            header: t('role'),
             render: (m) =>
-              m.role === 'manager' ? <StatusBadge tone="info">Quản lý</StatusBadge> : 'Thành viên',
+              m.role === 'manager' ? <StatusBadge tone="info">{t('manager')}</StatusBadge> : t('member'),
           },
-          { key: 'addedBy', header: 'Thêm bởi', render: (m) => nameOf(m.addedBy) },
+          { key: 'addedBy', header: t('addedBy'), render: (m) => nameOf(m.addedBy) },
           {
             key: 'addedAt',
-            header: 'Ngày thêm',
+            header: t('addedAt'),
             render: (m) => <span className="dtx-num">{formatDate(m.addedAt.slice(0, 10))}</span>,
           },
           {
             key: 'actions',
-            header: <span className="dtx-sr">Thao tác</span>,
-            mobileLabel: 'Thao tác',
+            header: <span className="dtx-sr">{t('actionsColumn')}</span>,
+            mobileLabel: t('actionsColumn'),
             align: 'right',
             render: (m) =>
               editable && m.role !== 'manager' ? (
                 <Button
                   variant="danger"
                   size="sm"
-                  aria-label={`Gỡ ${nameOf(m.userId)}`}
+                  aria-label={t('removePerson', { name: nameOf(m.userId) })}
                   onClick={() => {
                     setRemoving(m);
                     setNotice(null);
                   }}
                 >
-                  Gỡ
+                  {t('remove')}
                 </Button>
               ) : null,
           },
@@ -148,13 +150,13 @@ export function ProjectMembersTab() {
       <Dialog
         open={adding}
         onOpenChange={openAddDialog}
-        title="Thêm thành viên"
-        description="Quản lý cấp cao không thể trở thành thành viên hoặc quản lý dự án."
+        title={t('addMember')}
+        description={t('addMemberRestriction')}
       >
-        <form className="pm-dialog-form" aria-label="Thêm thành viên" onSubmit={add}>
+        <form className="pm-dialog-form" aria-label={t('addMember')} onSubmit={add}>
           {addError && <Alert tone="err">{addError}</Alert>}
           <UserPicker
-            label="Người dùng"
+            label={t('user')}
             required
             exclude={excludedAddIds}
             onChange={(user) => {
@@ -164,10 +166,10 @@ export function ProjectMembersTab() {
           />
           <div className="dtx-dialog__foot">
             <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              Hủy
+              {t('cancel')}
             </Button>
             <Button type="submit" size="sm" disabled={!newUserId || addBusy}>
-              {addBusy ? 'Đang thêm…' : 'Thêm'}
+              {t(addBusy ? 'adding' : 'add')}
             </Button>
           </div>
         </form>
@@ -179,7 +181,7 @@ export function ProjectMembersTab() {
           onCancel={() => setRemoving(null)}
           onDone={(count) => {
             setRemoving(null);
-            setNotice(count > 0 ? `Đã gỡ thành viên và chuyển ${count} công việc.` : 'Đã gỡ thành viên.');
+            setNotice(count > 0 ? t('removedReassigned', { count }) : t('removed'));
             reload();
           }}
         />
@@ -201,6 +203,7 @@ export function RemoveMemberForm({
   onCancel: () => void;
   onDone: (reassigned: number) => void;
 }) {
+  const { t } = useTranslation('projects');
   const { project, members } = useProject();
   const { api } = usePermissions();
   const resource = useMemo(() => resourceApi(api), [api]);
@@ -242,22 +245,21 @@ export function RemoveMemberForm({
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
-      title="Gỡ thành viên khỏi dự án"
-      description={`Bạn đang thao tác gỡ ${nameOf(member.userId)} khỏi dự án ${project.key}.`}
+      title={t('removeMemberTitle')}
+      description={t('removeMemberDescription', { name: nameOf(member.userId), key: project.key })}
     >
-      <form className="pm-dialog-form" aria-label="Gỡ thành viên" onSubmit={submit}>
+      <form className="pm-dialog-form" aria-label={t('removeMember')} onSubmit={submit}>
         {needsReassign && (
           <>
-            <Alert tone="warn" title="Thành viên còn công việc chưa hoàn thành">
-              Thành viên này còn {openTasks} công việc chưa hoàn thành. Hãy chọn người nhận thay; các việc đã hoàn
-              thành giữ nguyên người thực hiện.
+            <Alert tone="warn" title={t('unfinishedTasks')}>
+              {t('unfinishedDescription', { count: openTasks ?? 0 })}
             </Alert>
-            <Field label="Chuyển việc cho *">
+            <Field label={t('reassignRequired')}>
               <Select
-                aria-label="Chuyển việc cho"
+                aria-label={t('reassign')}
                 items={candidateOptions}
                 value={reassignTo || null}
-                placeholder="— Chọn người nhận —"
+                placeholder={t('selectAssignee')}
                 onValueChange={(next) => setReassignTo(next ?? '')}
               />
             </Field>
@@ -266,10 +268,10 @@ export function RemoveMemberForm({
         {error && <Alert tone="err">{error}</Alert>}
         <div className="dtx-dialog__foot">
           <Button variant="ghost" size="sm" onClick={onCancel}>
-            Hủy
+            {t('cancel')}
           </Button>
           <Button type="submit" variant="danger" size="sm" disabled={busy || (needsReassign && !reassignTo)}>
-            {needsReassign ? 'Chuyển việc và gỡ' : 'Gỡ thành viên'}
+            {t(needsReassign ? 'reassignAndRemove' : 'removeMember')}
           </Button>
         </div>
       </form>

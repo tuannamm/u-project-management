@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/kit/Button';
 import { Dialog } from '../../components/kit/Overlays';
@@ -18,6 +20,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  useTranslation('users');
   return (
     <Dialog
       open
@@ -27,7 +30,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
-            Không
+            {i18n.t('users:text0')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}

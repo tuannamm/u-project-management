@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { Button } from '../kit/Button';
 
@@ -15,6 +16,7 @@ export function ConfirmButton({
   disabled?: boolean;
   variant?: 'danger' | 'secondary';
 }) {
+  const { t } = useTranslation('auth');
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
@@ -24,7 +26,7 @@ export function ConfirmButton({
     );
   }
   return (
-    <span role="group" aria-label="Xác nhận" className="confirm">
+    <span role="group" aria-label={t('confirmGroup')} className="confirm">
       <Button
         variant="danger"
         size="sm"
@@ -36,7 +38,7 @@ export function ConfirmButton({
         {confirmLabel}
       </Button>
       <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>
-        Không
+        {t('no')}
       </Button>
     </span>
   );

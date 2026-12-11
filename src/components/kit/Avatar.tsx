@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { IconUser } from './icons';
 import { initials } from './initials';
@@ -17,11 +18,12 @@ export type AvatarProps = {
 
 /** Photo, else initials of the first + last word, else a person icon. */
 export function Avatar({ name, src, size = 'md', shape = 'square', title, decorative }: AvatarProps) {
+  const { t } = useTranslation('shared');
   const [img, setImg] = useState<{ src: string; ok: boolean }>();
   const cur = img?.src === src ? img : undefined;
   const loaded = cur?.ok === true;
   const failed = cur?.ok === false;
-  const label = name.trim() || 'Người dùng';
+  const label = name.trim() || t('user');
   const text = initials(name);
   return (
     <span

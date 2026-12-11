@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { toneIcon, type StatusTone } from './Badge';
 import { Button } from './Button';
@@ -29,10 +30,11 @@ export function Alert({
   icon,
   action,
   onClose,
-  closeLabel = 'Đóng',
+  closeLabel,
   className,
   ...rest
 }: AlertProps) {
+  const { t } = useTranslation('shared');
   return (
     <div role={tone === 'err' ? 'alert' : 'status'} className={cx('dtx-alert', `dtx-tone-${tone}`, className)} {...rest}>
       {icon !== false && (
@@ -46,7 +48,7 @@ export function Alert({
         {action && <div className="dtx-alert__actions">{action}</div>}
       </div>
       {onClose && (
-        <Button variant="ghost" size="sm" icon aria-label={closeLabel} className="dtx-alert__close" onClick={onClose}>
+        <Button variant="ghost" size="sm" icon aria-label={closeLabel ?? t('close')} className="dtx-alert__close" onClick={onClose}>
           <IconX aria-hidden="true" />
         </Button>
       )}

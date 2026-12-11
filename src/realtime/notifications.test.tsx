@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import i18n from '../i18n';
 import userEvent from '@testing-library/user-event';
 import type { NotificationRecord } from '../api/notificationApi';
 import { fakeApi, renderWithAccess } from '../testUtils';
@@ -16,6 +17,16 @@ jest.mock('./NotificationsProvider', () => {
   return { ...actual, useNotifications: () => ({ count: 105, revision: 0, refresh: jest.fn() }) };
 });
 const item: NotificationRecord = { id: 'n', userId: 'u', template: '', title: 'Tin', body: '', params: {}, source: '', sourceEventId: '', createdAt: '', readAt: null };
+
+it('switches the page and server-provided notification content', async () => {
+  const fake = fakeApi({ 'GET /notifications?limit=10': () => ({ items: [{ ...item, content: { vi: { title: 'Xin chào', body: 'Nội dung' }, en: { title: 'Hello', body: 'Message' } } }], pageInfo: {} }) });
+  render(renderWithAccess(<NotificationsPage />, { permissions: [], api: fake.api, path: '/notifications' }).element);
+  await screen.findByText('Xin chào');
+  await act(async () => { await i18n.changeLanguage('en'); });
+  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(screen.getByText('Message')).toBeInTheDocument();
+});
 it('applies all realtime event kinds', () => {
   expect(applyNotificationEvent([], { kind: 'created', notification: item })).toEqual([item]);
   expect(applyNotificationEvent([item], { kind: 'read', id: 'n', readAt: 'now' })[0].readAt).toBe('now');

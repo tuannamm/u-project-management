@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert } from '../../components/kit/Alert';
 import { Badge } from '../../components/kit/Badge';
 import { Button } from '../../components/kit/Button';
@@ -36,11 +37,12 @@ export function WidgetCard({
   containerRef,
   children,
 }: WidgetCardProps) {
+  const { t } = useTranslation('dashboard');
   const headerAction = (refetching || asOf || action) && (
     <>
       {refetching && (
         <Badge size="sm" tone="brand" live>
-          Đang cập nhật
+          {t('refreshing')}
         </Badge>
       )}
       {asOf && (
@@ -61,10 +63,10 @@ export function WidgetCard({
             <div className="pm-widget__error">
               <Alert
                 tone="err"
-                title="Không tải được dữ liệu"
+                title={t('dataError')}
                 action={
                   <Button variant="secondary" size="sm" onClick={onRetry}>
-                    Thử lại
+                    {t('retry')}
                   </Button>
                 }
               >
@@ -74,7 +76,7 @@ export function WidgetCard({
           )}
           {loading && !hasData && (
             <div className="pm-widget__skeleton">
-              {skeleton ?? <SkeletonText lines={4} label="Đang tải dữ liệu" />}
+              {skeleton ?? <SkeletonText lines={4} label={t('loadingData')} />}
             </div>
           )}
           {hasData && children}

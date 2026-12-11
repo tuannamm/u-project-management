@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { isQuarterHour } from './budgetMath';
 
 export interface CreateProjectFormState {
@@ -22,37 +23,37 @@ export function validateCreateProject(input: CreateProjectFormState): CreateProj
   const description = input.description.trim();
 
   if (!key) {
-    errors.key = 'Vui lòng nhập mã dự án.';
+    errors.key = i18n.t('projects:keyMissing');
   } else if (!PROJECT_KEY_PATTERN.test(key)) {
-    errors.key = 'Mã dự án gồm 2–10 ký tự chữ/số và bắt đầu bằng chữ cái.';
+    errors.key = i18n.t('projects:keyInvalid');
   }
 
   if (!name) {
-    errors.name = 'Vui lòng nhập tên dự án.';
+    errors.name = i18n.t('projects:nameMissing');
   } else if (name.length > 100) {
-    errors.name = 'Tên dự án tối đa 100 ký tự.';
+    errors.name = i18n.t('projects:nameTooLong');
   }
 
   if (description.length > 2000) {
-    errors.description = 'Mô tả tối đa 2000 ký tự.';
+    errors.description = i18n.t('projects:descriptionTooLong');
   }
 
   if (!input.typeId) {
-    errors.typeId = 'Vui lòng chọn loại dự án.';
+    errors.typeId = i18n.t('projects:typeMissing');
   }
 
   if (!input.managerId.trim()) {
-    errors.managerId = 'Vui lòng chọn quản lý dự án.';
+    errors.managerId = i18n.t('projects:managerMissing');
   }
 
   if (input.startDate && input.endDate && input.endDate < input.startDate) {
-    errors.endDate = 'Ngày kết thúc không được trước ngày bắt đầu.';
+    errors.endDate = i18n.t('projects:endBeforeStart');
   }
 
   if (input.budgetHours.trim() !== '') {
     const parsed = Number(input.budgetHours);
     if (!isQuarterHour(parsed)) {
-      errors.budgetHours = 'Ngân sách giờ phải từ 0,25 đến 1.000.000 và là bội số của 0,25.';
+      errors.budgetHours = i18n.t('projects:invalidBudget');
     }
   }
 
@@ -74,17 +75,17 @@ export function validateEditProject(input: EditProjectFormState): EditProjectErr
   const description = input.description.trim();
 
   if (!name) {
-    errors.name = 'Vui lòng nhập tên dự án.';
+    errors.name = i18n.t('projects:nameMissing');
   } else if (name.length > 100) {
-    errors.name = 'Tên dự án tối đa 100 ký tự.';
+    errors.name = i18n.t('projects:nameTooLong');
   }
 
   if (description.length > 2000) {
-    errors.description = 'Mô tả tối đa 2000 ký tự.';
+    errors.description = i18n.t('projects:descriptionTooLong');
   }
 
   if (input.startDate && input.endDate && input.endDate < input.startDate) {
-    errors.endDate = 'Ngày kết thúc không được trước ngày bắt đầu.';
+    errors.endDate = i18n.t('projects:endBeforeStart');
   }
 
   return errors;

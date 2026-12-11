@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/kit/Button';
 import { DataTable, type Column } from '../../components/kit/DataTable';
 
@@ -9,9 +10,10 @@ export function ChartViewToggle({
   showTable: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation('dashboard');
   return (
     <Button type="button" variant="ghost" size="sm" aria-pressed={showTable} onClick={onToggle}>
-      {showTable ? 'Xem biểu đồ' : 'Xem bảng'}
+      {t(showTable ? 'showChart' : 'showTable')}
     </Button>
   );
 }

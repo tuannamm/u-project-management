@@ -1,5 +1,8 @@
+import i18n from '../../../i18n';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { activityDetailLabel } from '../../activities/activityDetail';
 import { activityApi } from '../../../api/activityApi';
 import { Alert } from '../../../components/kit/Alert';
 import { Avatar } from '../../../components/kit/Avatar';
@@ -17,7 +20,7 @@ import { typeLabel } from '../../activities/activityQuery';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { useProject } from '../projectContext';
 import {
-  ACTIVITY_TYPE_OPTIONS,
+  activityTypeOptions,
   formatActivityAction,
   resolveActivityActor,
   resolveActivityLink,
@@ -27,6 +30,7 @@ const LIMIT = 20;
 
 /** Tab Hoạt động của dự án: nhật ký sự kiện theo con trỏ (GET /projects/:projectId/activities). */
 export function ProjectActivitiesTab() {
+  useTranslation();
   const { project, members } = useProject();
   const { api, can } = usePermissions();
   const activity = useMemo(() => activityApi(api), [api]);
@@ -62,7 +66,7 @@ export function ProjectActivitiesTab() {
 
   const actorOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Mọi người thực hiện' },
+      { value: '', label: i18n.t('activity:ui17') },
       ...members.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
     ],
     [members, nameOf],
@@ -79,18 +83,18 @@ export function ProjectActivitiesTab() {
   return (
     <div>
       <div className="pm-tab-head">
-        <h2>Hoạt động</h2>
+        <h2>{i18n.t('activity:ui3')}</h2>
         <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
           <IconRefresh aria-hidden="true" />
-          Làm mới
+          {i18n.t('activity:ui7')}
         </Button>
       </div>
 
       <div className="pm-toolbar pm-tab-toolbar">
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Lọc theo loại hoạt động"
-            items={ACTIVITY_TYPE_OPTIONS}
+            aria-label={i18n.t('activity:ui25')}
+            items={activityTypeOptions()}
             value={typeFilter}
             onValueChange={(next) => {
               setCursorStack([]);
@@ -100,7 +104,7 @@ export function ProjectActivitiesTab() {
         </div>
         <div className="pm-toolbar__select">
           <Select
-            aria-label="Lọc theo người thực hiện"
+            aria-label={i18n.t('activity:ui26')}
             items={actorOptions}
             value={actorId}
             onValueChange={(next) => {
@@ -112,7 +116,7 @@ export function ProjectActivitiesTab() {
         {hasFilters && (
           <div className="pm-toolbar__actions">
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Xóa bộ lọc
+              {i18n.t('activity:ui1')}
             </Button>
           </div>
         )}
@@ -121,10 +125,10 @@ export function ProjectActivitiesTab() {
       {error && (
         <Alert
           tone="err"
-          title="Không tải được nhật ký hoạt động"
+          title={i18n.t('activity:ui18')}
           action={
             <Button variant="secondary" size="sm" onClick={reload}>
-              Thử lại
+              {i18n.t('activity:ui19')}
             </Button>
           }
         >
@@ -133,7 +137,7 @@ export function ProjectActivitiesTab() {
       )}
 
       {!error && loading && !data && (
-        <div className="dtx-skeleton-stack" aria-busy="true" aria-label="Đang tải hoạt động">
+        <div className="dtx-skeleton-stack" aria-busy="true" aria-label={i18n.t('activity:ui27')}>
           {Array.from({ length: 4 }, (_, idx) => (
             <div key={idx} className="pm-activity-item">
               <Skeleton width={28} height={28} />
@@ -149,29 +153,29 @@ export function ProjectActivitiesTab() {
       {!error && data && data.items.length === 0 && (
         <EmptyState
           icon={<IconActivity />}
-          title={hasFilters ? 'Không có hoạt động khớp bộ lọc' : 'Chưa có hoạt động nào'}
+          title={hasFilters ? i18n.t('activity:ui21') : i18n.t('activity:ui22')}
           action={
             hasFilters ? (
               <Button variant="secondary" size="sm" onClick={clearFilters}>
-                Xóa bộ lọc
+                {i18n.t('activity:ui1')}
               </Button>
             ) : undefined
           }
         >
           {hasFilters
-            ? 'Thử thay đổi loại hoạt động hoặc người thực hiện.'
-            : 'Các thay đổi trong dự án sẽ được ghi nhận tại đây.'}
+            ? i18n.t('activity:ui28')
+            : i18n.t('activity:ui29')}
         </EmptyState>
       )}
 
       {!error && data && data.items.length > 0 && (
         <>
-          <ul className="pm-activity-list" aria-label="Nhật ký hoạt động dự án">
+          <ul className="pm-activity-list" aria-label={i18n.t('activity:ui30')}>
             {data.items.map((entry) => {
               const actorName = resolveActivityActor(entry.actor, nameOf);
               const actionText = formatActivityAction(entry);
               const targetLink = resolveActivityLink(entry, project.id, canReadAllTimesheets);
-              const targetLabel = entry.target?.label || entry.target?.id;
+              const targetLabel = activityDetailLabel(entry) || entry.target?.id;
 
               return (
                 <li key={entry.id} className="pm-activity-item">
@@ -206,7 +210,7 @@ export function ProjectActivitiesTab() {
               hasNext={Boolean(data.pageInfo?.hasNext && data.pageInfo?.nextCursor)}
               loading={loading}
               pageLabel={`Trang ${cursorStack.length + 1}`}
-              summary={`Đang hiển thị ${data.items.length} hoạt động`}
+              summary={i18n.t('activity:summary', { count: data.items.length })}
               onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
               onNext={() => {
                 const next = data.pageInfo?.nextCursor;

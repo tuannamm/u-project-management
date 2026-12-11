@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { createContext, useContext, useEffect } from 'react';
 
 export interface CrumbDef {
@@ -23,25 +24,22 @@ export function useBreadcrumbs(crumbs: CrumbDef[] | null): void {
   }, [setCrumbs, key]);
 }
 
-export const PROJECT_TAB_LABELS: Record<string, string> = {
-  tasks: 'Công việc',
-  members: 'Thành viên',
-  time: 'Chấm công',
-  activities: 'Hoạt động',
-  review: 'Xem xét dự án',
+const projectTabLabel = (tab: string) => {
+  const keys: Record<string, string> = { tasks: 's13', members: 's12', time: 's3', activities: 's6', review: 's14' };
+  return keys[tab] ? i18n.t(`layout:${keys[tab]}`) : undefined;
 };
 
 export function projectBreadcrumbs(project: { id: string; key: string }, tab?: string): CrumbDef[] {
   const base = `/projects/${encodeURIComponent(project.id)}/tasks`;
   if (tab) {
     return [
-      { label: 'Dự án', to: '/projects' },
+      { label: i18n.t("layout:s1"), to: '/projects' },
       { label: project.key, to: base },
-      { label: PROJECT_TAB_LABELS[tab] ?? tab },
+      { label: projectTabLabel(tab) ?? tab },
     ];
   }
   return [
-    { label: 'Dự án', to: '/projects' },
+    { label: i18n.t("layout:s1"), to: '/projects' },
     { label: project.key },
   ];
 }
@@ -49,9 +47,9 @@ export function projectBreadcrumbs(project: { id: string; key: string }, tab?: s
 export function taskBreadcrumbs(project: { id: string; key: string }, task: { key: string }): CrumbDef[] {
   const tasksBase = `/projects/${encodeURIComponent(project.id)}/tasks`;
   return [
-    { label: 'Dự án', to: '/projects' },
+    { label: i18n.t("layout:s1"), to: '/projects' },
     { label: project.key, to: tasksBase },
-    { label: 'Công việc', to: tasksBase },
+    { label: i18n.t("layout:s13"), to: tasksBase },
     { label: task.key },
   ];
 }
@@ -62,67 +60,67 @@ export function taskBreadcrumbs(project: { id: string; key: string }, task: { ke
 export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   const parts = pathname.split('/').filter(Boolean);
   if (parts.length === 0 || (parts[0] === 'dashboard' && parts.length === 1)) {
-    return [{ label: 'Tổng quan' }];
+    return [{ label: i18n.t("layout:s0") }];
   }
 
   const [root, second, third] = parts;
   if (root === 'me') {
-    return [{ label: 'Tổng quan', to: '/dashboard' }, { label: second === 'profile' ? 'Thông tin cá nhân' : 'Quyền của tôi' }];
+    return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: second === 'profile' ? i18n.t("layout:s15") : i18n.t("layout:s16") }];
   }
   if (root === 'projects') {
-    if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Dự án' }];
-    if (second === 'new') return [{ label: 'Dự án', to: '/projects' }, { label: 'Tạo dự án' }];
+    if (!second) return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s1") }];
+    if (second === 'new') return [{ label: i18n.t("layout:s1"), to: '/projects' }, { label: i18n.t("layout:s17") }];
     const base = `/projects/${second}/tasks`;
     const crumbs: CrumbDef[] = [
-      { label: 'Dự án', to: '/projects' },
-      { label: 'Chi tiết dự án', to: third ? base : undefined },
+      { label: i18n.t("layout:s1"), to: '/projects' },
+      { label: i18n.t("layout:s18"), to: third ? base : undefined },
     ];
     if (third) {
-      crumbs.push({ label: PROJECT_TAB_LABELS[third] ?? 'Chi tiết' });
+      crumbs.push({ label: projectTabLabel(third) ?? i18n.t("layout:s19") });
     }
     return crumbs;
   }
 
   if (root === 'tasks') {
     return second
-      ? [{ label: 'Dự án', to: '/projects' }, { label: 'Chi tiết công việc' }]
-      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Công việc' }];
+      ? [{ label: i18n.t("layout:s1"), to: '/projects' }, { label: i18n.t("layout:s20") }]
+      : [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s13") }];
   }
 
-  if (root === 'my-tasks') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Công việc của tôi' }];
-  if (root === 'timesheet') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Chấm công' }];
+  if (root === 'my-tasks') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s2") }];
+  if (root === 'timesheet') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s3") }];
 
   if (root === 'timesheet-review') {
     return second
-      ? [{ label: 'Duyệt chấm công', to: '/timesheet-review' }, { label: 'Chi tiết bảng chấm công' }]
-      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Duyệt chấm công' }];
+      ? [{ label: i18n.t("layout:s5"), to: '/timesheet-review' }, { label: i18n.t("layout:s21") }]
+      : [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s5") }];
   }
 
   if (root === 'approvals') {
     return second
-      ? [{ label: 'Phê duyệt', to: '/approvals' }, { label: 'Chi tiết phê duyệt' }]
-      : [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Phê duyệt' }];
+      ? [{ label: i18n.t("layout:s4"), to: '/approvals' }, { label: i18n.t("layout:s22") }]
+      : [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s4") }];
   }
 
-  if (root === 'notifications') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Thông báo' }];
-  if (root === 'activities') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Hoạt động' }];
+  if (root === 'notifications') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s23") }];
+  if (root === 'activities') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s6") }];
 
-  if (root === 'project-types') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Loại dự án' }];
-  if (root === 'task-types') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Loại công việc' }];
+  if (root === 'project-types') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s8") }];
+  if (root === 'task-types') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s9") }];
 
   if (root === 'user-management') {
-    if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Quản lý người dùng' }];
-    const crumbs: CrumbDef[] = [{ label: 'Quản lý người dùng', to: '/user-management' }];
+    if (!second) return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s7") }];
+    const crumbs: CrumbDef[] = [{ label: i18n.t("layout:s7"), to: '/user-management' }];
     if (second === 'users') {
-      crumbs.push({ label: 'Người dùng', to: third ? '/user-management/users' : undefined });
-      if (third === 'new') crumbs.push({ label: 'Tạo người dùng' });
-      else if (third) crumbs.push({ label: 'Chi tiết người dùng' });
+      crumbs.push({ label: i18n.t("layout:s24"), to: third ? '/user-management/users' : undefined });
+      if (third === 'new') crumbs.push({ label: i18n.t("layout:s25") });
+      else if (third) crumbs.push({ label: i18n.t("layout:s26") });
     } else if (second === 'roles') {
-      crumbs.push({ label: 'Vai trò', to: third ? '/user-management/roles' : undefined });
+      crumbs.push({ label: i18n.t("layout:s27"), to: third ? '/user-management/roles' : undefined });
       if (third) crumbs.push({ label: decodeURIComponent(third) });
     }
     return crumbs;
   }
 
-  return [{ label: 'Trang' }];
+  return [{ label: i18n.t("layout:s28") }];
 }

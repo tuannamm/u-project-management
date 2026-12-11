@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { ForbiddenPage } from '../pages/ForbiddenPage';
 import { usePermissions } from './PermissionsProvider';
@@ -11,8 +12,9 @@ export function RequirePermission({
   children: ReactNode;
 }) {
   const { status, can } = usePermissions();
-  if (status === 'idle' || status === 'loading') return <p role="status">Đang tải quyền…</p>;
-  if (status === 'error') return <p role="alert">Không tải được quyền. Vui lòng thử lại.</p>;
+  const { t } = useTranslation('auth');
+  if (status === 'idle' || status === 'loading') return <p role="status">{t('permLoading')}</p>;
+  if (status === 'error') return <p role="alert">{t('permError')}</p>;
   const allowed = typeof permission === 'string' ? can(permission) : permission.some((p) => can(p));
   return allowed ? <>{children}</> : <ForbiddenPage />;
 }

@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { Button } from './Button';
 import { useEscapeLayer } from './escapeStack';
 import { useFieldControlProps } from './Field';
 import { IconCalendar, IconChevronDown, IconChevronLeft, IconChevronRight } from './icons';
+import { intlLocale } from '../../i18n/format';
 import {
   DEFAULT_DATE_FORMAT,
   addDays,
@@ -17,22 +19,6 @@ import {
   weekday,
 } from './date';
 
-const WEEKDAYS: [string, string][] = [
-  ['T2', 'Thứ Hai'],
-  ['T3', 'Thứ Ba'],
-  ['T4', 'Thứ Tư'],
-  ['T5', 'Thứ Năm'],
-  ['T6', 'Thứ Sáu'],
-  ['T7', 'Thứ Bảy'],
-  ['CN', 'Chủ Nhật'],
-];
-const longDate = new Intl.DateTimeFormat('vi-VN', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 const inRange = (iso: string | null, min?: string, max?: string): iso is string =>
   !!iso && (!min || iso >= min) && (!max || iso <= max);
 
@@ -50,6 +36,15 @@ export type CalendarProps = {
 
 /** Month grid, Monday first. */
 export function Calendar({ value, range, onValueChange, min, max, autoFocus, className }: CalendarProps) {
+  const { t, i18n } = useTranslation('shared');
+  const locale = intlLocale();
+  const longDate = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const weekdays = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(Date.UTC(2024, 0, i + 1));
+    const short = i18n.language === 'vi' ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i] : new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(date);
+    const full = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date);
+    return [short, full];
+  });
   const anchor = value ?? range?.from ?? null;
   const [focus, setFocus] = useState(() => clampDate(anchor ?? todayIso(), min, max));
   const [hover, setHover] = useState<string | null>(null);
@@ -104,19 +99,19 @@ export function Calendar({ value, range, onValueChange, min, max, autoFocus, cla
         <button
           type="button"
           className="dtx-cal__nav"
-          aria-label="Tháng trước"
+          aria-label={t('previousMonth')}
           disabled={!!min && toIso(y, m, 0) < min}
           onClick={() => setFocus(clampDate(addMonths(focus, -1), min, max))}
         >
           <IconChevronLeft aria-hidden="true" />
         </button>
         <span className="dtx-cal__title" id={titleId} aria-live="polite">
-          Tháng {m + 1}, {y}
+          {i18n.language === 'vi' ? t('monthYear', { month: m + 1, year: y }) : new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m, 1)))}
         </span>
         <button
           type="button"
           className="dtx-cal__nav"
-          aria-label="Tháng sau"
+          aria-label={t('nextMonth')}
           disabled={!!max && toIso(y, m + 1, 1) > max}
           onClick={() => setFocus(clampDate(addMonths(focus, 1), min, max))}
         >
@@ -133,7 +128,7 @@ export function Calendar({ value, range, onValueChange, min, max, autoFocus, cla
       >
         <thead>
           <tr>
-            {WEEKDAYS.map(([s, full]) => (
+            {weekdays.map(([s, full]) => (
               <th key={s} scope="col" abbr={full}>
                 {s}
               </th>
@@ -197,14 +192,17 @@ export function DatePicker({
   onOutOfRange,
   min,
   max,
-  format = DEFAULT_DATE_FORMAT,
-  placeholder = format.toLowerCase(),
+  format: formatProp,
+  placeholder: placeholderProp,
   size = 'md',
   disabled,
   name,
   className,
   'aria-label': ariaLabel,
 }: DatePickerProps) {
+  const { t, i18n } = useTranslation('shared');
+  const format = formatProp ?? (i18n.language === 'en' ? 'MM/dd/yyyy' : DEFAULT_DATE_FORMAT);
+  const placeholder = placeholderProp ?? format.toLowerCase();
   const field = useFieldControlProps();
   const [inner, setInner] = useState(defaultValue);
   const current = value === undefined ? inner : value;
@@ -286,7 +284,7 @@ export function DatePicker({
         type="button"
         className="dtx-date__btn"
         disabled={disabled}
-        aria-label="Mở lịch"
+        aria-label={t('openCalendar')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
@@ -296,14 +294,14 @@ export function DatePicker({
       {name && <input type="hidden" name={name} value={current ?? ''} />}
       {open && (
         <div className="dtx-select-positioner dtx-select-positioner--inline">
-          <div className="dtx-select-popup dtx-date__popup" role="dialog" aria-label="Chọn ngày">
+          <div className="dtx-select-popup dtx-date__popup" role="dialog" aria-label={t('selectDate')}>
             <Calendar value={current} min={min} max={max} autoFocus onValueChange={pick} />
             <div className="dtx-cal__foot">
               <Button variant="ghost" size="sm" disabled={!current} onClick={() => pick(null)}>
-                Xoá
+                {t('clear')}
               </Button>
               <Button variant="ghost" size="sm" disabled={!inRange(today, min, max)} onClick={() => pick(today)}>
-                Hôm nay
+                {t('today')}
               </Button>
             </div>
           </div>
@@ -339,8 +337,8 @@ export function DateRangePicker({
   onValueChange,
   min,
   max,
-  format = DEFAULT_DATE_FORMAT,
-  placeholder = 'Chọn khoảng ngày',
+  format: formatProp,
+  placeholder: placeholderProp,
   size = 'md',
   disabled,
   label,
@@ -350,6 +348,9 @@ export function DateRangePicker({
   name,
   className,
 }: DateRangePickerProps) {
+  const { t, i18n } = useTranslation('shared');
+  const format = formatProp ?? (i18n.language === 'en' ? 'MM/dd/yyyy' : DEFAULT_DATE_FORMAT);
+  const placeholder = placeholderProp ?? t('selectRange');
   const [inner, setInner] = useState(defaultValue);
   const range = value ?? inner;
   const [open, setOpen] = useState(false);
@@ -417,7 +418,7 @@ export function DateRangePicker({
       </button>
       {open && (
         <div className="dtx-select-positioner dtx-select-positioner--inline">
-          <div className="dtx-select-popup dtx-date__popup" role="dialog" aria-label="Chọn khoảng ngày">
+          <div className="dtx-select-popup dtx-date__popup" role="dialog" aria-label={t('selectRange')}>
             <Calendar
               range={anchor ? { from: anchor, to: null } : range}
               min={min}
@@ -436,10 +437,10 @@ export function DateRangePicker({
                   triggerRef.current?.focus();
                 }}
               >
-                Xoá
+                {t('clear')}
               </Button>
               <span className="dtx-cal__hint" aria-live="polite">
-                {anchor ? 'Chọn ngày kết thúc' : 'Chọn ngày bắt đầu'}
+                {t(anchor ? 'selectEnd' : 'selectStart')}
               </span>
             </div>
           </div>

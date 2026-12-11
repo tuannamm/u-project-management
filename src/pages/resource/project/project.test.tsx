@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import i18n from '../../../i18n';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
@@ -229,6 +230,14 @@ describe('DataTable stacked card attributes', () => {
 });
 
 describe('ProjectsPage', () => {
+  it('translates project filters and table headings when the language changes', async () => {
+    renderProjectApp('/projects', [], { 'GET /projects*': () => ({ items: [], pageInfo: {} }) });
+    await screen.findByText('Chưa có dự án nào');
+    await act(async () => { await i18n.changeLanguage('en'); });
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toBeInTheDocument();
+    expect(screen.getByText('No projects yet')).toBeInTheDocument();
+  });
   it('shows manager display name (read-model or directory fallback), Ngày tạo header, and cursor/sort params', async () => {
     const view = renderProjectApp('/projects', [], {
       'GET /projects*': () => ({

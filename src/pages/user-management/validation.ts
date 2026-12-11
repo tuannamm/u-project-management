@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+
 /** Kiểm tra phía client để báo lỗi ngay tại trường; server vẫn kiểm tra lại. */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -5,21 +7,21 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLE_KEY = /^[a-z][a-z0-9-]{1,49}$/;
 
 export function usernameError(value: string): string | undefined {
-  return value.trim() ? undefined : 'Nhập tên đăng nhập.';
+  return value.trim() ? undefined : i18n.t('users:val.username');
 }
 
 export function emailError(value: string): string | undefined {
   const email = value.trim();
-  if (!email) return 'Nhập email.';
-  return EMAIL.test(email) ? undefined : 'Email không đúng định dạng.';
+  if (!email) return i18n.t('users:val.email');
+  return EMAIL.test(email) ? undefined : i18n.t('users:val.emailFormat');
 }
 
 export function roleKeyError(value: string): string | undefined {
   const key = value.trim();
-  if (!key) return 'Nhập mã vai trò.';
-  return ROLE_KEY.test(key) ? undefined : 'Mã dài 2–50 ký tự, bắt đầu bằng chữ thường; chỉ dùng chữ thường, số hoặc dấu -.';
+  if (!key) return i18n.t('users:val.roleKey');
+  return ROLE_KEY.test(key) ? undefined : i18n.t('users:val.roleKeyFormat');
 }
 
 export function roleNameError(value: string): string | undefined {
-  return value.trim() ? undefined : 'Nhập tên hiển thị.';
+  return value.trim() ? undefined : i18n.t('users:val.roleName');
 }

@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -21,16 +23,21 @@ import { roleKeyError, roleNameError } from './validation';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
 
-export const KIND_LABEL: Record<RoleKind, string> = { system: 'Hệ thống', default: 'Mặc định', custom: 'Tuỳ chỉnh' };
+export const KIND_LABEL: Record<RoleKind, string> = {
+  get system() { return i18n.t('users:text50'); },
+  get default() { return i18n.t('users:text14'); },
+  get custom() { return i18n.t('users:text51'); },
+};
 export const KIND_TONE = { system: 'info', default: 'success', custom: 'neutral' } as const;
 
-const KIND_OPTIONS = [
-  { value: '', label: 'Mọi loại' },
+const kindOptions = () => [
+  { value: '', label: i18n.t('users:text52') },
   ...(Object.keys(KIND_LABEL) as RoleKind[]).map((value) => ({ value, label: KIND_LABEL[value] })),
 ];
 
 /** Danh sách vai trò (lọc tại chỗ) + hộp thoại tạo role custom (roles:write, mở bằng `?create=1`). */
 export function RolesPage() {
+  useTranslation('users');
   const { api, can } = usePermissions();
   const authz = useMemo(() => authorizationApi(api), [api]);
   const canWrite = can('roles:write');
@@ -59,15 +66,15 @@ export function RolesPage() {
       <div className="pm-toolbar" role="search">
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
-          <Input aria-label="Tìm vai trò" placeholder="Tên hoặc mã vai trò…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label={i18n.t('users:text53')} placeholder={i18n.t('users:text54')} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="pm-toolbar__select">
-          <Select aria-label="Lọc theo loại" items={KIND_OPTIONS} value={kind} onValueChange={(next) => setKind(next ?? '')} />
+          <Select aria-label={i18n.t('users:text55')} items={kindOptions()} value={kind} onValueChange={(next) => setKind(next ?? '')} />
         </div>
         {filtering && (
           <div className="pm-toolbar__actions">
             <Button variant="ghost" onClick={clearFilters}>
-              Xóa bộ lọc
+              {i18n.t('users:text56')}
             </Button>
           </div>
         )}
@@ -77,10 +84,10 @@ export function RolesPage() {
         <div className="pm-alert-wrap">
           <Alert
             tone="err"
-            title="Không tải được danh sách vai trò"
+            title={i18n.t('users:text57')}
             action={
               <Button variant="secondary" size="sm" onClick={reload}>
-                Thử lại
+                {i18n.t('users:text6')}
               </Button>
             }
           >
@@ -91,7 +98,7 @@ export function RolesPage() {
 
       {!error && (
         <DataTable
-          caption="Danh sách vai trò"
+          caption={i18n.t('users:text58')}
           loading={loading && !data}
           rows={rows}
           rowKey={(role) => role.key}
@@ -99,31 +106,31 @@ export function RolesPage() {
             filtering ? (
               <EmptyState
                 icon={<IconSearch />}
-                title="Không tìm thấy vai trò phù hợp"
+                title={i18n.t('users:text59')}
                 action={
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Xem tất cả vai trò
+                    {i18n.t('users:text60')}
                   </Button>
                 }
               />
             ) : (
               <EmptyState
                 icon={<IconUser />}
-                title="Chưa có vai trò"
-                action={canWrite ? <LinkButton to="/user-management/roles?create=1" size="sm">Thêm vai trò đầu tiên</LinkButton> : undefined}
+                title={i18n.t('users:text61')}
+                action={canWrite ? <LinkButton to="/user-management/roles?create=1" size="sm">{i18n.t('users:text62')}</LinkButton> : undefined}
               />
             )
           }
           columns={[
             {
               key: 'name',
-              header: 'Vai trò',
+              header: i18n.t('users:text12'),
               render: (role: Role) => <Link to={`/user-management/roles/${encodeURIComponent(role.key)}`}>{role.name}</Link>,
             },
-            { key: 'key', header: 'Mã', render: (role) => <code className="um-key">{role.key}</code> },
-            { key: 'kind', header: 'Loại', render: (role) => <StatusBadge tone={KIND_TONE[role.kind]}>{KIND_LABEL[role.kind]}</StatusBadge> },
-            { key: 'permissions', header: 'Quyền', render: (role) => (role.kind === 'system' ? 'Toàn bộ quyền' : role.permissionKeys.length) },
-            { key: 'users', header: 'Người dùng', align: 'right', render: (role) => <span className="dtx-num">{role.userCount}</span> },
+            { key: 'key', header: i18n.t('users:text63'), render: (role) => <code className="um-key">{role.key}</code> },
+            { key: 'kind', header: i18n.t('users:text64'), render: (role) => <StatusBadge tone={KIND_TONE[role.kind]}>{KIND_LABEL[role.kind]}</StatusBadge> },
+            { key: 'permissions', header: i18n.t('users:text65'), render: (role) => (role.kind === 'system' ? i18n.t('users:text33') : role.permissionKeys.length) },
+            { key: 'users', header: i18n.t('users:text48'), align: 'right', render: (role) => <span className="dtx-num">{role.userCount}</span> },
           ]}
         />
       )}
@@ -134,6 +141,7 @@ export function RolesPage() {
 }
 
 function CreateRoleDialog({ authz, onClose }: { authz: ReturnType<typeof authorizationApi>; onClose: () => void }) {
+  useTranslation('users');
   const navigate = useNavigate();
   const toast = useToast();
   const [form, setForm] = useState({ key: '', name: '', description: '' });
@@ -160,7 +168,7 @@ function CreateRoleDialog({ authz, onClose }: { authz: ReturnType<typeof authori
         name: form.name.trim(),
         ...(description && { description }),
       });
-      toast({ title: 'Đã tạo vai trò.', tone: 'ok' });
+      toast({ title: i18n.t('users:text66'), tone: 'ok' });
       navigate(`/user-management/roles/${encodeURIComponent(created.key)}`);
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'ROLE_CONFLICT') setKeyTaken({ key: form.key.trim(), message: errorMessage(failure) });
@@ -170,24 +178,24 @@ function CreateRoleDialog({ authz, onClose }: { authz: ReturnType<typeof authori
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Tạo vai trò tuỳ chỉnh" description="Gán quyền cho vai trò ở bước tiếp theo.">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={i18n.t('users:text67')} description={i18n.t('users:text68')}>
       <form className="pm-dialog-form" noValidate onSubmit={(event) => void create(event)}>
         {error && <Alert tone="err">{error}</Alert>}
-        <Field label="Mã vai trò" description="Chữ thường, số hoặc dấu -; không đổi được sau khi tạo." error={conflict ?? (submitted && keyError)}>
+        <Field label={i18n.t('users:text69')} description={i18n.t('users:text70')} error={conflict ?? (submitted && keyError)}>
           <Input required maxLength={50} placeholder="vd. editor" autoComplete="off" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} />
         </Field>
-        <Field label="Tên hiển thị" error={submitted && nameError}>
-          <Input required maxLength={100} placeholder="vd. Biên tập viên" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Field label={i18n.t('users:text28')} error={submitted && nameError}>
+          <Input required maxLength={100} placeholder={i18n.t('users:text71')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
-        <Field label="Mô tả">
-          <Input maxLength={255} placeholder="Mô tả ngắn" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        <Field label={i18n.t('users:text30')}>
+          <Input maxLength={255} placeholder={i18n.t('users:text72')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
         <div className="dtx-dialog__foot">
           <Button variant="secondary" onClick={onClose}>
-            Đóng
+            {i18n.t('users:text73')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Đang tạo…' : 'Tạo vai trò'}
+            {busy ? i18n.t('users:text15') : i18n.t('users:text74')}
           </Button>
         </div>
       </form>

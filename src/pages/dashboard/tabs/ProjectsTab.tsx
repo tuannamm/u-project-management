@@ -1,5 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../../i18n';
 import {
   dashboardApi,
   type DashboardProjectCard,
@@ -40,20 +42,20 @@ const PROJECTS_SCOPES = ['projects'] as const;
 const enc = encodeURIComponent;
 
 const NON_ACTIVE_STATUS_HINT: Record<Exclude<ProjectStatus, 'active'>, string> = {
-  submitted: 'Dự án đang chờ Quản lý cấp cao xem xét.',
-  completed: 'Dự án đã hoàn tất và ở chế độ chỉ đọc.',
-  archived: 'Dự án đã được lưu trữ.',
+  submitted: 'pendingReview',
+  completed: 'projectCompleted',
+  archived: 'projectArchived',
 };
 
 function readinessLink(projectId: string, reason: DashboardReadinessReason): { to: string; label: string } {
   switch (reason) {
     case 'NO_TASKS':
     case 'TASK_NOT_DONE':
-      return { to: `/projects/${enc(projectId)}/tasks`, label: 'Xem công việc' };
+      return { to: `/projects/${enc(projectId)}/tasks`, label: i18n.t('dashboard:viewTasks') };
     case 'WEEK_NOT_APPROVED':
-      return { to: `/projects/${enc(projectId)}/time`, label: 'Xem bảng công' };
+      return { to: `/projects/${enc(projectId)}/time`, label: i18n.t('dashboard:viewTimesheet') };
     case 'APPROVAL_PENDING':
-      return { to: '/approvals', label: 'Xem phê duyệt' };
+      return { to: '/approvals', label: i18n.t('dashboard:viewApprovals') };
   }
 }
 
@@ -66,6 +68,7 @@ function ProjectTrendWidget({
   projectName: string;
   refreshNonce: number;
 }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const scopes = useMemo(() => [`project:${projectId}` as const], [projectId]);
@@ -78,43 +81,40 @@ function ProjectTrendWidget({
   const [showTable, setShowTable] = useState(false);
 
   const trend = data?.trend;
-  const labels = useMemo(
-    () => (trend ?? []).map((point) => formatShortDay(point.weekStart)),
-    [trend],
-  );
+  const labels = (trend ?? []).map((point) => formatShortDay(point.weekStart));
   const series = useMemo(
     () => [
       {
-        name: 'Đã ghi (giờ)',
+        name: t('loggedHours'),
         color: 'var(--dtx-primary)',
         data: (trend ?? []).map((point) => minutesToHours(point.loggedMinutes)),
       },
       {
-        name: 'Đã duyệt (giờ)',
+        name: t('approvedHours'),
         color: 'var(--dtx-tone-ok)',
         data: (trend ?? []).map((point) => minutesToHours(point.approvedMinutes)),
       },
     ],
-    [trend],
+    [trend, t],
   );
   const tableRows = useMemo(
     () =>
       (trend ?? []).map((point) => [
-        `Tuần ${formatDate(point.weekStart)}`,
+        t('week', { date: formatDate(point.weekStart) }),
         formatHours(point.loggedMinutes),
         formatHours(point.approvedMinutes),
       ]),
-    [trend],
+    [trend, t],
   );
 
   return (
     <div ref={containerRef} className="pm-project-trend" aria-busy={loading || refetching || undefined}>
       <div className="pm-project-trend__head">
-        <span className="pm-project-section__title">Giờ dự án 12 tuần</span>
+        <span className="pm-project-section__title">{t('projectHours12')}</span>
         <div className="pm-project-trend__actions">
           {refetching && (
             <Badge size="sm" tone="brand" live>
-              Đang cập nhật
+              {t('refreshing')}
             </Badge>
           )}
           {trend && trend.length > 0 && (
@@ -126,10 +126,10 @@ function ProjectTrendWidget({
       {error && (
         <Alert
           tone="err"
-          title="Không tải được xu hướng giờ dự án"
+          title={t('projectTrendError')}
           action={
             <Button variant="secondary" size="sm" onClick={retry}>
-              Thử lại
+              {t('retry')}
             </Button>
           }
         >
@@ -142,16 +142,16 @@ function ProjectTrendWidget({
       {trend && (
         <ChartFrame
           showTable={showTable}
-          tableCaption={`Xu hướng giờ dự án ${projectName} trong 12 tuần`}
-          columns={['Tuần', 'Đã ghi', 'Đã duyệt']}
+          tableCaption={t('projectTrendCaption', { name: projectName })}
+          columns={[t('weekColumn'), t('logged'), t('approved')]}
           rows={tableRows}
         >
           <LineChart
             labels={labels}
             series={series}
             height={170}
-            label={`Giờ dự án ${projectName} 12 tuần`}
-            description={`Biểu đồ đường số giờ đã ghi và đã duyệt của dự án ${projectName} trong 12 tuần`}
+            label={t('projectHoursLabel', { name: projectName })}
+            description={t('projectTrendDescription', { name: projectName })}
             format={{ maximumFractionDigits: 2 }}
           />
         </ChartFrame>
@@ -167,20 +167,18 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
   card: DashboardProjectCard;
   refreshNonce: number;
 }) {
+  const { t } = useTranslation('dashboard');
   const { taskCounts, budget } = card;
   const isActive = card.status === 'active';
   const totalTasks =
     taskCounts.todo + taskCounts.in_progress + taskCounts.in_review + taskCounts.done;
 
-  const taskSegments = useMemo(
-    () => [
+  const taskSegments = [
       { value: taskCounts.todo, color: 'var(--dtx-tone-neutral-solid)', label: TASK_STATUS_LABEL.todo },
       { value: taskCounts.in_progress, color: 'var(--dtx-primary)', label: TASK_STATUS_LABEL.in_progress },
       { value: taskCounts.in_review, color: 'var(--dtx-tone-warn-solid)', label: TASK_STATUS_LABEL.in_review },
       { value: taskCounts.done, color: 'var(--dtx-tone-ok-solid)', label: TASK_STATUS_LABEL.done },
-    ],
-    [taskCounts],
-  );
+    ];
 
   return (
     <Card className="pm-project-card">
@@ -210,7 +208,7 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
                   )
                 }
               >
-                {card.submitReady ? 'Đủ điều kiện nộp' : 'Chưa đủ điều kiện nộp'}
+                {t(card.submitReady ? 'ready' : 'notReady')}
               </Badge>
             )}
           </>
@@ -220,9 +218,9 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
         <div className="pm-project-card__cols">
           <section className="pm-project-section">
             <div className="pm-project-section__head">
-              <span className="pm-project-section__title">Tiến độ công việc ({totalTasks})</span>
+              <span className="pm-project-section__title">{t('taskProgress', { count: totalTasks })}</span>
               <Link className="pm-widget__link" to={`/projects/${enc(card.projectId)}/tasks`}>
-                Công việc
+                {t('tasks')}
               </Link>
             </div>
             <CategoryBar segments={taskSegments} legend />
@@ -246,24 +244,24 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
 
           <section className="pm-project-section">
             <div className="pm-project-section__head">
-              <span className="pm-project-section__title">Ngân sách giờ</span>
+              <span className="pm-project-section__title">{t('hoursBudget')}</span>
               <BudgetLevelBadge level={budget.level} ratio={budget.usageRatio} />
             </div>
             <BudgetMeter
               level={budget.level}
               ratio={budget.usageRatio}
-              label={`Ngân sách dự án ${card.projectName}`}
+              label={t('projectBudget', { name: card.projectName })}
             />
             <div className="pm-mini-counts">
               <span>
-                Đã dùng: <strong className="dtx-num">{formatHours(budget.consumedMinutes)}</strong>
+                {t('used')} <strong className="dtx-num">{formatHours(budget.consumedMinutes)}</strong>
               </span>
               <span>
-                Đang giữ: <strong className="dtx-num">{formatHours(budget.reservedMinutes)}</strong>
+                {t('reserved')} <strong className="dtx-num">{formatHours(budget.reservedMinutes)}</strong>
               </span>
               {budget.remainingMinutes !== null && (
                 <span>
-                  {budget.remainingMinutes >= 0 ? 'Còn lại:' : 'Vượt:'}{' '}
+                  {t(budget.remainingMinutes >= 0 ? 'remaining' : 'over')}{' '}
                   <strong className="dtx-num">
                     {formatHours(Math.abs(budget.remainingMinutes))}
                   </strong>
@@ -271,7 +269,7 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
               )}
               {budget.budgetMinutes !== null && (
                 <span>
-                  Ngân sách: <strong className="dtx-num">{formatHours(budget.budgetMinutes)}</strong>
+                  {t('budget')} <strong className="dtx-num">{formatHours(budget.budgetMinutes)}</strong>
                 </span>
               )}
             </div>
@@ -279,13 +277,13 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
 
           <section className="pm-project-section">
             <div className="pm-project-section__head">
-              <span className="pm-project-section__title">Tuần cần xử lý</span>
+              <span className="pm-project-section__title">{t('weeksNeedAction')}</span>
               <Link className="pm-widget__link" to={`/projects/${enc(card.projectId)}/time`}>
-                Chấm công dự án
+                {t('projectTimesheet')}
               </Link>
             </div>
             {card.weeksNeedingAction.length === 0 ? (
-              <p className="hint pm-project-empty">Không có tuần chưa nộp hoặc bị từ chối.</p>
+              <p className="hint pm-project-empty">{t('noWeeksNeedAction')}</p>
             ) : (
               <ul className="pm-dash-list pm-dash-list--compact">
                 {card.weeksNeedingAction.map((week) => (
@@ -294,7 +292,7 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
                       className="pm-dash-list__title"
                       to={`/projects/${enc(card.projectId)}/time?week=${enc(week.weekStart)}`}
                     >
-                      Tuần {formatDate(week.weekStart)}
+                      {t('week', { date: formatDate(week.weekStart) })}
                     </Link>
                     <StatusBadge tone={TIMESHEET_TONE[week.status]}>
                       {TIMESHEET_STATUS_LABEL[week.status]}
@@ -308,10 +306,10 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
           <section className="pm-project-section">
             <div className="pm-project-section__head">
               <span className="pm-project-section__title">
-                {isActive ? 'Điều kiện nộp dự án' : 'Trạng thái dự án'}
+                {t(isActive ? 'submissionRequirements' : 'projectStatus')}
               </span>
               <Link className="pm-widget__link" to={`/projects/${enc(card.projectId)}`}>
-                Chi tiết dự án
+                {t('projectDetails')}
               </Link>
             </div>
             {!isActive ? (
@@ -322,14 +320,12 @@ const ProjectDashboardCard = memo(function ProjectDashboardCard({
                   </StatusBadge>
                 </div>
                 <p className="hint pm-project-empty">
-                  {NON_ACTIVE_STATUS_HINT[card.status as Exclude<ProjectStatus, 'active'>]}
+                  {t(NON_ACTIVE_STATUS_HINT[card.status as Exclude<ProjectStatus, 'active'>])}
                 </p>
               </div>
             ) : card.submitReady || card.readinessReasons.length === 0 ? (
               <p className="hint pm-project-empty">
-                {card.submitReady
-                  ? 'Dự án đã sẵn sàng để nộp Quản lý cấp cao xem xét.'
-                  : 'Không có điều kiện cản trở.'}
+                {t(card.submitReady ? 'readyForReview' : 'noBlockers')}
               </p>
             ) : (
               <ul className="pm-dash-list pm-dash-list--compact">
@@ -366,6 +362,7 @@ export function ProjectsTab({
   initialPage: DashboardProjectsResponse | null;
   refreshNonce: number;
 }) {
+  const { t } = useTranslation('dashboard');
   const { api } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const [cursorStack, setCursorStack] = useState<string[]>([]);
@@ -401,10 +398,10 @@ export function ProjectsTab({
       {error && (
         <Alert
           tone="err"
-          title="Không tải được danh sách dự án quản lý"
+          title={t('projectsError')}
           action={
             <Button variant="secondary" size="sm" onClick={handleRetry}>
-              Thử lại
+              {t('retry')}
             </Button>
           }
         >
@@ -416,7 +413,7 @@ export function ProjectsTab({
         <div className="pm-dash-projects__list">
           <Card>
             <CardBody>
-              <SkeletonText lines={5} label="Đang tải dự án bạn quản lý" />
+              <SkeletonText lines={5} label={t('loadingProjects')} />
             </CardBody>
           </Card>
         </div>
@@ -427,14 +424,14 @@ export function ProjectsTab({
           <CardBody>
             <EmptyState
               icon={<IconFolderKanban />}
-              title="Bạn chưa quản lý dự án nào"
+              title={t('noManagedProjects')}
               action={
                 <Link className="pm-widget__link" to="/projects">
-                  Xem tất cả dự án
+                  {t('viewAllProjects')}
                 </Link>
               }
             >
-              Các dự án bạn làm quản lý sẽ hiển thị tại đây.
+              {t('managedProjectsAppear')}
             </EmptyState>
           </CardBody>
         </Card>
@@ -459,8 +456,8 @@ export function ProjectsTab({
                   hasPrev={cursorStack.length > 0}
                   hasNext={hasNext}
                   loading={loading || refetching}
-                  pageLabel={`Trang ${cursorStack.length + 1}`}
-                  summary={`Đang hiển thị ${data.items.length} dự án`}
+                  pageLabel={t('page', { number: cursorStack.length + 1 })}
+                  summary={t('projectCount', { count: data.items.length })}
                   onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
                   onNext={() => {
                     const next = data.pageInfo.nextCursor;

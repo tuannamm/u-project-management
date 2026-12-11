@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -20,6 +22,7 @@ const userPath = (userId: string) => `/user-management/users/${encodeURIComponen
 
 /** Tạo user mới (users:write) rồi gán role (roles:assign). Người dùng đặt mật khẩu ở lần đăng nhập đầu. */
 export function CreateUserPage() {
+  useTranslation('users');
   const { api, can } = usePermissions();
   const identity = useMemo(() => identityApi(api), [api]);
   const authz = useMemo(() => authorizationApi(api), [api]);
@@ -71,12 +74,12 @@ export function CreateUserPage() {
       userId = created.userId;
       // Role mặc định tự áp dụng; chỉ gọi API khi chọn role khác.
       if (canAssign && roleKey && roleKey !== defaultKey) await authz.assignRole(userId, roleKey);
-      toast({ title: 'Đã tạo người dùng.', tone: 'ok' });
+      toast({ title: i18n.t('users:text1'), tone: 'ok' });
       navigate(userPath(userId), { replace: true });
     } catch (failure) {
       if (userId) {
         // User đã tạo, chỉ bước gán role lỗi: đưa sang trang chi tiết để thử lại, không tạo trùng.
-        navigate(userPath(userId), { replace: true, state: { notice: 'Đã tạo người dùng nhưng chưa gán được role. Hãy thử lại.' } });
+        navigate(userPath(userId), { replace: true, state: { notice: i18n.t('users:text2') } });
         return;
       }
       // ACCOUNT_CREATED_PASSWORD_FAILED: tài khoản đã tồn tại, chuyển sang trang chi tiết để không tạo trùng.
@@ -97,46 +100,46 @@ export function CreateUserPage() {
     <div className="pm-page um-narrow">
       <div className="pm-page-head">
         <div>
-          <h1>Tạo người dùng</h1>
-          <p className="hint">Người dùng sẽ được yêu cầu đặt mật khẩu ở lần đăng nhập đầu tiên.</p>
+          <h1>{i18n.t('users:text3')}</h1>
+          <p className="hint">{i18n.t('users:text4')}</p>
         </div>
       </div>
 
       {rolesFailed && (
         <Alert
           tone="warn"
-          title="Không thể tải danh sách vai trò."
+          title={i18n.t('users:text5')}
           action={
             <Button variant="secondary" size="sm" onClick={loadRoles}>
-              Thử lại
+              {i18n.t('users:text6')}
             </Button>
           }
         >
-          Vẫn tạo được người dùng với vai trò mặc định.
+          {i18n.t('users:text7')}
         </Alert>
       )}
-      {error && <Alert tone="err" title="Không tạo được người dùng">{error}</Alert>}
+      {error && <Alert tone="err" title={i18n.t('users:text8')}>{error}</Alert>}
 
       <Card>
         <CardBody>
           <form className="pm-form" noValidate onSubmit={submit}>
             <div className="pm-form-grid">
-              <Field label="Tên đăng nhập" error={submitted && errors.username}>
+              <Field label={i18n.t('users:text9')} error={submitted && errors.username}>
                 <Input required maxLength={255} autoComplete="off" value={form.username} onChange={set('username')} />
               </Field>
               <Field label="Email" error={submitted && errors.email}>
                 <Input required type="email" maxLength={255} autoComplete="off" value={form.email} onChange={set('email')} />
               </Field>
-              <Field label="Họ">
+              <Field label={i18n.t('users:text10')}>
                 <Input maxLength={255} value={form.lastName} onChange={set('lastName')} />
               </Field>
-              <Field label="Tên">
+              <Field label={i18n.t('users:text11')}>
                 <Input maxLength={255} value={form.firstName} onChange={set('firstName')} />
               </Field>
             </div>
-            <Field label="Vai trò" description={canAssign ? undefined : 'Người dùng nhận vai trò mặc định.'}>
+            <Field label={i18n.t('users:text12')} description={canAssign ? undefined : i18n.t('users:text13')}>
               <Select
-                items={roles.length ? roles.map((item) => ({ value: item.key, label: item.name })) : [{ value: '', label: 'Mặc định' }]}
+                items={roles.length ? roles.map((item) => ({ value: item.key, label: item.name })) : [{ value: '', label: i18n.t('users:text14') }]}
                 value={roleKey}
                 disabled={!canAssign || roles.length === 0}
                 onValueChange={(next) => setRoleKey(next ?? '')}
@@ -144,10 +147,10 @@ export function CreateUserPage() {
             </Field>
             <div className="pm-form-actions">
               <Button type="submit" disabled={busy}>
-                {busy ? 'Đang tạo…' : 'Tạo'}
+                {busy ? i18n.t('users:text15') : i18n.t('users:text16')}
               </Button>
               <LinkButton to="/user-management/users" variant="secondary">
-                Hủy
+                {i18n.t('users:text17')}
               </LinkButton>
             </div>
           </form>

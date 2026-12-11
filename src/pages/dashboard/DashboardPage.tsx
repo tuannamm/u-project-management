@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { dashboardApi, type DashboardProjectsResponse } from '../../api/dashboardApi';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
@@ -24,6 +25,7 @@ interface DashboardTabDef {
 const PROBE_SCOPES = ['projects'] as const;
 
 export function DashboardPage() {
+  const { t } = useTranslation('dashboard');
   const { status: permStatus, can, api, refresh: refreshPermissions } = usePermissions();
   const dashboard = useMemo(() => dashboardApi(api), [api]);
   const bus = useDashboardRealtime();
@@ -65,12 +67,12 @@ export function DashboardPage() {
   const hasAdminTab = can('users:read');
 
   const tabs = useMemo<DashboardTabDef[]>(() => {
-    const items: DashboardTabDef[] = [{ key: 'me', label: 'Của tôi' }];
-    if (hasProjectsTab) items.push({ key: 'projects', label: 'Dự án tôi quản lý' });
-    if (hasCompanyTab) items.push({ key: 'company', label: 'Toàn công ty' });
-    if (hasAdminTab) items.push({ key: 'admin', label: 'Hệ thống' });
+    const items: DashboardTabDef[] = [{ key: 'me', label: t('mine') }];
+    if (hasProjectsTab) items.push({ key: 'projects', label: t('myProjects') });
+    if (hasCompanyTab) items.push({ key: 'company', label: t('company') });
+    if (hasAdminTab) items.push({ key: 'admin', label: t('system') });
     return items;
-  }, [hasProjectsTab, hasCompanyTab, hasAdminTab]);
+  }, [hasProjectsTab, hasCompanyTab, hasAdminTab, t]);
 
   const requestedTab = searchParams.get('tab') as DashboardTabKey | null;
   const activeTab: DashboardTabKey =
@@ -108,7 +110,7 @@ export function DashboardPage() {
   if (permStatus === 'idle' || permStatus === 'loading') {
     return (
       <div className="pm-page">
-        <SkeletonText lines={4} label="Đang tải quyền truy cập…" />
+        <SkeletonText lines={4} label={t('loadingPermissions')} />
       </div>
     );
   }
@@ -118,14 +120,14 @@ export function DashboardPage() {
       <div className="pm-page">
         <Alert
           tone="err"
-          title="Không tải được quyền truy cập"
+          title={t('permissionsError')}
           action={
             <Button variant="secondary" size="sm" onClick={refreshPermissions}>
-              Thử lại
+              {t('retry')}
             </Button>
           }
         >
-          Vui lòng thử lại để hiển thị bảng tổng quan phù hợp.
+          {t('permissionsRetry')}
         </Alert>
       </div>
     );
@@ -138,8 +140,8 @@ export function DashboardPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Tổng quan</h1>
-          <p className="hint">Theo dõi công việc, chấm công, ngân sách dự án và hoạt động hệ thống.</p>
+          <h1>{t('title')}</h1>
+          <p className="hint">{t('description')}</p>
         </div>
         <Button
           variant="secondary"
@@ -149,13 +151,13 @@ export function DashboardPage() {
           }}
         >
           <IconRefresh aria-hidden="true" />
-          Làm mới
+          {t('refresh')}
         </Button>
       </div>
 
       <div
         role="tablist"
-        aria-label="Góc nhìn tổng quan"
+        aria-label={t('views')}
         className="dtx-tabs pm-dash-tabs"
         onKeyDown={onTabKeyDown}
       >

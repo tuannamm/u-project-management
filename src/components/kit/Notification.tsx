@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { Counter, IconTile, type Tone } from './Badge';
 import { Button } from './Button';
@@ -42,10 +43,11 @@ export function NotificationList({
   onRetry,
   emptyText,
   footer,
-  title = 'Thông báo',
+  title,
   unreadCount,
   className,
 }: NotificationListProps) {
+  const { t } = useTranslation('notifications');
   const id = useId();
   const unread = unreadCount ?? items.filter((i) => !i.read).length;
   let body: ReactNode;
@@ -58,7 +60,7 @@ export function NotificationList({
         action={
           onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry}>
-              Thử lại
+              {t('retry')}
             </Button>
           )
         }
@@ -66,7 +68,7 @@ export function NotificationList({
     );
   } else if (loading && !items.length) {
     body = (
-      <div className="dtx-notif__loading" role="status" aria-label="Đang tải thông báo">
+      <div className="dtx-notif__loading" role="status" aria-label={t('loading')}>
         {[0, 1, 2].map((i) => (
           <div key={i} className="dtx-notif__skeleton">
             <Skeleton width={28} height={28} radius={4} />
@@ -81,8 +83,8 @@ export function NotificationList({
     );
   } else if (!items.length) {
     body = (
-      <EmptyState size="sm" icon={<IconBell />} title={emptyText ?? 'Chưa có thông báo nào'}>
-        {!emptyText && 'Thông báo mới sẽ hiện ở đây.'}
+      <EmptyState size="sm" icon={<IconBell />} title={emptyText ?? t('none')}>
+        {!emptyText && t('emptyText')}
       </EmptyState>
     );
   } else {
@@ -101,12 +103,12 @@ export function NotificationList({
     <section className={cx('dtx-notif', className)} aria-labelledby={`${id}t`}>
       <div className="dtx-notif__head">
         <span id={`${id}t`} className="dtx-notif__title">
-          {title}
+          {title ?? t('title')}
         </span>
-        {unread > 0 && <span className="dtx-notif__unread dtx-num">{unread} chưa đọc</span>}
+        {unread > 0 && <span className="dtx-notif__unread dtx-num">{t('unreadCount', { count: unread })}</span>}
         {onMarkAllRead && unread > 0 && (
           <Button variant="ghost" size="sm" className="dtx-notif__all" onClick={onMarkAllRead}>
-            Đánh dấu tất cả đã đọc
+            {t('markAll')}
           </Button>
         )}
       </div>
@@ -117,12 +119,13 @@ export function NotificationList({
 }
 
 function Row({ item, onSelect }: { item: NotificationItem; onSelect?: (item: NotificationItem) => void }) {
+  const { t } = useTranslation('notifications');
   const content = (
     <>
       {item.icon && <IconTile tone={item.tone}>{item.icon}</IconTile>}
       <span className="dtx-notif__main">
         <span className="dtx-notif__item-title">
-          {!item.read && <span className="dtx-sr">Chưa đọc: </span>}
+          {!item.read && <span className="dtx-sr">{t('unreadPrefix')}</span>}
           {item.title}
         </span>
         {item.description && <span className="dtx-notif__desc">{item.description}</span>}
@@ -165,11 +168,13 @@ export function Notification({
   open,
   defaultOpen = false,
   onOpenChange,
-  'aria-label': label = 'Thông báo',
+  'aria-label': labelProp,
   onSelect,
   unreadCount,
   ...list
 }: NotificationProps) {
+  const { t } = useTranslation('notifications');
+  const label = labelProp ?? t('title');
   const [inner, setInner] = useState(defaultOpen);
   const isOpen = open ?? inner;
   const setOpen = (o: boolean) => {
@@ -204,7 +209,7 @@ export function Notification({
         ref={triggerRef}
         type="button"
         className="dtx-btn dtx-btn--ghost dtx-btn--icon dtx-notif-bell"
-        aria-label={unread ? `${label}, ${unread} chưa đọc` : label}
+        aria-label={unread ? t('bellUnread', { label, count: unread }) : label}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         onClick={() => setOpen(!isOpen)}

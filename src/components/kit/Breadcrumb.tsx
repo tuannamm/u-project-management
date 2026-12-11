@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { IconChevronRight } from './icons';
 import { visibleCrumbs } from './trail';
@@ -69,7 +70,8 @@ function Crumb({ item, current }: { item: BreadcrumbItem; current: boolean }) {
 }
 
 /** Where this page sits: root -> ... -> current page. */
-export function Breadcrumb({ items, maxItems = 4, 'aria-label': label = 'Đường dẫn', className }: BreadcrumbProps) {
+export function Breadcrumb({ items, maxItems = 4, 'aria-label': label, className }: BreadcrumbProps) {
+  const { t } = useTranslation('shared');
   const [expanded, setExpanded] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const shown = expanded ? items.map((_, i) => i) : visibleCrumbs(items.length, maxItems);
@@ -81,7 +83,7 @@ export function Breadcrumb({ items, maxItems = 4, 'aria-label': label = 'Đườ
   useEffect(() => setExpanded(false), [items.length]);
 
   return (
-    <nav aria-label={label} className={cx('dtx-crumbs', className)} data-expanded={expanded ? '' : undefined}>
+    <nav aria-label={label ?? t('breadcrumb')} className={cx('dtx-crumbs', className)} data-expanded={expanded ? '' : undefined}>
       <ol ref={list}>
         {shown.map((i, k) => (
           <li key={i ?? 'gap'}>
@@ -90,7 +92,7 @@ export function Breadcrumb({ items, maxItems = 4, 'aria-label': label = 'Đườ
               <button
                 type="button"
                 className="dtx-crumbs__item dtx-crumbs__link dtx-crumbs__more"
-                aria-label={`Hiện ${hidden} mục bị ẩn`}
+                aria-label={t('showHidden', { count: hidden })}
                 onClick={() => setExpanded(true)}
               >
                 …

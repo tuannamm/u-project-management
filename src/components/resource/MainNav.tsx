@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { usePermissions } from '../../permissions/PermissionsProvider';
@@ -55,30 +57,31 @@ const ICONS: Record<NavIconKey, ReactNode> = {
  */
 export function navEntries(can: (permission: string) => boolean): NavEntry[] {
   return [
-    { to: '/dashboard', label: 'Tổng quan', group: 'workspace', icon: 'dashboard' },
-    { to: '/projects', label: 'Dự án', group: 'workspace', icon: 'projects' },
-    { to: '/my-tasks', label: 'Công việc của tôi', group: 'workspace', icon: 'my-tasks' },
-    { to: '/timesheet', label: 'Chấm công', group: 'workspace', icon: 'timesheet' },
-    { to: '/approvals', label: 'Phê duyệt', group: 'workspace', icon: 'approvals' },
+    { to: '/dashboard', label: i18n.t("layout:s0"), group: 'workspace', icon: 'dashboard' },
+    { to: '/projects', label: i18n.t("layout:s1"), group: 'workspace', icon: 'projects' },
+    { to: '/my-tasks', label: i18n.t("layout:s2"), group: 'workspace', icon: 'my-tasks' },
+    { to: '/timesheet', label: i18n.t("layout:s3"), group: 'workspace', icon: 'timesheet' },
+    { to: '/approvals', label: i18n.t("layout:s4"), group: 'workspace', icon: 'approvals' },
     ...(can('timesheets:read-all')
-      ? [{ to: '/timesheet-review', label: 'Duyệt chấm công', group: 'workspace' as const, icon: 'timesheet-review' as const }]
+      ? [{ to: '/timesheet-review', label: i18n.t("layout:s5"), group: 'workspace' as const, icon: 'timesheet-review' as const }]
       : []),
     ...(can('activities:read') || can('activities:read-all')
-      ? [{ to: '/activities', label: 'Hoạt động', group: 'admin' as const, icon: 'activities' as const }]
+      ? [{ to: '/activities', label: i18n.t("layout:s6"), group: 'admin' as const, icon: 'activities' as const }]
       : []),
     ...(can('users:read') || can('roles:read')
-      ? [{ to: '/user-management', label: 'Quản lý người dùng', group: 'admin' as const, icon: 'users' as const }]
+      ? [{ to: '/user-management', label: i18n.t("layout:s7"), group: 'admin' as const, icon: 'users' as const }]
       : []),
     ...(can('types:manage')
       ? [
-          { to: '/project-types', label: 'Loại dự án', group: 'admin' as const, icon: 'project-types' as const },
-          { to: '/task-types', label: 'Loại công việc', group: 'admin' as const, icon: 'task-types' as const },
+          { to: '/project-types', label: i18n.t("layout:s8"), group: 'admin' as const, icon: 'project-types' as const },
+          { to: '/task-types', label: i18n.t("layout:s9"), group: 'admin' as const, icon: 'task-types' as const },
         ]
       : []),
   ];
 }
 
 export function MainNav({ onNavigate }: { onNavigate?: () => void }) {
+  useTranslation();
   const { can } = usePermissions();
   const entries = navEntries(can);
   const workspace = entries.filter((e) => e.group === 'workspace');
@@ -107,8 +110,8 @@ export function MainNav({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <>
-      {renderGroup('Không gian làm việc', workspace)}
-      {renderGroup('Quản trị', admin)}
+      {renderGroup(i18n.t("layout:s10"), workspace)}
+      {renderGroup(i18n.t("layout:s11"), admin)}
     </>
   );
 }

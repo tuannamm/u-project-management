@@ -1,6 +1,9 @@
+import i18n from '../../i18n';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { activityApi, type ActivityLog } from '../../api/activityApi';
+import { useTranslation } from 'react-i18next';
+import { activityDetailLabel } from './activityDetail';
 import type { Project } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
@@ -23,7 +26,7 @@ import { resolveActivityActor } from '../resource/project/activityFormat';
 import { usePickerPages } from '../resource/timesheet/usePickerPages';
 import {
   EMPTY_FILTERS,
-  TYPE_OPTIONS,
+  typeOptions,
   activityTargetLink,
   buildActivityParams,
   describeActivity,
@@ -35,6 +38,7 @@ import './activities.css';
 
 /** Nhật ký hoạt động toàn hệ thống (GET /activities, activities:read hoặc activities:read-all), phân trang theo con trỏ. */
 export function ActivitiesPage() {
+  useTranslation();
   const { api, can } = usePermissions();
   const activity = useMemo(() => activityApi(api), [api]);
   const [filters, setFilters] = useState<ActivityFilters>(EMPTY_FILTERS);
@@ -48,13 +52,10 @@ export function ActivitiesPage() {
   const { data, error, loading, reload } = useLoad(load);
 
   const projects = usePickerPages<Project>(api, '/projects?sort=name&order=asc');
-  const projectOptions = useMemo<SelectOption[]>(
-    () => [
-      { value: '', label: 'Mọi dự án' },
+  const projectOptions = ([
+      { value: '', label: i18n.t('activity:ui0') },
       ...projects.items.map((p) => ({ value: p.id, label: `${p.key} · ${p.name}` })),
-    ],
-    [projects.items],
-  );
+    ] as SelectOption[]);
 
   const nameOf = useUserNames(
     (data?.items ?? [])
@@ -77,14 +78,14 @@ export function ActivitiesPage() {
 
   const clearButton = (
     <Button variant="secondary" size="sm" onClick={clearFilters}>
-      Xóa bộ lọc
+      {i18n.t('activity:ui1')}
     </Button>
   );
 
   const columns = [
     {
       key: 'time',
-      header: 'Thời gian',
+      header: i18n.t('activity:ui2'),
       render: (entry: ActivityLog) => (
         <time className="pm-activities__time" dateTime={isoTime(entry.occurredAt)} title={fullTime(entry.occurredAt)}>
           <span>{relativeTime(entry.occurredAt)}</span>
@@ -94,11 +95,11 @@ export function ActivitiesPage() {
     },
     {
       key: 'activity',
-      header: 'Hoạt động',
+      header: i18n.t('activity:ui3'),
       render: (entry: ActivityLog) => {
         const actor = resolveActivityActor(entry.actor, nameOf);
         const link = activityTargetLink(entry, canReadAllTimesheets);
-        const label = entry.target?.label || entry.target?.id;
+        const label = activityDetailLabel(entry) || entry.target?.id;
         return (
           <span className="pm-activities__line">
             <Avatar size="sm" shape="circle" name={actor} title="" />
@@ -112,7 +113,7 @@ export function ActivitiesPage() {
     },
     {
       key: 'project',
-      header: 'Dự án',
+      header: i18n.t('activity:ui4'),
       render: (entry: ActivityLog) =>
         entry.scope ? (
           <Link className="pm-activities__project" to={`/projects/${encodeURIComponent(entry.scope.projectId)}`}>
@@ -124,7 +125,7 @@ export function ActivitiesPage() {
     },
     {
       key: 'type',
-      header: 'Loại',
+      header: i18n.t('activity:ui5'),
       render: (entry: ActivityLog) => (
         <Badge size="sm" tone="neutral">
           {typeLabel(entry.type)}
@@ -137,29 +138,29 @@ export function ActivitiesPage() {
     <div className="pm-page">
       <div className="pm-page-head">
         <div>
-          <h1>Hoạt động</h1>
-          <p className="hint">Nhật ký thao tác và thay đổi trên toàn hệ thống.</p>
+          <h1>{i18n.t('activity:ui3')}</h1>
+          <p className="hint">{i18n.t('activity:ui6')}</p>
         </div>
         <Button variant="secondary" onClick={reload} disabled={loading}>
           <IconRefresh aria-hidden="true" />
-          Làm mới
+          {i18n.t('activity:ui7')}
         </Button>
       </div>
 
       <Card>
-        <div className="pm-activities__filters" role="search" aria-label="Lọc hoạt động">
-          <Field label="Loại hoạt động">
+        <div className="pm-activities__filters" role="search" aria-label={i18n.t('activity:ui8')}>
+          <Field label={i18n.t('activity:ui9')}>
             <Select
-              aria-label="Loại hoạt động"
-              items={TYPE_OPTIONS}
+              aria-label={i18n.t('activity:ui9')}
+              items={typeOptions()}
               value={filters.type}
               onValueChange={(next) => update({ type: next ?? '' })}
             />
           </Field>
           <div className="pm-activities__project-filter">
-            <Field label="Dự án">
+            <Field label={i18n.t('activity:ui4')}>
               <Select
-                aria-label="Dự án"
+                aria-label={i18n.t('activity:ui4')}
                 items={projectOptions}
                 value={filters.projectId}
                 onValueChange={(next) => update({ projectId: next ?? '' })}
@@ -168,31 +169,31 @@ export function ActivitiesPage() {
             {projects.error ? (
               <>
                 <p role="alert" className="hint">
-                  Không tải được danh sách dự án. {projects.error}
+                  {i18n.t('activity:ui10')} {projects.error}
                 </p>
                 <Button variant="ghost" size="sm" onClick={projects.retry} disabled={projects.loading}>
-                  Tải lại dự án
+                  {i18n.t('activity:ui11')}
                 </Button>
               </>
             ) : (
               projects.cursor && (
                 <Button variant="ghost" size="sm" onClick={projects.loadMore} disabled={projects.loading}>
-                  {projects.loading ? 'Đang tải…' : 'Tải thêm dự án'}
+                  {projects.loading ? i18n.t('activity:ui12') : i18n.t('activity:ui13')}
                 </Button>
               )
             )}
           </div>
-          <Field label="Từ ngày">
+          <Field label={i18n.t('activity:ui14')}>
             <DatePicker
-              aria-label="Từ ngày"
+              aria-label={i18n.t('activity:ui14')}
               value={filters.from}
               max={filters.to ?? undefined}
               onValueChange={(from) => update({ from })}
             />
           </Field>
-          <Field label="Đến ngày">
+          <Field label={i18n.t('activity:ui15')}>
             <DatePicker
-              aria-label="Đến ngày"
+              aria-label={i18n.t('activity:ui15')}
               value={filters.to}
               min={filters.from ?? undefined}
               onValueChange={(to) => update({ to })}
@@ -201,8 +202,8 @@ export function ActivitiesPage() {
           <div className="pm-activities__actor">
             <UserPicker
               key={pickerKey}
-              label="Người thực hiện"
-              placeholder="Mọi người thực hiện"
+              label={i18n.t('activity:ui16')}
+              placeholder={i18n.t('activity:ui17')}
               onChange={(user) => update({ actorId: user?.userId ?? '' })}
             />
           </div>
@@ -213,10 +214,10 @@ export function ActivitiesPage() {
           <div className="pm-alert-wrap">
             <Alert
               tone="err"
-              title="Không tải được nhật ký hoạt động"
+              title={i18n.t('activity:ui18')}
               action={
                 <Button variant="secondary" size="sm" onClick={reload}>
-                  Thử lại
+                  {i18n.t('activity:ui19')}
                 </Button>
               }
             >
@@ -227,7 +228,7 @@ export function ActivitiesPage() {
 
         {!error && (
           <DataTable
-            caption="Nhật ký hoạt động"
+            caption={i18n.t('activity:ui20')}
             loading={loading}
             loadingRows={5}
             rows={data?.items ?? []}
@@ -236,12 +237,12 @@ export function ActivitiesPage() {
             empty={
               <EmptyState
                 icon={<IconActivity />}
-                title={filtered ? 'Không có hoạt động khớp bộ lọc' : 'Chưa có hoạt động nào'}
+                title={filtered ? i18n.t('activity:ui21') : i18n.t('activity:ui22')}
                 action={filtered ? clearButton : undefined}
               >
                 {filtered
-                  ? 'Thử nới khoảng thời gian hoặc bỏ bớt điều kiện lọc.'
-                  : 'Các thay đổi trên hệ thống sẽ được ghi nhận tại đây.'}
+                  ? i18n.t('activity:ui23')
+                  : i18n.t('activity:ui24')}
               </EmptyState>
             }
           />
@@ -254,7 +255,7 @@ export function ActivitiesPage() {
               hasNext={Boolean(data.pageInfo.hasNext && data.pageInfo.nextCursor)}
               loading={loading}
               pageLabel={`Trang ${cursorStack.length + 1}`}
-              summary={`Đang hiển thị ${data.items.length} hoạt động`}
+              summary={i18n.t('activity:summary', { count: data.items.length })}
               onPrev={() => setCursorStack((stack) => stack.slice(0, -1))}
               onNext={() => {
                 const next = data.pageInfo.nextCursor;

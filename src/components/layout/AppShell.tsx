@@ -1,3 +1,6 @@
+import i18n from '../../i18n';
+import { formatPersonName } from '../../i18n/format';
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -11,6 +14,7 @@ import { Breadcrumb } from '../kit/Breadcrumb';
 import { Button } from '../kit/Button';
 import { useEscapeLayer } from '../kit/escapeStack';
 import { Menu, type MenuEntry } from '../kit/Menu';
+import { LanguageToggle } from '../../i18n/LanguageToggle';
 import { ThemeToggle } from '../kit/ThemeProvider';
 import {
   IconChevronDown,
@@ -25,11 +29,12 @@ import { BreadcrumbContext, breadcrumbsForPath, type CrumbDef } from './breadcru
 import './app-shell.css';
 
 function resolveUserDisplayName(me: UserDetail | null, authUser: { name?: string; username?: string } | null): string {
-  const full = [me?.firstName, me?.lastName].filter(Boolean).join(' ').trim();
-  return full || authUser?.name || me?.username || authUser?.username || 'Người dùng';
+  const full = formatPersonName({ firstName: me?.firstName, lastName: me?.lastName });
+  return full || authUser?.name || me?.username || authUser?.username || i18n.t('auth:anonymous');
 }
 
 export function AppShell() {
+  const { t } = useTranslation();
   const { status: authStatus, user, logout } = useAuth();
   const { role, api } = usePermissions();
   const location = useLocation();
@@ -74,7 +79,7 @@ export function AppShell() {
       wasMobileOpen.current = true;
       queueMicrotask(() => {
         const closeBtn =
-          drawerRef.current?.querySelector<HTMLElement>('button[aria-label="Đóng menu điều hướng"]') ??
+          drawerRef.current?.querySelector<HTMLElement>('[data-close-navigation]') ??
           drawerRef.current?.querySelector<HTMLElement>('button, a');
         closeBtn?.focus();
       });
@@ -118,12 +123,12 @@ export function AppShell() {
       label: displayName,
       items: [
         {
-          label: 'Thông tin cá nhân',
+          label: t("layout:s15"),
           icon: <IconUser aria-hidden="true" />,
           onSelect: () => navigate('/me/profile'),
         },
         {
-          label: 'Quyền của tôi',
+          label: t("layout:s16"),
           icon: <IconLayoutDashboard aria-hidden="true" />,
           onSelect: () => navigate('/me/access'),
         },
@@ -131,7 +136,7 @@ export function AppShell() {
     },
     'separator',
     {
-      label: 'Đăng xuất',
+      label: t("layout:s29"),
       icon: <IconLogOut aria-hidden="true" />,
       danger: true,
       onSelect: () => void logout(),
@@ -140,7 +145,7 @@ export function AppShell() {
 
   const brandBlock = (onNavigate?: () => void) => (
     <Link to="/dashboard" className="pm-brand" onClick={onNavigate}>
-      <span className="pm-brand__title">Quản lý dự án</span>
+      <span className="pm-brand__title">{t("layout:s30")}</span>
     </Link>
   );
 
@@ -157,12 +162,12 @@ export function AppShell() {
   return (
     <div className="pm-shell">
       <a href="#main-content" className="dtx-skip-link">
-        Chuyển tới nội dung chính
+        {t('layout:s31')}
       </a>
 
-      <aside className="pm-sidebar" aria-label="Thanh bên">
+      <aside className="pm-sidebar" aria-label={t("layout:s32")}>
         {brandBlock()}
-        <nav aria-label="Điều hướng chính" className="pm-sidebar__nav">
+        <nav aria-label={t("layout:s33")} className="pm-sidebar__nav">
           <MainNav />
         </nav>
         {accountFooter}
@@ -176,7 +181,7 @@ export function AppShell() {
               variant="ghost"
               icon
               className="pm-menu-btn"
-              aria-label="Mở menu điều hướng"
+              aria-label={t("layout:s34")}
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
               onClick={() => setMobileOpen(true)}
@@ -189,13 +194,14 @@ export function AppShell() {
           <div className="pm-topbar__actions">
             <NotificationBell />
 
+            <LanguageToggle />
             <ThemeToggle />
 
             <Menu
               align="end"
               items={userMenuItems}
               trigger={
-                <button type="button" className="pm-user-btn" aria-label={`Tài khoản: ${displayName}`}>
+                <button type="button" className="pm-user-btn" aria-label={`${t('layout:s38')}${displayName}`}>
                   <Avatar size="sm" shape="circle" name={displayName} src={avatarUrl} decorative />
                   <span className="pm-user-btn__name">{displayName}</span>
                   <IconChevronDown className="pm-user-btn__chev" aria-hidden="true" />
@@ -223,7 +229,7 @@ export function AppShell() {
                 ref={drawerRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Menu điều hướng"
+                aria-label={t("layout:s35")}
                 tabIndex={-1}
                 className="dtx-drawer dtx-drawer--left dtx-drawer--sm pm-mobile-drawer"
               >
@@ -233,13 +239,14 @@ export function AppShell() {
                     variant="ghost"
                     size="sm"
                     icon
-                    aria-label="Đóng menu điều hướng"
+                    data-close-navigation
+                    aria-label={t("layout:s36")}
                     onClick={() => setMobileOpen(false)}
                   >
                     <IconX size={18} />
                   </Button>
                 </div>
-                <nav aria-label="Điều hướng di động" className="pm-mobile-drawer__nav">
+                <nav aria-label={t("layout:s37")} className="pm-mobile-drawer__nav">
                   <MainNav onNavigate={() => setMobileOpen(false)} />
                 </nav>
                 {accountFooter}

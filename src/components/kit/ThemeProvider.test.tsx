@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { THEME_STORAGE_KEY, ThemeProvider, ThemeToggle } from './ThemeProvider';
+import i18n from '../../i18n';
 
 function renderToggle() {
   return render(
@@ -14,6 +15,7 @@ describe('ThemeProvider & ThemeToggle', () => {
   const originalMatchMedia = window.matchMedia;
 
   beforeEach(() => {
+    void i18n.changeLanguage('vi');
     localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     Object.defineProperty(window, 'matchMedia', {

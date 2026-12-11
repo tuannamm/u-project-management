@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/apiClient';
 import { errorMessage } from '../../api/errorMessage';
 import { TYPE_COLORS, TYPE_ICONS, typesApi, type CatalogType, type TypeIcon, type TypeKind } from '../../api/typesApi';
@@ -19,24 +20,25 @@ import '../resource/project/resource-pages.css';
 import './types.css';
 
 const KIND_TEXT = {
-  project: { title: 'Loại dự án', noun: 'loại dự án', hint: 'Phân loại dự án để lọc và thống kê.' },
-  task: { title: 'Loại công việc', noun: 'loại công việc', hint: 'Phân loại công việc, dùng chung cho mọi dự án.' },
+  project: { title: 'projectTitle', noun: 'projectNoun', hint: 'projectHint' },
+  task: { title: 'taskTitle', noun: 'taskNoun', hint: 'taskHint' },
 };
 
 const COLOR_LABEL: Record<Tone, string> = {
-  brand: 'Xanh dương', ok: 'Xanh lá', warn: 'Vàng', err: 'Đỏ', neutral: 'Xám', violet: 'Tím',
+  brand: 'blue', ok: 'green', warn: 'yellow', err: 'red', neutral: 'gray', violet: 'purple',
 };
 
 const ICON_LABEL: Record<TypeIcon, string> = {
-  folder: 'Thư mục', 'check-square': 'Ô đã chọn', clock: 'Đồng hồ', clipboard: 'Bảng ghi', stamp: 'Con dấu',
-  activity: 'Nhịp hoạt động', users: 'Nhóm người', calendar: 'Lịch', send: 'Gửi', pencil: 'Bút', info: 'Thông tin',
-  alert: 'Cảnh báo',
+  folder: 'folder', 'check-square': 'checkbox', clock: 'clock', clipboard: 'clipboard', stamp: 'stamp',
+  activity: 'activity', users: 'users', calendar: 'calendar', send: 'send', pencil: 'pencil', info: 'info',
+  alert: 'alert',
 };
 
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,19}$/;
 
 /** Quản trị danh mục loại (types:manage). Không có xoá: chỉ ngừng dùng / dùng lại. */
 export function TypesPage({ kind }: { kind: TypeKind }) {
+  const { t, i18n } = useTranslation('types');
   const { api } = usePermissions();
   const toast = useToast();
   const catalog = useMemo(() => typesApi(api, kind), [api, kind]);
@@ -45,14 +47,14 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
   const [editing, setEditing] = useState<CatalogType | 'new' | null>(null);
   const [toggling, setToggling] = useState<CatalogType | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const text = KIND_TEXT[kind];
+  const text = { title: t(KIND_TEXT[kind].title), noun: t(KIND_TEXT[kind].noun), hint: t(KIND_TEXT[kind].hint) };
 
   const rows = useMemo(
     () =>
       [...(data?.items ?? [])].sort(
-        (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'vi'),
+        (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, i18n.language),
       ),
-    [data],
+    [data, i18n.language],
   );
 
   async function toggle(type: CatalogType) {
@@ -60,7 +62,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
     setActionError(null);
     try {
       await catalog.setActive(type.id, !type.active, type.version);
-      toast({ title: type.active ? 'Đã ngừng dùng loại.' : 'Đã dùng lại loại.', tone: 'ok' });
+      toast({ title: t(type.active ? 'deactivated' : 'reactivated'), tone: 'ok' });
     } catch (failure) {
       setActionError(errorMessage(failure));
     }
@@ -77,7 +79,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
         </div>
         <Button onClick={() => setEditing('new')}>
           <IconPlus aria-hidden="true" />
-          Thêm loại
+          {t('addType')}
         </Button>
       </div>
 
@@ -92,10 +94,10 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
           <div className="pm-alert-wrap">
             <Alert
               tone="err"
-              title={`Không tải được danh sách ${text.noun}`}
+              title={t('loadError', { noun: text.noun })}
               action={
                 <Button variant="secondary" size="sm" onClick={reload}>
-                  Thử lại
+                  {t('retry')}
                 </Button>
               }
             >
@@ -104,51 +106,51 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
           </div>
         ) : (
           <DataTable
-            caption={`Danh sách ${text.noun}`}
+            caption={t('list', { noun: text.noun })}
             loading={loading && !data}
             rows={rows}
             rowKey={(type) => type.id}
-            empty={`Chưa có ${text.noun} nào`}
+            empty={t('empty', { noun: text.noun })}
             columns={[
               {
                 key: 'name',
-                header: 'Tên',
+                header: t('name'),
                 render: (type) => <TypeBadge type={type.active ? type : { ...type, color: 'neutral' }} />,
               },
               {
                 key: 'code',
-                header: 'Mã',
+                header: t('code'),
                 render: (type) => <span className={type.active ? 'dtx-id' : 'dtx-id pm-type-off'}>{type.code}</span>,
               },
               {
                 key: 'description',
-                header: 'Mô tả',
+                header: t('description'),
                 render: (type) => <span className={type.active ? undefined : 'pm-type-off'}>{type.description || '—'}</span>,
               },
               {
                 key: 'status',
-                header: 'Trạng thái',
+                header: t('status'),
                 render: (type) => (
                   <StatusBadge tone={type.active ? 'success' : 'neutral'}>
-                    {type.active ? 'Đang dùng' : 'Ngừng dùng'}
+                    {t(type.active ? 'active' : 'inactive')}
                   </StatusBadge>
                 ),
               },
               {
                 key: 'actions',
-                header: 'Thao tác',
+                header: t('actions'),
                 render: (type) => (
                   <div className="actions">
-                    <Button variant="secondary" size="sm" aria-label={`Sửa ${type.name}`} onClick={() => setEditing(type)}>
-                      Sửa
+                    <Button variant="secondary" size="sm" aria-label={t('editNamed', { name: type.name })} onClick={() => setEditing(type)}>
+                      {t('edit')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`${type.active ? 'Ngừng dùng' : 'Dùng lại'} ${type.name}`}
+                      aria-label={t('actionNamed', { action: t(type.active ? 'deactivate' : 'reactivate'), name: type.name })}
                       onClick={() => setToggling(type)}
                     >
-                      {type.active ? 'Ngừng dùng' : 'Dùng lại'}
+                      {t(type.active ? 'deactivate' : 'reactivate')}
                     </Button>
                   </div>
                 ),
@@ -166,7 +168,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
           onConflict={reload}
           onSaved={() => {
             setEditing(null);
-            toast({ title: 'Đã lưu loại.', tone: 'ok' });
+            toast({ title: t('saved'), tone: 'ok' });
             reload();
           }}
         />
@@ -174,13 +176,11 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
 
       {toggling && (
         <ConfirmDialog
-          title={`${toggling.active ? 'Ngừng dùng' : 'Dùng lại'} “${toggling.name}”?`}
+          title={t('confirmTitle', { action: t(toggling.active ? 'deactivate' : 'reactivate'), name: toggling.name })}
           description={
-            toggling.active
-              ? 'Dữ liệu đang gắn loại này vẫn hiển thị, nhưng không chọn được cho mục mới.'
-              : 'Loại này sẽ chọn được trở lại.'
+            t(toggling.active ? 'deactivateHelp' : 'reactivateHelp')
           }
-          confirmLabel={toggling.active ? 'Ngừng dùng' : 'Dùng lại'}
+          confirmLabel={t(toggling.active ? 'deactivate' : 'reactivate')}
           onConfirm={() => void toggle(toggling)}
           onCancel={() => setToggling(null)}
         />
@@ -202,6 +202,7 @@ function TypeDialog({
   onSaved: () => void;
   onConflict: () => void;
 }) {
+  const { t } = useTranslation('types');
   const { api } = usePermissions();
   const [form, setForm] = useState({
     code: type?.code ?? '',
@@ -220,11 +221,11 @@ function TypeDialog({
   const codeError = type
     ? undefined
     : takenCode === code
-      ? 'Mã loại đã tồn tại.'
+      ? t('codeTaken')
       : submitted && !CODE_PATTERN.test(code)
-        ? 'Mã gồm 2–20 ký tự A–Z, số hoặc _, bắt đầu bằng chữ cái.'
+        ? t('codeInvalid')
         : undefined;
-  const nameError = submitted && !name ? 'Vui lòng nhập tên loại.' : undefined;
+  const nameError = submitted && !name ? t('nameRequired') : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -251,11 +252,11 @@ function TypeDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={type ? `Sửa ${KIND_TEXT[kind].noun}` : `Thêm ${KIND_TEXT[kind].noun}`}
+      title={t(type ? 'editNoun' : 'addNoun', { noun: t(KIND_TEXT[kind].noun) })}
     >
-      <form noValidate className="pm-dialog-form" aria-label={KIND_TEXT[kind].title} onSubmit={(e) => void submit(e)}>
+      <form noValidate className="pm-dialog-form" aria-label={t(KIND_TEXT[kind].title)} onSubmit={(e) => void submit(e)}>
         {error && <Alert tone="err">{error}</Alert>}
-        <Field label="Mã *" description="Viết hoa; không đổi được sau khi tạo." error={codeError}>
+        <Field label={t('codeRequired')} description={t('codeHelp')} error={codeError}>
           <Input
             required
             maxLength={20}
@@ -265,10 +266,10 @@ function TypeDialog({
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
           />
         </Field>
-        <Field label="Tên *" error={nameError}>
+        <Field label={t('nameRequiredLabel')} error={nameError}>
           <Input required maxLength={50} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
-        <Field label="Mô tả">
+        <Field label={t('description')}>
           <Textarea
             rows={2}
             maxLength={500}
@@ -278,37 +279,37 @@ function TypeDialog({
         </Field>
 
         <fieldset className="pm-type-picker">
-          <legend>Màu</legend>
+          <legend>{t('color')}</legend>
           {TYPE_COLORS.map((color) => (
             <label key={color}>
               <input type="radio" name="color" checked={form.color === color} onChange={() => setForm({ ...form, color })} />
               <span className={`pm-type-swatch dtx-tone-${color}`} aria-hidden="true" />
-              {COLOR_LABEL[color]}
+              {t(COLOR_LABEL[color])}
             </label>
           ))}
         </fieldset>
 
         <fieldset className="pm-type-picker">
-          <legend>Biểu tượng</legend>
+          <legend>{t('icon')}</legend>
           {TYPE_ICONS.map((icon) => (
             <label key={icon}>
               <input type="radio" name="icon" checked={form.icon === icon} onChange={() => setForm({ ...form, icon })} />
               {typeIcon(icon)}
-              {ICON_LABEL[icon]}
+              {t(ICON_LABEL[icon])}
             </label>
           ))}
         </fieldset>
 
         <p className="pm-type-preview">
-          Xem trước: <TypeBadge type={{ name: name || 'Tên loại', color: form.color, icon: form.icon }} />
+          {t('preview')} <TypeBadge type={{ name: name || t('typeName'), color: form.color, icon: form.icon }} />
         </p>
 
         <div className="dtx-dialog__foot">
           <Button variant="secondary" onClick={onClose}>
-            Đóng
+            {t('close')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu'}
+            {t(busy ? 'saving' : 'save')}
           </Button>
         </div>
       </form>

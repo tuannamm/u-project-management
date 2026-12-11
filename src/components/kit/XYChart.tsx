@@ -7,9 +7,11 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { EmptyState } from './EmptyState';
 import { areaPath, linePath, niceScale, runs, type Pt } from './xy-scale';
+import { intlLocale } from '../../i18n/format';
 
 export type ChartSeries = { name: string; data: (number | null)[]; color?: string };
 
@@ -29,7 +31,6 @@ type XYProps = {
   className?: string;
 };
 
-const LOCALE = 'vi-VN';
 /** Theme-aware and at least 3:1 on the page in both themes. Blue leads; the brand accents follow it. */
 const PALETTE = [
   'var(--dtx-primary)',
@@ -143,9 +144,10 @@ function XYChart({
   curve,
   legend = series.length > 1,
   defaultActive,
-  empty = 'Chưa có dữ liệu',
+  empty,
   className,
 }: XYProps & { kind: 'line' | 'area'; stacked?: boolean }) {
+  const { t } = useTranslation('shared');
   const [box, width] = useBoxWidth();
   const rest = defaultActive ?? null;
   const [active, setActive] = useState<number | null>(rest);
@@ -162,8 +164,9 @@ function XYChart({
     ? list.map((_, k) => labels.map((_, i) => list.slice(0, k + 1).reduce((t, s) => t + (s.data[i] ?? 0), 0)))
     : list.map((s) => labels.map((_, i) => s.data[i] ?? null));
   const values = tops.flat().filter((v): v is number => v !== null);
-  const full = new Intl.NumberFormat(LOCALE, format);
-  const short = new Intl.NumberFormat(LOCALE, { notation: 'compact', ...format });
+  const locale = intlLocale();
+  const full = new Intl.NumberFormat(locale, format);
+  const short = new Intl.NumberFormat(locale, { notation: 'compact', ...format });
   const describe = (i: number) =>
     `${labels[i]}: ${list.map((s) => `${s.name} ${s.data[i] == null ? '–' : full.format(s.data[i]!)}`).join(', ')}`;
 
@@ -171,7 +174,7 @@ function XYChart({
     return (
       <div className={cx('dtx-xy', className)}>
         <div ref={box} className="dtx-xy__plot dtx-xy__empty" style={{ height }}>
-          {isValidElement(empty) ? empty : <EmptyState size="sm" title={empty} />}
+          {isValidElement(empty) ? empty : <EmptyState size="sm" title={empty ?? t('noData')} />}
         </div>
       </div>
     );
@@ -323,7 +326,7 @@ function XYChart({
             {stacked && list.length > 1 && (
               <span className="dtx-xy__row dtx-xy__total">
                 <span />
-                <span>Tổng</span>
+                <span>{t('total')}</span>
                 <span className="dtx-num">{full.format(tops[tops.length - 1][active]!)}</span>
               </span>
             )}
@@ -346,7 +349,7 @@ function XYChart({
         </span>
       )}
       <span id={`${id}-hint`} className="dtx-sr">
-        Dùng phím mũi tên trái, phải để đọc từng điểm.
+        {t('chartHelp')}
       </span>
       <p className="dtx-sr" aria-live="polite">
         {live}

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Outlet, Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { ToastProvider } from '../../components/kit/Overlays';
 import { fakeApi, renderWithAccess } from '../../testUtils';
@@ -39,6 +39,28 @@ it('saves only changed profile fields and shows a toast', async () => {
   userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
   expect(await screen.findByText('Đã lưu hồ sơ.')).toBeInTheDocument();
   expect(fake.calls).toContainEqual({ route: 'PATCH /me', body: { phoneNumber: '0902' } });
+});
+
+it('saves trimmed names and keeps them in the shell across a later save', async () => {
+  const shell = jest.fn();
+  const fake = fakeApi({
+    'GET /me': () => ({ ...me, firstName: 'Alice', lastName: 'Tran' }),
+    'PATCH /me': () => me.profile,
+  });
+  const routes = <Routes><Route element={<Outlet context={shell} />}>{accountRoutes}</Route></Routes>;
+  render(renderWithAccess(<ToastProvider>{routes}</ToastProvider>, { permissions: [], api: fake.api, path: '/me/profile' }).element);
+  const first = await screen.findByLabelText('Tên');
+  userEvent.clear(first);
+  expect(screen.getByText('Không được để trống.')).toBeInTheDocument();
+  userEvent.type(first, '  Alicia ');
+  userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+  await waitFor(() => expect(shell).toHaveBeenLastCalledWith(expect.objectContaining({ firstName: 'Alicia', lastName: 'Tran' })));
+  expect(fake.calls).toContainEqual({ route: 'PATCH /me', body: { firstName: 'Alicia' } });
+  expect(first).toHaveValue('Alicia');
+  userEvent.type(screen.getByLabelText('Số điện thoại'), '9');
+  userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+  await waitFor(() => expect(shell).toHaveBeenCalledTimes(2));
+  expect(shell).toHaveBeenLastCalledWith(expect.objectContaining({ firstName: 'Alicia', lastName: 'Tran' }));
 });
 
 it('validates inline, cancels, and maps API errors', async () => {

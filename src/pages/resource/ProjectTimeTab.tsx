@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -15,6 +16,7 @@ import { useProject } from './projectContext';
 import './timesheet/timesheet.css';
 
 export function ProjectTimeTab() {
+  const { t } = useTranslation('timesheets');
   const { project, members, reload: reloadProject } = useProject();
   const { api } = usePermissions();
   const sheets = useMemo(() => timesheetApi(api), [api]);
@@ -44,14 +46,14 @@ export function ProjectTimeTab() {
     }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <div><h2>Thời gian theo tuần</h2><div className="row toolbar"><Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>Tuần trước</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>Tuần sau</Button></div>
-    {loading && <p role="status">Đang tải…</p>}{error && <p role="alert">{error} <Button onClick={reload}>Thử lại</Button></p>}{actionError && <p role="alert">{actionError}</p>}
-    {!loading && !error && data && <><div className="row"><TimesheetStatusBadge status={data.status} />{data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>Xem yêu cầu duyệt</Link>}</div>
-      {data.reviewNote && <p className="notice">Lý do từ chối: {data.reviewNote}</p>}
+  return <div><h2>{t('reviewText50')}</h2><div className="row toolbar"><Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>{t('reviewText51')}</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>{t('reviewText52')}</Button></div>
+    {loading && <p role="status">{t('reviewText14')}</p>}{error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}{actionError && <p role="alert">{actionError}</p>}
+    {!loading && !error && data && <><div className="row"><TimesheetStatusBadge status={data.status} />{data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>{t('reviewText23')}</Link>}</div>
+      {data.reviewNote && <p className="notice">{t('reviewText25')} {data.reviewNote}</p>}
       {project.status !== 'active' && <ProjectLockBanner status={project.status} context="timesheet" reviewRound={project.reviewRound} />}
-      {project.myRole === 'manager' && project.status === 'active' && data.status !== 'submitted' && <div className="row"><label><input type="checkbox" checked={includeApproved} onChange={e => setIncludeApproved(e.target.checked)} /> Bao gồm bản ghi đã duyệt</label><Button disabled={busy} onClick={() => void submit()}>{data.status === 'draft' ? 'Gửi duyệt bảng công' : 'Gửi lại bảng công'}</Button></div>}
-      <p className="hint">Trạng thái và gửi duyệt áp dụng cho toàn bộ dự án trong tuần.</p>
-      <div className="ts-grid">{userIds.map(userId => { const own = entries.filter(e => e.userId === userId); return <section className="ts-task" key={userId}><h3>{nameOf(userId)}</h3><p>Tổng: {formatMinutes(totalFor(own))}</p><div className="ts-days">{weekDays(week).map(day => <div key={day}>{weekdayLabel(day)} {formatDate(day)}<br /><strong>{formatMinutes(totalFor(own, undefined, day))}</strong></div>)}</div>{own.some(e => e.approval) && <p>Gồm bản ghi đã duyệt</p>}</section>; })}</div>
-      {!userIds.length && <p>Chưa có thành viên hoặc bản ghi.</p>}</>}
+      {project.myRole === 'manager' && project.status === 'active' && data.status !== 'submitted' && <div className="row"><label><input type="checkbox" checked={includeApproved} onChange={e => setIncludeApproved(e.target.checked)} /> {t('reviewText53')}</label><Button disabled={busy} onClick={() => void submit()}>{data.status === 'draft' ? t('reviewText54') : t('reviewText55')}</Button></div>}
+      <p className="hint">{t('reviewText56')}</p>
+      <div className="ts-grid">{userIds.map(userId => { const own = entries.filter(e => e.userId === userId); return <section className="ts-task" key={userId}><h3>{nameOf(userId)}</h3><p>{t('reviewText57')} {formatMinutes(totalFor(own))}</p><div className="ts-days">{weekDays(week).map(day => <div key={day}>{weekdayLabel(day)} {formatDate(day)}<br /><strong>{formatMinutes(totalFor(own, undefined, day))}</strong></div>)}</div>{own.some(e => e.approval) && <p>{t('reviewText58')}</p>}</section>; })}</div>
+      {!userIds.length && <p>{t('reviewText59')}</p>}</>}
   </div>;
 }

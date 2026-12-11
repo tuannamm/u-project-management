@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { EmptyState } from './EmptyState';
 import { Skeleton } from './Skeleton';
 
@@ -26,7 +27,7 @@ export function DataTable<T>({
   rows,
   rowKey,
   caption,
-  empty = 'Chưa có dữ liệu',
+  empty,
   loading = false,
   loadingRows = 5,
 }: {
@@ -38,6 +39,8 @@ export function DataTable<T>({
   loading?: boolean;
   loadingRows?: number;
 }) {
+  const { t } = useTranslation('shared');
+  const emptyContent = empty ?? t('noData');
   const labels = columns.map((c) => c.mobileLabel ?? headerText(c.header));
 
   return (
@@ -96,7 +99,7 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
-      {!loading && !rows.length && (isValidElement(empty) ? empty : <EmptyState size="sm" title={empty} />)}
+      {!loading && !rows.length && (isValidElement(emptyContent) ? emptyContent : <EmptyState size="sm" title={emptyContent} />)}
     </>
   );
 }

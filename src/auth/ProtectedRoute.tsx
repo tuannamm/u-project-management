@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 
@@ -7,15 +8,16 @@ import { useAuth } from './AuthProvider';
  */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { status } = useAuth();
+  const { t } = useTranslation('auth');
 
-  if (status === 'loading') return <p role="status">Đang chuyển tới trang đăng nhập…</p>;
+  if (status === 'loading') return <p role="status">{t('redirecting')}</p>;
   if (status === 'error') {
     return (
       <section className="card">
-        <h1>Không kết nối được máy chủ đăng nhập</h1>
-        <p>Vui lòng kiểm tra Keycloak đang chạy rồi thử lại.</p>
+        <h1>{t('serverDownTitle')}</h1>
+        <p>{t('serverDownBody')}</p>
         <button type="button" className="btn primary" onClick={() => window.location.reload()}>
-          Thử lại
+          {t('retry')}
         </button>
       </section>
     );

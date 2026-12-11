@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { BudgetLevel } from '../../api/dashboardApi';
 import { Badge } from '../../components/kit/Badge';
 import {
@@ -23,6 +24,7 @@ export function BudgetLevelBadge({
   level: BudgetLevel;
   ratio?: number | null;
 }) {
+  useTranslation('dashboard');
   return (
     <span className="pm-budget-status">
       <Badge size="sm" tone={BUDGET_LEVEL_TONE[level]} icon={LEVEL_ICON[level]} data-budget-level={level}>
@@ -44,6 +46,7 @@ export function BudgetMeter({
   ratio: number | null;
   label: string;
 }) {
+  const { t } = useTranslation('dashboard');
   if (ratio === null || level === 'none') {
     return null;
   }
@@ -62,7 +65,7 @@ export function BudgetMeter({
       aria-label={label}
     >
       <div className="pm-budget-meter__fill" style={{ width: fillWidth }} />
-      <span className="pm-budget-meter__warn-mark" aria-hidden="true" title="Ngưỡng cảnh báo 80%" />
+      <span className="pm-budget-meter__warn-mark" aria-hidden="true" title={t('threshold')} />
     </div>
   );
 }

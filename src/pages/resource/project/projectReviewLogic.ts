@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { ApiError } from '../../../api/apiClient';
 import type {
   ProjectReadinessReason,
@@ -382,25 +383,25 @@ export function validateReviewEntryForm(
 ): ReviewEntryFormErrors {
   const errors: ReviewEntryFormErrors = {};
   if (!form.taskId.trim()) {
-    errors.taskId = 'Vui lòng chọn công việc.';
+    errors.taskId = i18n.t('projects:reviewTaskRequired');
   }
   const workDate = form.workDate.trim();
   if (!workDate) {
-    errors.workDate = 'Vui lòng chọn ngày làm việc.';
+    errors.workDate = i18n.t('projects:reviewDateRequired');
   } else if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
-    errors.workDate = 'Ngày làm việc không hợp lệ.';
+    errors.workDate = i18n.t('projects:reviewDateInvalid');
   } else if (workDate > todayDate) {
-    errors.workDate = 'Không thể chọn ngày trong tương lai.';
+    errors.workDate = i18n.t('projects:reviewDateFuture');
   }
 
   const rawHours = form.hours.trim();
   const numericHours = Number(rawHours);
   if (!rawHours || !validHours(numericHours)) {
-    errors.hours = 'Số giờ phải từ 0,25 đến 24 và là bội số của 0,25.';
+    errors.hours = i18n.t('projects:reviewHoursInvalid');
   }
 
   if (form.note.length > 500) {
-    errors.note = 'Ghi chú tối đa 500 ký tự.';
+    errors.note = i18n.t('projects:reviewNoteLong');
   }
 
   return errors;

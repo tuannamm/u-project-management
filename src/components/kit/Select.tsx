@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { IconTile, type Tone } from './Badge';
 import { useEscapeLayer } from './escapeStack';
@@ -78,15 +79,19 @@ export function Select({
   value,
   defaultValue = null,
   onValueChange,
-  placeholder = 'Chọn…',
+  placeholder: placeholderProp,
   searchable = false,
-  searchPlaceholder = 'Tìm…',
-  emptyText = 'Không tìm thấy kết quả',
+  searchPlaceholder: searchPlaceholderProp,
+  emptyText: emptyTextProp,
   size = 'md',
   disabled = false,
   'aria-label': ariaLabel,
   className,
 }: SelectProps) {
+  const { t } = useTranslation('shared');
+  const placeholder = placeholderProp ?? t('select');
+  const searchPlaceholder = searchPlaceholderProp ?? t('search');
+  const emptyText = emptyTextProp ?? t('noResults');
   const field = useFieldControlProps();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);

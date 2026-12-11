@@ -5,6 +5,7 @@ import { AuthProvider, SessionExpiredError, useAuth, type AuthContextValue, type
 import { ProtectedRoute } from './ProtectedRoute';
 import { CallbackPage } from '../pages/CallbackPage';
 import { saveReturnTo } from './returnTo';
+import i18n from '../i18n';
 
 const location = (pathname = '/', search = '') => ({ pathname, search, origin: 'http://localhost:3001' });
 
@@ -61,6 +62,7 @@ describe('AuthProvider', () => {
       pkceMethod: 'S256',
       checkLoginIframe: false,
       redirectUri: 'http://localhost:3001/callback',
+      locale: i18n.language,
     });
   });
 
@@ -125,7 +127,7 @@ describe('AuthProvider', () => {
     renderProvider(keycloak, { path: '/app/projects' });
     await screen.findByText('status:authenticated');
     act(() => keycloak.onAuthRefreshError?.());
-    expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: 'http://localhost:3001/callback' });
+    expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: 'http://localhost:3001/callback', locale: i18n.language });
     expect(sessionStorage.getItem('pm.return-to')).toBe('/app/projects');
   });
 

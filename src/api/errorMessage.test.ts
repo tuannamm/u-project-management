@@ -11,7 +11,7 @@ describe('errorMessage', () => {
     ['USER_NOT_FOUND', 404, 'Không tìm thấy người dùng.'],
     ['ACCOUNT_CONFLICT', 409, 'Tên đăng nhập hoặc email đã được sử dụng.'],
     ['ACCOUNT_CREATED_PASSWORD_FAILED', 502, 'Đã tạo người dùng nhưng chưa đặt được mật khẩu ban đầu. Đừng tạo lại, hãy gửi email đặt lại mật khẩu.'],
-    ['ACCOUNT_DISABLED_SESSION_FAILED', 502, 'Đã khóa tài khoản nhưng chưa đăng xuất được các phiên đang mở.'],
+    ['ACCOUNT_DISABLED_SESSION_FAILED', 502, 'Đã vô hiệu hoá tài khoản nhưng chưa đăng xuất được các phiên đang mở.'],
     ['OPERATION_UNCERTAIN', 502, 'Chưa rõ thao tác đã hoàn tất hay chưa. Hãy tải lại và kiểm tra trước khi thử lại.'],
     ['DEPENDENCY_UNAVAILABLE', 503, 'Dịch vụ liên quan tạm thời không khả dụng, vui lòng thử lại.'],
     ['PROJECT_NOT_READY', 409, 'Dự án chưa đủ điều kiện để nộp duyệt.'],

@@ -28,12 +28,19 @@ const memberHandlers = () => ({
   'POST /me/time-entries': () => entry,
 });
 
+async function pickProject() {
+  userEvent.click(await screen.findByRole('combobox', { name: 'Dự án' }));
+  const option = await screen.findByRole('option', { name: /PM · Dự án A/ });
+  // act async để các lần tải công việc sau khi chọn được xả trong act.
+  await act(async () => { userEvent.click(option); });
+}
+
 beforeEach(() => { jest.spyOn(week, 'today').mockReturnValue('2026-03-11'); });
 afterEach(() => jest.restoreAllMocks());
 
 test('member logs quarter hours, future days are disabled, and approval is read only', async () => {
   const fake = setup('/timesheet', [], memberHandlers());
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
   expect(input).toHaveAttribute('step', '0.25');
   expect(screen.getByLabelText('PM-1, 12/03/2026, giờ')).toBeDisabled();
@@ -52,17 +59,33 @@ test('member sees rejection reason, approved marker, and cannot edit approved en
       entries: [{ ...entry, userId: 'me', approval: { approvedAt: '', approvedBy: 'sm', approvedMinutes: 60 } }],
     }),
   });
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   expect(await screen.findByText(/Thiếu thông tin/)).toBeInTheDocument();
   expect(screen.getByText('Đã duyệt')).toBeInTheDocument();
   expect(screen.getByLabelText('PM-1, 09/03/2026, giờ')).toBeDisabled();
   expect(screen.getByLabelText('PM-1, 10/03/2026, giờ')).toBeEnabled();
 });
 
+test('week navigator moves by week, returns to this week, and totals stay visible', async () => {
+  setup('/timesheet', [], {
+    ...memberHandlers(),
+    'GET /projects/p1/timesheets/weeks/2026-03-02': () => ({ ...sheet(), entries: [] }),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => ({ ...sheet(), entries: [{ ...entry, userId: 'me' }] }),
+  });
+  expect(screen.getByText('Chọn dự án để xem bảng công')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Tuần này' })).toBeDisabled();
+  await pickProject();
+  expect(await screen.findByRole('row', { name: /Tổng ngày 1g/ })).toBeInTheDocument();
+  userEvent.click(screen.getByRole('button', { name: 'Tuần trước' }));
+  expect(await screen.findByLabelText('PM-1, 02/03/2026, giờ')).toBeEnabled();
+  userEvent.click(screen.getByRole('button', { name: 'Tuần này' }));
+  expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toHaveValue(1);
+});
+
 test('invalid quarter hours are rejected', async () => {
   const handlers = memberHandlers();
   const fake = setup('/timesheet', [], handlers);
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
   fireEvent.change(input, { target: { value: '0.1' } });
   fireEvent.blur(input);
@@ -72,7 +95,7 @@ test('invalid quarter hours are rejected', async () => {
 
 test('submitted week prevents member edits', async () => {
   setup('/timesheet', [], { ...memberHandlers(), 'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet('submitted') });
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeDisabled();
 });
 
@@ -160,7 +183,7 @@ test('member cannot submit the same entry twice while pending', async () => {
   let finish!: (value: unknown) => void;
   const pending = new Promise(resolve => { finish = resolve; });
   const fake = setup('/timesheet', [], { ...memberHandlers(), 'POST /me/time-entries': () => pending });
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   const input = await screen.findByLabelText('PM-1, 09/03/2026, giờ');
   fireEvent.change(input, { target: { value: '1' } });
   fireEvent.blur(input); fireEvent.blur(input);
@@ -183,8 +206,7 @@ test('project and task pickers fetch later cursor pages on demand', async () => 
     'GET /projects/p1/tasks?limit=100&cursor=tnext': () => ({ items: [task], pageInfo }),
   });
   userEvent.click(await screen.findByRole('button', { name: 'Tải thêm dự án' }));
-  await screen.findByRole('option', { name: 'PM · Dự án A' });
-  userEvent.selectOptions(screen.getByLabelText('Dự án'), 'p1');
+  await pickProject();
   userEvent.click(await screen.findByRole('button', { name: 'Tải thêm công việc' }));
   expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeInTheDocument();
   expect(fake.calls.some(call => call.route.endsWith('cursor=tnext'))).toBe(true);
@@ -201,9 +223,10 @@ test.each([
       pageInfo,
     }),
   });
-  await screen.findByRole('option', { name: new RegExp(`PM · Dự án A \\(.*\\)`) });
+  userEvent.click(await screen.findByRole('combobox', { name: 'Dự án' }));
+  const option = await screen.findByRole('option', { name: /PM · Dự án A \(.*\)/ });
   expect(screen.queryByRole('option', { name: /OLD/ })).not.toBeInTheDocument();
-  userEvent.selectOptions(screen.getByLabelText('Dự án'), 'p1');
+  userEvent.click(option);
   expect(await screen.findByText(banner)).toBeInTheDocument();
   expect(await screen.findByLabelText('PM-1, 10/03/2026, giờ')).toBeDisabled();
   expect(screen.queryByText('Chỉ thành viên dự án được ghi giờ của mình.')).not.toBeInTheDocument();
@@ -217,7 +240,7 @@ test('a PROJECT_LOCKED write disables the inputs and shows the banner', async ()
     },
     'GET /projects/p1': () => ({ ...project, status: 'submitted' }),
   });
-  userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+  await pickProject();
   const input = await screen.findByLabelText('PM-1, 10/03/2026, giờ');
   fireEvent.change(input, { target: { value: '1' } });
   fireEvent.blur(input);

@@ -6,9 +6,9 @@ import { AppShell } from './components/layout/AppShell';
 import { ToastProvider } from './components/kit/Overlays';
 import { ThemeProvider } from './components/kit/ThemeProvider';
 import { CallbackPage } from './pages/CallbackPage';
-import { DashboardPage as AccessPage } from './pages/DashboardPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { NotFoundPage } from './pages/ForbiddenPage';
+import { accountRoutes } from './pages/account/routes';
 import { activityRoutes } from './pages/activities/routes';
 import { approvalRoutes } from './pages/approvals/routes';
 import { notificationRoutes } from './pages/notifications/routes';
@@ -34,7 +34,7 @@ export default function App() {
               }
             >
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/app" element={<AccessPage />} />
+              {accountRoutes}
               {userManagementRoutes}
               {typeRoutes}
               {resourceRoutes}

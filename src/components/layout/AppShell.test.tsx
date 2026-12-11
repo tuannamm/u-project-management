@@ -157,6 +157,14 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/notifications');
   });
 
+  it('account menu links to profile and permissions, without a notification item', async () => {
+    renderShell([]);
+    userEvent.click(await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' }));
+    expect(screen.getByRole('menuitem', { name: 'Thông tin cá nhân' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Quyền của tôi' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Thông báo' })).not.toBeInTheDocument();
+  });
+
   it('opens and closes mobile drawer via button and Escape key', async () => {
     renderShell(['activities:read-all']);
     await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });

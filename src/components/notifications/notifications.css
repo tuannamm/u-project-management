@@ -1,6 +1,12 @@
-.pm-notification-bell { position: relative; }
-.pm-notification-popover { position: absolute; z-index: 30; right: 0; top: 100%; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; background: var(--dtx-surface); color: var(--dtx-fg); border: 1px solid var(--dtx-border); padding: 16px; }
-.pm-notification-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.pm-notification-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; gap: 4px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--dtx-border); background: transparent; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
-.pm-notification-list { display: grid; gap: 12px; }
-.pm-notification-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--dtx-border); padding: 12px 0; overflow-wrap: anywhere; }
+.pm-notification-bell { display: inline-flex; }
+.pm-notification-bell .dtx-notif__foot a { text-decoration: none; }
+.pm-notification-list { list-style: none; margin: 0; padding: 0; }
+.pm-notification-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--dtx-border); }
+.pm-notification-row:last-child { border-bottom: 0; }
+.pm-notification-row > .dtx-notif__item { flex: 1; min-width: 0; }
+
+/* Trên điện thoại chuông không nằm sát mép phải: neo bảng theo màn hình để không tràn. */
+@media (max-width: 520px) {
+  .pm-notification-bell .dtx-select-positioner { position: fixed; top: 56px; left: 12px; right: 12px; min-width: 0; }
+  .pm-notification-bell .dtx-notif-popup { width: 100%; min-width: 0; max-width: none; max-height: 70vh; }
+}

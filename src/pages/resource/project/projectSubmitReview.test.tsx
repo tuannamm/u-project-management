@@ -561,7 +561,8 @@ describe('Lock behaviour across project, task, and timesheet pages', () => {
       })(),
     );
 
-    userEvent.selectOptions(await screen.findByLabelText('Dự án'), 'p1');
+    userEvent.click(await screen.findByRole('combobox', { name: 'Dự án' }));
+    userEvent.click(await screen.findByRole('option', { name: /DXPM/ }));
     const hourInput = await screen.findByLabelText('DXPM-1, 09/03/2026, giờ');
     fireEvent.change(hourInput, { target: { value: '1' } });
     fireEvent.blur(hourInput);

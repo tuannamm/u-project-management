@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { NotificationRecord } from '../api/notificationApi';
 import { fakeApi, renderWithAccess } from '../testUtils';
 import { NotificationBell } from '../components/notifications/NotificationBell';
@@ -67,7 +68,41 @@ it('maps project.submitted, project.review_approved, and project.review_rejected
   });
   const { element } = renderWithAccess(<NotificationsPage />, { permissions: [], api: fake.api, path: '/notifications' });
   render(element);
-  expect(await screen.findByText('Dự án đã được duyệt')).toBeInTheDocument();
+  expect((await screen.findAllByText('Dự án đã được duyệt')).length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText('Dự án cần duyệt').length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText('Dự án bị từ chối').length).toBeGreaterThanOrEqual(1);
+});
+
+it('bell dropdown shows rows, marks all read, and has an empty state', async () => {
+  const fake = fakeApi({
+    'GET /notifications?limit=5': () => ({ items: [{ ...item, body: 'Nội dung', createdAt: new Date().toISOString() }] }),
+    'POST /notifications/read-all': () => ({ updatedCount: 1, readAt: 'now' }),
+  });
+  render(renderWithAccess(<NotificationBell />, { permissions: [], api: fake.api }).element);
+  userEvent.click(screen.getByRole('button', { name: /Thông báo, 105/ }));
+  expect(await screen.findByRole('button', { name: /Chưa đọc: Tin.*Nội dung.*Vừa xong/ })).toBeInTheDocument();
+  userEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }));
+  await waitFor(() => expect(fake.calls.some((c) => c.route === 'POST /notifications/read-all')).toBe(true));
+  userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('bell dropdown empty state', async () => {
+  const fake = fakeApi({ 'GET /notifications?limit=5': () => ({ items: [] }) });
+  render(renderWithAccess(<NotificationBell />, { permissions: [], api: fake.api }).element);
+  userEvent.click(screen.getByRole('button', { name: /Thông báo, 105/ }));
+  expect(await screen.findByText('Chưa có thông báo nào')).toBeInTheDocument();
+});
+
+it('notifications page asks before deleting everything', async () => {
+  const fake = fakeApi({
+    'GET /notifications?limit=10': () => ({ items: [item], pageInfo: { hasNext: false } }),
+    'DELETE /notifications': () => null,
+  });
+  render(renderWithAccess(<NotificationsPage />, { permissions: [], api: fake.api }).element);
+  await screen.findByRole('link', { name: /Tin/ });
+  userEvent.click(screen.getByRole('button', { name: 'Xóa tất cả' }));
+  expect(fake.calls.some((c) => c.route === 'DELETE /notifications')).toBe(false);
+  userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa tất cả' }));
+  await waitFor(() => expect(fake.calls.some((c) => c.route === 'DELETE /notifications')).toBe(true));
 });

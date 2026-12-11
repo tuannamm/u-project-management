@@ -108,3 +108,13 @@
 .um-tabs .dtx-tabs {
   margin: 0 0 16px;
 }
+
+/* Menu thao tác ở dòng cuối không bị khung cuộn của bảng cắt mất. */
+.um-users .dtx-table-wrap {
+  overflow: visible;
+}
+
+.um-users .dtx-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -18,13 +18,14 @@ import { LinkButton } from '../../components/resource/LinkButton';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { ConfirmDialog } from './ConfirmDialog';
+import { STATUS_TEXT } from './statusText';
 import { emailError } from './validation';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
 
 type Pending = 'status' | 'reset' | null;
 
-/** Chi tiết user: sửa hồ sơ, đổi role, khóa/mở khóa, gửi email đặt lại mật khẩu. */
+/** Chi tiết user: sửa hồ sơ, đổi role, vô hiệu hoá/kích hoạt, gửi email đặt lại mật khẩu. */
 export function UserDetailPage() {
   const { id = '' } = useParams();
   const location = useLocation();
@@ -156,7 +157,7 @@ export function UserDetailPage() {
     setPending(null);
     if (!account) return;
     if (kind === 'status')
-      void act(account.enabled ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.', () => identity.setEnabled(id, !account.enabled));
+      void act(account.enabled ? STATUS_TEXT.disabledDone : STATUS_TEXT.enabledDone, () => identity.setEnabled(id, !account.enabled));
     if (kind === 'reset') void act('Đã gửi email đặt lại mật khẩu.', () => identity.sendPasswordReset(id));
   }
 
@@ -168,8 +169,8 @@ export function UserDetailPage() {
           <div className="um-head-text">
             <h1>{account.username}</h1>
             <div className="pm-head-badges">
-              <StatusBadge tone={account.enabled ? 'success' : 'neutral'} dot>
-                {account.enabled ? 'Đang hoạt động' : 'Đã bị khóa'}
+              <StatusBadge tone={account.enabled ? 'success' : 'danger'} dot>
+                {account.enabled ? STATUS_TEXT.active : STATUS_TEXT.inactive}
               </StatusBadge>
               <StatusBadge tone={account.emailVerified ? 'info' : 'warning'}>
                 {account.emailVerified ? 'Email đã xác minh' : 'Email chưa xác minh'}
@@ -241,13 +242,13 @@ export function UserDetailPage() {
             <div className="um-action">
               <p className="hint">
                 {isSelf
-                  ? 'Bạn không thể tự khóa tài khoản của chính mình.'
+                  ? 'Bạn không thể tự vô hiệu hoá tài khoản của chính mình.'
                   : account.enabled
-                    ? 'Khóa tài khoản sẽ chặn đăng nhập và kết thúc các phiên đang mở.'
-                    : 'Mở khóa để người dùng đăng nhập lại được.'}
+                    ? 'Vô hiệu hoá sẽ chặn đăng nhập và kết thúc các phiên đang mở.'
+                    : 'Kích hoạt để người dùng đăng nhập lại được.'}
               </p>
               <Button variant={account.enabled ? 'danger' : 'secondary'} disabled={busy || isSelf} onClick={() => setPending('status')}>
-                {account.enabled ? 'Khóa tài khoản' : 'Mở khóa'}
+                {account.enabled ? 'Vô hiệu hoá tài khoản' : 'Kích hoạt tài khoản'}
               </Button>
             </div>
             <div className="um-action">
@@ -262,13 +263,9 @@ export function UserDetailPage() {
 
       {pending === 'status' && (
         <ConfirmDialog
-          title={account.enabled ? `Khóa tài khoản ${account.username}?` : `Mở khóa tài khoản ${account.username}?`}
-          description={
-            account.enabled
-              ? 'Người dùng sẽ không đăng nhập được cho đến khi được mở khóa.'
-              : 'Người dùng sẽ đăng nhập lại được.'
-          }
-          confirmLabel={account.enabled ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
+          title={account.enabled ? STATUS_TEXT.disableTitle(account.username) : STATUS_TEXT.enableTitle(account.username)}
+          description={account.enabled ? STATUS_TEXT.disableText : STATUS_TEXT.enableText}
+          confirmLabel={account.enabled ? STATUS_TEXT.disable : STATUS_TEXT.enable}
           danger={account.enabled}
           onConfirm={confirm}
           onCancel={() => setPending(null)}

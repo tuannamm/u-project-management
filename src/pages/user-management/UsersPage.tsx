@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { authorizationApi } from '../../api/authorizationApi';
+import { ApiError } from '../../api/apiClient';
+import { errorMessage } from '../../api/errorMessage';
 import { identityApi, type UserAccount } from '../../api/identityApi';
+import { useAuth } from '../../auth/AuthProvider';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
 import { Button } from '../../components/kit/Button';
@@ -9,12 +12,17 @@ import { Card } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
 import { EmptyState } from '../../components/kit/EmptyState';
 import { Input } from '../../components/kit/Field';
+import { Menu } from '../../components/kit/Menu';
+import { useToast } from '../../components/kit/Overlays';
+import { Select } from '../../components/kit/Select';
 import { CursorPagination } from '../../components/kit/Pagination';
-import { IconPlus, IconSearch, IconUser } from '../../components/kit/icons';
+import { IconMoreHorizontal, IconPlus, IconSearch, IconUser } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { useLoad } from '../../hooks/useLoad';
 import { Can, usePermissions } from '../../permissions/PermissionsProvider';
+import { ConfirmDialog } from './ConfirmDialog';
+import { STATUS_TEXT as T } from './statusText';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
 
@@ -34,10 +42,17 @@ export function UsersPage() {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [roles, setRoles] = useState<RoleMap>({});
+  const [status, setStatus] = useState('all');
+  const [pending, setPending] = useState<UserAccount | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'warn' | 'err'; text: string } | null>(null);
+  const { user: me } = useAuth();
+  const toast = useToast();
+  const canWrite = can('users:write');
 
   const load = useCallback(
-    () => identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined }),
-    [identity, offset, search],
+    () => identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined, enabled: status === 'all' ? undefined : status === 'enabled' }),
+    [identity, offset, search, status],
   );
   const { data, error, loading, reload } = useLoad(load);
 
@@ -67,7 +82,26 @@ export function UsersPage() {
     setSearch(draft.trim());
   }
 
+  async function changeStatus(target: UserAccount) {
+    setPending(null);
+    setBusy(true);
+    setNotice(null);
+    try {
+      await identity.setEnabled(target.userId, !target.enabled);
+      toast({ title: target.enabled ? T.disabledDone : T.enabledDone, tone: 'ok' });
+      reload();
+    } catch (failure) {
+      // Tài khoản đã bị vô hiệu hoá, chỉ việc thu hồi phiên là lỗi: cảnh báo và tải lại trạng thái mới.
+      const partial = failure instanceof ApiError && failure.code === 'ACCOUNT_DISABLED_SESSION_FAILED';
+      setNotice({ tone: partial ? 'warn' : 'err', text: errorMessage(failure) });
+      if (partial) reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function clearSearch() {
+    setStatus('all');
     setDraft('');
     setSearch('');
     setOffset(0);
@@ -76,13 +110,13 @@ export function UsersPage() {
   const users = data?.items ?? [];
 
   const emptyNode =
-    search || offset > 0 ? (
+    search || offset > 0 || status !== 'all' ? (
       <EmptyState
         icon={<IconSearch />}
         title="Không tìm thấy người dùng phù hợp"
         action={
           <Button variant="secondary" size="sm" onClick={clearSearch}>
-            {search ? 'Xóa tìm kiếm' : 'Về trang đầu'}
+            {search || status !== 'all' ? 'Xóa bộ lọc' : 'Về trang đầu'}
           </Button>
         }
       >
@@ -106,7 +140,7 @@ export function UsersPage() {
     );
 
   return (
-    <Card>
+    <Card className="um-users">
       <form className="pm-toolbar" role="search" onSubmit={submit}>
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
@@ -117,17 +151,33 @@ export function UsersPage() {
             onChange={(event) => setDraft(event.target.value)}
           />
         </div>
+        <Select
+          className="pm-toolbar__select"
+          aria-label={T.filterLabel}
+          items={T.filters}
+          value={status}
+          onValueChange={(next) => {
+            setStatus(next ?? 'all');
+            setOffset(0);
+          }}
+        />
         <div className="pm-toolbar__actions">
           <Button type="submit" variant="secondary">
             Tìm kiếm
           </Button>
-          {(search || draft) && (
+          {(search || draft || status !== 'all') && (
             <Button variant="ghost" onClick={clearSearch}>
               Xóa bộ lọc
             </Button>
           )}
         </div>
       </form>
+
+      {notice && (
+        <div className="pm-alert-wrap">
+          <Alert tone={notice.tone} title={notice.text} onClose={() => setNotice(null)} />
+        </div>
+      )}
 
       {error && (
         <div className="pm-alert-wrap">
@@ -174,11 +224,35 @@ export function UsersPage() {
               key: 'status',
               header: 'Trạng thái',
               render: (user) => (
-                <StatusBadge tone={user.enabled ? 'success' : 'neutral'} dot>
-                  {user.enabled ? 'Hoạt động' : 'Đã khóa'}
+                <StatusBadge tone={user.enabled ? 'success' : 'danger'} dot>
+                  {user.enabled ? T.active : T.inactive}
                 </StatusBadge>
               ),
             },
+            ...(canWrite
+              ? [{
+                  key: 'actions',
+                  header: T.actions,
+                  align: 'right' as const,
+                  render: (user: UserAccount) => (
+                    <Menu
+                      align="end"
+                      items={[{
+                        label: user.enabled ? T.disable : T.enable,
+                        description: user.userId === me?.id ? T.self : undefined,
+                        danger: user.enabled,
+                        disabled: busy || user.userId === me?.id,
+                        onSelect: () => setPending(user),
+                      }]}
+                      trigger={
+                        <Button variant="ghost" size="sm" icon aria-label={T.rowMenu(user.username)}>
+                          <IconMoreHorizontal aria-hidden="true" />
+                        </Button>
+                      }
+                    />
+                  ),
+                }]
+              : []),
           ]}
         />
       )}
@@ -195,6 +269,17 @@ export function UsersPage() {
             onNext={() => setOffset(offset + PAGE_SIZE)}
           />
         </div>
+      )}
+
+      {pending && (
+        <ConfirmDialog
+          title={pending.enabled ? T.disableTitle(pending.username) : T.enableTitle(pending.username)}
+          description={pending.enabled ? T.disableText : T.enableText}
+          confirmLabel={pending.enabled ? T.disable : T.enable}
+          danger={pending.enabled}
+          onConfirm={() => void changeStatus(pending)}
+          onCancel={() => setPending(null)}
+        />
       )}
     </Card>
   );

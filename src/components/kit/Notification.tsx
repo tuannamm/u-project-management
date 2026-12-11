@@ -106,7 +106,7 @@ export function NotificationList({
         {unread > 0 && <span className="dtx-notif__unread dtx-num">{unread} chưa đọc</span>}
         {onMarkAllRead && unread > 0 && (
           <Button variant="ghost" size="sm" className="dtx-notif__all" onClick={onMarkAllRead}>
-            Đánh dấu đã đọc
+            Đánh dấu tất cả đã đọc
           </Button>
         )}
       </div>

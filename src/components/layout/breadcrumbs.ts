@@ -66,8 +66,8 @@ export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   }
 
   const [root, second, third] = parts;
-  if (root === 'app') {
-    return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Quyền của tôi' }];
+  if (root === 'me') {
+    return [{ label: 'Tổng quan', to: '/dashboard' }, { label: second === 'profile' ? 'Thông tin cá nhân' : 'Quyền của tôi' }];
   }
   if (root === 'projects') {
     if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Dự án' }];

@@ -183,13 +183,13 @@ describe('user account actions', () => {
       'GET /users/abc': () => account,
       'PATCH /users/abc/status': () => ({ ...account, enabled: false }),
     });
-    userEvent.click(await screen.findByRole('button', { name: 'Khóa tài khoản' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá tài khoản' }));
     userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Không' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fake.calls.some((c) => c.route === 'PATCH /users/abc/status')).toBe(false);
-    userEvent.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
-    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận khóa' }));
-    expect(await screen.findByText('Đã khóa tài khoản.')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Vô hiệu hoá tài khoản' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vô hiệu hoá' }));
+    expect(await screen.findByText('Đã vô hiệu hoá tài khoản.')).toBeInTheDocument();
     expect(fake.calls).toContainEqual({ route: 'PATCH /users/abc/status', body: { enabled: false } });
   });
 
@@ -240,5 +240,50 @@ describe('create forms', () => {
     userEvent.type(screen.getByLabelText('Tên hiển thị'), 'Biên tập');
     userEvent.click(screen.getByRole('button', { name: 'Tạo vai trò' }));
     expect(await screen.findByText('Mã vai trò đã tồn tại.')).toBeInTheDocument();
+  });
+});
+
+describe('user list activate/disable', () => {
+  const rows = [
+    { userId: 'abc', username: 'abc', enabled: true, emailVerified: true },
+    { userId: 'me', username: 'myself', enabled: true, emailVerified: true },
+    { userId: 'off', username: 'off', enabled: false, emailVerified: true },
+  ];
+  const list = () => ({ items: rows, offset: 0, limit: 10 });
+
+  it('disables a user from the row menu only after confirmation', async () => {
+    const fake = renderModule('/user-management/users', ['users:read', 'users:write'], {
+      'GET /users?offset=0&limit=10': list,
+      'PATCH /users/abc/status': () => null,
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Thao tác cho abc' }));
+    userEvent.click(screen.getByRole('menuitem', { name: 'Vô hiệu hoá' }));
+    expect(fake.calls.some((c) => c.route.startsWith('PATCH'))).toBe(false);
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vô hiệu hoá' }));
+    expect(await screen.findByText('Đã vô hiệu hoá tài khoản.')).toBeInTheDocument();
+    expect(fake.calls).toContainEqual({ route: 'PATCH /users/abc/status', body: { enabled: false } });
+    await waitFor(() => expect(fake.calls.filter((c) => c.route === 'GET /users?offset=0&limit=10')).toHaveLength(2));
+  });
+
+  it('offers activate for a disabled user and blocks acting on yourself', async () => {
+    renderModule('/user-management/users', ['users:read', 'users:write'], { 'GET /users?offset=0&limit=10': list });
+    userEvent.click(await screen.findByRole('button', { name: 'Thao tác cho off' }));
+    expect(screen.getByRole('menuitem', { name: 'Kích hoạt' })).toBeEnabled();
+    userEvent.click(screen.getByRole('button', { name: 'Thao tác cho myself' }));
+    expect(screen.getByRole('menuitem', { name: /Vô hiệu hoá/ })).toBeDisabled();
+  });
+
+  it('filters by status and hides row actions without users:write', async () => {
+    const fake = renderModule('/user-management/users', ['users:read'], {
+      'GET /users?offset=0&limit=10': list,
+      'GET /users?offset=0&limit=10&enabled=false': () => ({ items: [rows[2]], offset: 0, limit: 10 }),
+    });
+    await screen.findByRole('link', { name: 'abc' });
+    expect(screen.queryByRole('button', { name: 'Thao tác cho abc' })).not.toBeInTheDocument();
+    userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }));
+    userEvent.click(screen.getByRole('option', { name: 'Đã vô hiệu hoá' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'abc' })).not.toBeInTheDocument());
+    expect(await screen.findByRole('link', { name: 'off' })).toBeInTheDocument();
+    expect(fake.calls.some((c) => c.route.endsWith('enabled=false'))).toBe(true);
   });
 });

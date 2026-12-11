@@ -13,11 +13,11 @@ import { useEscapeLayer } from '../kit/escapeStack';
 import { Menu, type MenuEntry } from '../kit/Menu';
 import { ThemeToggle } from '../kit/ThemeProvider';
 import {
-  IconBell,
   IconChevronDown,
   IconLayoutDashboard,
   IconLogOut,
   IconMenu,
+  IconUser,
   IconX,
 } from '../kit/icons';
 import { MainNav } from '../resource/MainNav';
@@ -118,14 +118,14 @@ export function AppShell() {
       label: displayName,
       items: [
         {
-          label: 'Quyền của tôi',
-          icon: <IconLayoutDashboard aria-hidden="true" />,
-          onSelect: () => navigate('/app'),
+          label: 'Thông tin cá nhân',
+          icon: <IconUser aria-hidden="true" />,
+          onSelect: () => navigate('/me/profile'),
         },
         {
-          label: 'Thông báo',
-          icon: <IconBell aria-hidden="true" />,
-          onSelect: () => navigate('/notifications'),
+          label: 'Quyền của tôi',
+          icon: <IconLayoutDashboard aria-hidden="true" />,
+          onSelect: () => navigate('/me/access'),
         },
       ],
     },
@@ -207,7 +207,7 @@ export function AppShell() {
 
         <main id="main-content" tabIndex={-1} className="pm-shell__content">
           <BreadcrumbContext.Provider value={breadcrumbCtx}>
-            <Outlet />
+            <Outlet context={setMe} />
           </BreadcrumbContext.Provider>
         </main>
       </div>

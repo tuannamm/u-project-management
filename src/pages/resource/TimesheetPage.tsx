@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type Project, type Task } from '../../api/resourceApi';
 import { timesheetApi, type Entry } from '../../api/timesheetApi';
-import { Button } from '../../components/kit/Button';
+import { Alert, Button, Card, CardBody, EmptyState, Field, IconCheckSquare, IconChevronLeft, IconChevronRight, IconClock, IconFolderKanban, Input, Select, SkeletonText } from '../../components/kit';
+import { LinkButton } from '../../components/resource/LinkButton';
 import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
-import { TimesheetStatusBadge, WeekSummary } from '../../components/resource/TimesheetParts';
+import { TimesheetStatusBadge } from '../../components/resource/TimesheetParts';
 import { useLoad } from '../../hooks/useLoad';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useMeId } from '../../hooks/useMe';
@@ -15,7 +16,49 @@ import { addDays, formatDate, formatMinutes, today, weekDays, weekStartOf, weekd
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { memberCanEdit, totalFor, validHours } from './timesheet/logic';
 import { usePickerPages } from './timesheet/usePickerPages';
+import './project/resource-pages.css';
 import './timesheet/timesheet.css';
+
+const T = {
+  title: 'Chấm công của tôi',
+  intro: 'Ghi giờ theo công việc và tuần. Quản lý dự án gửi bảng công để duyệt.',
+  project: 'Dự án',
+  chooseProject: 'Chọn dự án',
+  searchProject: 'Tìm dự án…',
+  loadMoreProjects: 'Tải thêm dự án',
+  prevWeek: 'Tuần trước',
+  nextWeek: 'Tuần sau',
+  thisWeek: 'Tuần này',
+  week: 'Tuần đang xem',
+  pickTitle: 'Chọn dự án để xem bảng công',
+  pickText: 'Chọn một dự án ở trên, sau đó nhập số giờ vào ô của từng công việc theo ngày.',
+  noProjectTitle: 'Bạn chưa có dự án nào',
+  noProjectText: 'Khi được thêm vào dự án, bạn có thể chấm công tại đây.',
+  noTaskTitle: 'Chưa có công việc trong dự án',
+  noTaskText: 'Hãy nhờ quản lý dự án tạo công việc, sau đó quay lại ghi giờ.',
+  loading: 'Đang tải…',
+  loadingTasks: 'Đang tải công việc…',
+  retry: 'Thử lại',
+  loadError: 'Không tải được dữ liệu',
+  saveError: 'Chưa lưu được',
+  invalidHours: 'Giờ phải từ 0,25 đến 24 và là bội số của 0,25.',
+  approvalLink: 'Xem yêu cầu duyệt',
+  rejected: 'Lý do từ chối: ',
+  membersOnly: 'Chỉ thành viên dự án được ghi giờ của mình.',
+  help: 'Nhập giờ theo bước 0,25. Ô có nhiều bản ghi hoặc đã được duyệt chỉ hiển thị tổng.',
+  caption: 'Giờ công theo công việc và ngày',
+  task: 'Công việc',
+  total: 'Tổng',
+  dayTotal: 'Tổng ngày',
+  weekTotal: 'Tổng tuần',
+  loadMoreTasks: 'Tải thêm công việc',
+  approved: 'Đã duyệt',
+  smOnly: 'Chỉ quản lý cấp cao sửa',
+  hours: 'Giờ',
+  hoursLabel: (key: string, date: string) => `${key}, ${date}, giờ`,
+  multiTitle: 'Ô có nhiều bản ghi',
+  saveEntry: 'Lưu bản ghi',
+};
 
 export const isEditableWeek = (status: string): boolean => status !== 'submitted';
 export function TimesheetPage() {
@@ -41,7 +84,7 @@ export function TimesheetPage() {
   const tasks = usePickerPages<Task>(api, projectId ? `/projects/${encodeURIComponent(projectId)}/tasks` : null);
   const load = useCallback(async () => {
     if (!projectId) return null;
-    return { sheet: await sheets.week(projectId, week) };
+    return { key: `${projectId}|${week}`, sheet: await sheets.week(projectId, week) };
   }, [projectId, week, sheets]);
   const { data, error, loading, reload } = useLoad(load);
   const entries = (data?.sheet.entries ?? []).filter(e => e.userId === me && !e.deletedAt);
@@ -54,7 +97,7 @@ export function TimesheetPage() {
     if (saving.current) return;
     const hours = Number(raw);
     if (cellEntries.length > 1 || cellEntries.some(e => !memberCanEdit(e))) return;
-    if (raw !== '' && hours !== 0 && !validHours(hours)) { setActionError('Giờ phải từ 0,25 đến 24 và là bội số của 0,25.'); return; }
+    if (raw !== '' && hours !== 0 && !validHours(hours)) { setActionError(T.invalidHours); return; }
     saving.current = true; setBusy(true); setActionError('');
     try {
       const entry = cellEntries[0];
@@ -79,32 +122,138 @@ export function TimesheetPage() {
     }
     finally { saving.current = false; setBusy(false); }
   }
-  return <div className="pm-page">
-    <div className="pm-page-head"><div><h1>Chấm công của tôi</h1><p className="hint">Ghi giờ theo công việc và tuần. Quản lý dự án gửi bảng công để duyệt.</p></div></div>
-    <section className="card">
-      <div className="row toolbar ts-toolbar"><label>Dự án<select value={projectId} onChange={e => { setProjectId(e.target.value); setLockedProject(null); setActionError(''); }}><option value="">Chọn dự án</option>{projects.items.filter(p => p.status !== 'archived').map(p => <option key={p.id} value={p.id}>{p.key} · {p.name}{p.status !== 'active' && ` (${PROJECT_STATUS_LABEL[p.status]})`}</option>)}</select></label>
-        {projects.cursor && <Button variant="secondary" disabled={projects.loading} onClick={projects.loadMore}>Tải thêm dự án</Button>}
-        <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>Tuần trước</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>Tuần sau</Button></div>
-      {projects.error && <p role="alert">{projects.error} <Button onClick={projects.retry}>Thử lại</Button></p>}
-      {!projectId && <p>Chọn dự án để xem bảng công.</p>}
-      {loading && projectId && <p role="status">Đang tải…</p>}
-      {error && <p role="alert">{error} <Button onClick={reload}>Thử lại</Button></p>}
-      {actionError && <p role="alert">{actionError}</p>}
-      {!loading && !error && data && <><div className="row"><TimesheetStatusBadge status={data.sheet.status} />{data.sheet.currentApprovalRequestId && <Link to={`/approvals/${data.sheet.currentApprovalRequestId}`}>Xem yêu cầu duyệt</Link>}</div>
-        {selectedProject && projectLocked && <ProjectLockBanner status={selectedProject.status} context="timesheet" reviewRound={selectedProject.reviewRound} />}
-        {data.sheet.reviewNote && <p className="notice">Lý do từ chối: {data.sheet.reviewNote}</p>}
-        <WeekSummary weekStart={week} dailyMinutes={daily} totalMinutes={totalFor(entries)} />
-        {selectedProject?.myRole !== 'member' && <p className="hint">Chỉ thành viên dự án được ghi giờ của mình.</p>}
-        <p className="hint">Nhập giờ theo bước 0,25. Ô có nhiều bản ghi hoặc đã được duyệt chỉ hiển thị tổng.</p>
-        {tasks.loading && <p role="status">Đang tải công việc…</p>}
-        {tasks.error && <p role="alert">{tasks.error} <Button onClick={tasks.retry}>Thử lại</Button></p>}
-        {!tasks.loading && !tasks.error && !tasks.items.length && <p>Chưa có công việc trong dự án.</p>}
-        {tasks.cursor && <Button variant="secondary" disabled={tasks.loading} onClick={tasks.loadMore}>Tải thêm công việc</Button>}
-        {entries.filter(entry => entries.filter(other => other.taskId === entry.taskId && other.workDate === entry.workDate).length > 1).map(entry => <form className="row" key={entry.id} onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); void save(entry.taskId as string, entry.workDate, [entry], String(form.get('hours'))); }}><span>{tasks.items.find(task => task.id === entry.taskId)?.title ?? entry.taskId} · {formatDate(entry.workDate)}{entry.approval && ' · Đã duyệt'}</span><label>Giờ<input name="hours" type="number" min="0" max="24" step="0.25" defaultValue={entry.durationMinutes / 60} disabled={!canWrite || !isEditableWeek(data.sheet.status) || !memberCanEdit(entry) || busy} /></label>{canWrite && isEditableWeek(data.sheet.status) && memberCanEdit(entry) && <Button type="submit" disabled={busy}>Lưu bản ghi</Button>}</form>)}
-        <div className="ts-grid">{tasks.items.map(task => <section className="ts-task" key={task.id}><h2>{task.key} · {task.title}</h2><p>Tổng: {formatMinutes(totalFor(entries, task.id))}</p><div className="ts-days">{weekDays(week).map(day => {
-          const cell = entries.filter(e => e.taskId === task.id && e.workDate === day); const locked = cell.length > 1 || cell.some(e => !memberCanEdit(e));
-          return <label key={day}>{weekdayLabel(day)} {formatDate(day)}<input key={`${task.id}-${day}-${totalFor(cell)}`} type="number" min="0" max="24" step="0.25" defaultValue={totalFor(cell) ? totalFor(cell) / 60 : ''} disabled={!canWrite || !isEditableWeek(data.sheet.status) || day > today() || busy || locked} onBlur={e => void save(task.id, day, cell, e.target.value)} aria-label={`${task.key}, ${formatDate(day)}, giờ`} />{cell.some(e => e.approval) && <small>Đã duyệt</small>}{cell.some(e => e.addedBySm || e.editedBySm) && <small>Chỉ quản lý cấp cao sửa</small>}</label>;
-        })}</div></section>)}</div></>}
-    </section>
-  </div>;
+  const shown = !error && data && data.key === `${projectId}|${week}` ? data.sheet : null;
+  const days = weekDays(week);
+  const thisWeek = weekStartOf(today());
+  const choices = projects.items.filter(p => p.status !== 'archived').map(p => ({ value: p.id, label: `${p.key} · ${p.name}${p.status !== 'active' ? ` (${PROJECT_STATUS_LABEL[p.status]})` : ''}` }));
+  const editable = Boolean(shown && canWrite && isEditableWeek(shown.status));
+  const multi = entries.filter(entry => entries.filter(other => other.taskId === entry.taskId && other.workDate === entry.workDate).length > 1);
+  const retry = (action: () => void) => <Button variant="secondary" size="sm" onClick={action}>{T.retry}</Button>;
+  return (
+    <div className="pm-page">
+      <div className="pm-page-head">
+        <div>
+          <h1>{T.title}</h1>
+          <p className="hint">{T.intro}</p>
+        </div>
+      </div>
+
+      <Card>
+        <CardBody className="ts-toolbar">
+          <div className="ts-project">
+            <Field label={T.project}>
+              <Select
+                searchable
+                searchPlaceholder={T.searchProject}
+                placeholder={T.chooseProject}
+                items={choices}
+                value={projectId || null}
+                onValueChange={value => { setProjectId(value ?? ''); setLockedProject(null); setActionError(''); }}
+              />
+            </Field>
+            {projects.cursor && <Button variant="ghost" disabled={projects.loading} onClick={projects.loadMore}>{T.loadMoreProjects}</Button>}
+          </div>
+          <div className="ts-week" role="group" aria-label={T.week}>
+            <Button variant="secondary" icon aria-label={T.prevWeek} onClick={() => setWeek(addDays(week, -7))}><IconChevronLeft aria-hidden="true" /></Button>
+            <strong aria-live="polite">{formatDate(week)} – {formatDate(addDays(week, 6))}</strong>
+            <Button variant="secondary" icon aria-label={T.nextWeek} onClick={() => setWeek(addDays(week, 7))}><IconChevronRight aria-hidden="true" /></Button>
+            <Button variant="ghost" disabled={week === thisWeek} onClick={() => setWeek(thisWeek)}>{T.thisWeek}</Button>
+          </div>
+        </CardBody>
+      </Card>
+
+      {projects.error && <Alert tone="err" title={T.loadError} action={retry(projects.retry)}>{projects.error}</Alert>}
+      {error && <Alert tone="err" title={T.loadError} action={retry(reload)}>{error}</Alert>}
+      {actionError && <Alert tone="err" title={T.saveError}>{actionError}</Alert>}
+
+      {!projectId && !projects.error && (
+        <Card>
+          {!projects.loading && !projects.cursor && choices.length === 0
+            ? <EmptyState icon={<IconFolderKanban />} title={T.noProjectTitle}>{T.noProjectText}</EmptyState>
+            : <EmptyState icon={<IconClock />} title={T.pickTitle}>{T.pickText}</EmptyState>}
+        </Card>
+      )}
+      {projectId && loading && !shown && <SkeletonText lines={5} label={T.loading} />}
+
+      {shown && (
+        <>
+          <div className="ts-status">
+            <TimesheetStatusBadge status={shown.status} />
+            <span>{T.weekTotal}: <strong>{formatMinutes(totalFor(entries))}</strong></span>
+            {shown.currentApprovalRequestId && <LinkButton to={`/approvals/${shown.currentApprovalRequestId}`} variant="ghost" size="sm">{T.approvalLink}</LinkButton>}
+          </div>
+          {selectedProject && projectLocked && <ProjectLockBanner status={selectedProject.status} context="timesheet" reviewRound={selectedProject.reviewRound} />}
+          {shown.reviewNote && <Alert tone="warn" title={`${T.rejected}${shown.reviewNote}`} />}
+          {selectedProject?.myRole !== 'member' && <p className="hint">{T.membersOnly}</p>}
+
+          <Card>
+            {tasks.error && <div className="pm-alert-wrap"><Alert tone="err" title={T.loadError} action={retry(tasks.retry)}>{tasks.error}</Alert></div>}
+            {tasks.loading && !tasks.items.length && <CardBody><SkeletonText lines={4} label={T.loadingTasks} /></CardBody>}
+            {!tasks.loading && !tasks.error && !tasks.items.length && <EmptyState icon={<IconCheckSquare />} title={T.noTaskTitle}>{T.noTaskText}</EmptyState>}
+            {tasks.items.length > 0 && (
+              <div className="ts-scroll">
+                <table className="ts-table">
+                  <caption className="dtx-sr">{T.caption}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{T.task}</th>
+                      {days.map(day => <th scope="col" key={day} data-today={day === today() ? '' : undefined}>{weekdayLabel(day)}<small>{formatDate(day).slice(0, 5)}</small></th>)}
+                      <th scope="col">{T.total}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tasks.items.map(task => (
+                      <tr key={task.id}>
+                        <th scope="row">{task.key} · {task.title}</th>
+                        {days.map(day => {
+                          const cell = entries.filter(e => e.taskId === task.id && e.workDate === day);
+                          const locked = cell.length > 1 || cell.some(e => !memberCanEdit(e));
+                          return (
+                            <td key={day}>
+                              <Input key={`${task.id}-${day}-${totalFor(cell)}`} type="number" inputMode="decimal" min="0" max="24" step="0.25" defaultValue={totalFor(cell) ? totalFor(cell) / 60 : ''} disabled={!editable || day > today() || busy || locked} onBlur={e => void save(task.id, day, cell, e.target.value)} aria-label={T.hoursLabel(task.key, formatDate(day))} />
+                              {cell.some(e => e.approval) && <small>{T.approved}</small>}
+                              {cell.some(e => e.addedBySm || e.editedBySm) && <small>{T.smOnly}</small>}
+                            </td>
+                          );
+                        })}
+                        <td className="ts-total">{formatMinutes(totalFor(entries, task.id))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">{T.dayTotal}</th>
+                      {days.map(day => <td key={day}>{formatMinutes(daily[day])}</td>)}
+                      <td className="ts-total">{formatMinutes(totalFor(entries))}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+            {(tasks.items.length > 0 || tasks.cursor) && (
+              <div className="pm-card-foot ts-foot">
+                <span className="hint">{T.help}</span>
+                {tasks.cursor && <Button variant="secondary" size="sm" disabled={tasks.loading} onClick={tasks.loadMore}>{T.loadMoreTasks}</Button>}
+              </div>
+            )}
+          </Card>
+
+          {multi.length > 0 && (
+            <Card aria-label={T.multiTitle}>
+              <CardBody>
+                <h2 className="ts-multi-title">{T.multiTitle}</h2>
+                {multi.map(entry => (
+                  <form className="ts-multi" key={entry.id} onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); void save(entry.taskId as string, entry.workDate, [entry], String(form.get('hours'))); }}>
+                    <span>{tasks.items.find(task => task.id === entry.taskId)?.title ?? entry.taskId} · {formatDate(entry.workDate)}{entry.approval && ` · ${T.approved}`}</span>
+                    <Field label={T.hours}><Input name="hours" type="number" min="0" max="24" step="0.25" defaultValue={entry.durationMinutes / 60} disabled={!editable || !memberCanEdit(entry) || busy} /></Field>
+                    {editable && memberCanEdit(entry) && <Button type="submit" variant="secondary" disabled={busy}>{T.saveEntry}</Button>}
+                  </form>
+                ))}
+              </CardBody>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
 }

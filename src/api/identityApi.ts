@@ -20,6 +20,8 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export type ProfilePatch = Partial<Pick<UserProfile, 'avatarUrl' | 'phoneNumber' | 'timezone' | 'locale'>>;
+
 export interface UserDetail extends UserAccount {
   profile: UserProfile | null;
 }
@@ -43,6 +45,7 @@ export interface ListUsersParams {
   offset: number;
   limit: number;
   search?: string;
+  enabled?: boolean;
 }
 
 const enc = encodeURIComponent;
@@ -51,15 +54,17 @@ const enc = encodeURIComponent;
 export function identityApi(api: ApiClient) {
   return {
     getMe: () => api.get<UserDetail>('/me'),
-    listUsers({ offset, limit, search }: ListUsersParams) {
+    updateMyProfile: (patch: ProfilePatch) => api.patch<UserProfile>('/me', patch),
+    listUsers({ offset, limit, search, enabled }: ListUsersParams) {
       const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
       if (search) query.set('search', search);
+      if (enabled !== undefined) query.set('enabled', String(enabled));
       return api.get<UserPage>(`/users?${query}`);
     },
     getUser: (id: string) => api.get<UserAccount>(`/users/${enc(id)}`),
     createUser: (input: CreateUserInput) => api.post<UserAccount>('/users', input),
     updateUser: (id: string, patch: UpdateUserInput) => api.patch<UserAccount>(`/users/${enc(id)}`, patch),
-    setEnabled: (id: string, enabled: boolean) => api.patch<UserAccount>(`/users/${enc(id)}/status`, { enabled }),
+    setEnabled: (id: string, enabled: boolean) => api.patch<null>(`/users/${enc(id)}/status`, { enabled }),
     sendPasswordReset: (id: string) => api.post<null>(`/users/${enc(id)}/password-reset-email`),
   };
 }

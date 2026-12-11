@@ -58,7 +58,9 @@ const CODE_MESSAGES: Record<string, string> = {
   // w-identity
   ACCOUNT_CONFLICT: 'Tên đăng nhập hoặc email đã được sử dụng.',
   ACCOUNT_CREATED_PASSWORD_FAILED: 'Đã tạo người dùng nhưng chưa đặt được mật khẩu ban đầu. Đừng tạo lại, hãy gửi email đặt lại mật khẩu.',
-  ACCOUNT_DISABLED_SESSION_FAILED: 'Đã khóa tài khoản nhưng chưa đăng xuất được các phiên đang mở.',
+  INVALID_PROFILE: 'Thông tin hồ sơ không hợp lệ, vui lòng kiểm tra lại các trường.',
+  ACCOUNT_DISABLED: 'Tài khoản đã bị vô hiệu hoá.',
+  ACCOUNT_DISABLED_SESSION_FAILED: 'Đã vô hiệu hoá tài khoản nhưng chưa đăng xuất được các phiên đang mở.',
   OPERATION_UNCERTAIN: 'Chưa rõ thao tác đã hoàn tất hay chưa. Hãy tải lại và kiểm tra trước khi thử lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.',
 };

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/apiClient';
 import { resourceApi, type Project, type ProjectDecisionReasonCode } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Avatar } from '../../components/kit/Avatar';
@@ -20,6 +21,8 @@ import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
+import { TypeBadge } from '../../components/resource/TypeBadge';
+import { STALE_TYPE_CODES, TypeSelect } from '../../components/resource/TypeSelect';
 import { UserPicker } from '../../components/resource/UserPicker';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
@@ -220,6 +223,7 @@ export function ProjectDetailPage() {
             <StatusBadge tone={PROJECT_STATUS_TONE[current.status]} dot>
               {PROJECT_STATUS_LABEL[current.status]}
             </StatusBadge>
+            <TypeBadge type={current.type} />
             {(current.reviewRound ?? 0) > 0 && (
               <Badge tone="neutral">Vòng duyệt {current.reviewRound}</Badge>
             )}
@@ -544,6 +548,8 @@ function EditProjectDialog({
   const [error, setError] = useState<string | null>(null);
 
   const errors = useMemo(() => validateEditProject(form), [form]);
+  const [typeId, setTypeId] = useState(project.type?.id ?? '');
+  const [typesVersion, setTypesVersion] = useState(0);
 
   function handleOpenChange(next: boolean) {
     if (next) {
@@ -572,11 +578,17 @@ function EditProjectDialog({
         ...(form.description.trim() && { description: form.description.trim() }),
         ...(form.startDate && { startDate: form.startDate }),
         ...(form.endDate && { endDate: form.endDate }),
+        // Chỉ gửi khi đổi: giữ nguyên loại đã ngừng dùng là hợp lệ.
+        ...(typeId && typeId !== project.type?.id && { typeId }),
         version: project.version,
       });
       onDone();
     } catch (failure) {
       setError(resourceErrorMessage(failure));
+      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
+        setTypeId(project.type?.id ?? '');
+        setTypesVersion((v) => v + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -599,6 +611,13 @@ function EditProjectDialog({
             onChange={(e) => setForm((c) => ({ ...c, name: e.target.value }))}
           />
         </Field>
+        <TypeSelect
+          key={typesVersion}
+          kind="project"
+          value={typeId}
+          current={project.type}
+          onChange={setTypeId}
+        />
         <Field label="Mô tả" error={submitted ? errors.description : undefined}>
           <Textarea
             rows={3}

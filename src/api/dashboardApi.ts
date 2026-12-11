@@ -1,3 +1,4 @@
+import type { Tone } from '../components/kit/Badge';
 import type { ApiClient } from './apiClient';
 import type { PageInfo } from './pagination';
 import { toQuery, type ProjectStatus } from './resourceApi';
@@ -113,7 +114,18 @@ export interface DashboardTopProject {
   minutes: number;
 }
 
+export interface DashboardTypeBucket {
+  typeId: string | null;
+  name: string | null;
+  color: Tone | null;
+}
+
+export type DashboardProjectsByType = DashboardTypeBucket & { count: number };
+export type DashboardTasksByType = DashboardTypeBucket & DashboardTaskCounts;
+
 export type DashboardCompanyWidget =
+  | 'projectsByType'
+  | 'tasksByType'
   | 'pendingApprovals'
   | 'budgetAlerts'
   | 'awaitingReview'
@@ -121,6 +133,8 @@ export type DashboardCompanyWidget =
   | 'topProjects';
 
 export interface DashboardCompanyResponse {
+  projectsByType?: DashboardProjectsByType[];
+  tasksByType?: DashboardTasksByType[];
   pendingApprovals?: DashboardPendingApprovals;
   budgetAlerts?: DashboardBudgetAlert[];
   awaitingReview?: DashboardAwaitingReview[];

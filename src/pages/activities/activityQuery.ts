@@ -33,7 +33,13 @@ export function buildActivityParams(f: ActivityFilters, cursor?: string): ListAc
   };
 }
 
-export const TYPE_OPTIONS: SelectOption[] = [...ACTIVITY_TYPE_OPTIONS, { value: 'user', label: 'Hồ sơ người dùng' }];
+// Danh mục loại không thuộc dự án nào nên chỉ lọc được ở trang toàn hệ thống.
+export const TYPE_OPTIONS: SelectOption[] = [
+  ...ACTIVITY_TYPE_OPTIONS,
+  { value: 'project_type', label: 'Loại dự án' },
+  { value: 'task_type', label: 'Loại công việc' },
+  { value: 'user', label: 'Hồ sơ người dùng' },
+];
 
 // Loại chỉ hiển thị, không có trong bộ lọc.
 const EXTRA_TYPE_LABELS: Record<string, string> = { time_entry: 'Bản ghi chấm công' };

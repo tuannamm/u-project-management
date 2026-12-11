@@ -1,5 +1,6 @@
 import type { ApiClient } from './apiClient';
 import type { PageInfo } from './pagination';
+import type { TypeRef } from './typesApi';
 
 // Kiểu dữ liệu và route theo CONTRACT mục 3–4 (w-resource-management qua gateway).
 
@@ -131,6 +132,8 @@ export interface Project {
   name: string;
   description?: string;
   status: ProjectStatus;
+  /** null = dữ liệu cũ chưa phân loại. */
+  type: TypeRef | null;
   reviewRound?: number;
   submittedAt?: string | null;
   submittedBy?: string | null;
@@ -183,6 +186,7 @@ export interface Task {
   key: string;
   title: string;
   description?: string;
+  type: TypeRef | null;
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId: string | null;
@@ -211,6 +215,7 @@ export interface TaskListItem {
   key: string;
   number: number;
   title: string;
+  type: TypeRef | null;
   status: TaskStatus;
   priority: TaskPriority;
   dueDate?: string | null;
@@ -266,6 +271,7 @@ export interface Timesheet {
 }
 
 export interface CreateProjectInput {
+  typeId: string;
   key: string;
   name: string;
   description?: string;
@@ -276,6 +282,7 @@ export interface CreateProjectInput {
 }
 
 export interface UpdateProjectInput {
+  typeId?: string;
   name?: string;
   description?: string;
   startDate?: string;
@@ -284,6 +291,7 @@ export interface UpdateProjectInput {
 }
 
 export interface TaskFilters {
+  typeId?: string;
   status?: TaskStatus;
   assigneeId?: string;
   priority?: TaskPriority;
@@ -296,6 +304,7 @@ export interface TaskFilters {
 }
 
 export interface MyTaskFilters {
+  typeId?: string;
   status?: TaskStatus;
   sort?: TaskSort;
   order?: SortOrder;
@@ -305,6 +314,7 @@ export interface MyTaskFilters {
 }
 
 export interface CreateTaskInput {
+  typeId: string;
   title: string;
   description?: string;
   priority?: TaskPriority;
@@ -315,6 +325,7 @@ export interface CreateTaskInput {
 }
 
 export type UpdateTaskInput = Partial<Pick<CreateTaskInput, 'title' | 'description' | 'priority' | 'dueDate' | 'estimateMinutes' | 'labels'>> & {
+  typeId?: string;
   version?: number;
 };
 
@@ -348,6 +359,7 @@ export function resourceApi(api: ApiClient) {
     listProjects: (
       params: {
         status?: ProjectStatus;
+        typeId?: string;
         search?: string;
         sort?: 'createdAt' | 'name' | 'key';
         order?: 'asc' | 'desc';

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ApiError } from '../../../api/apiClient';
 import { resourceApi, type TaskPriority } from '../../../api/resourceApi';
 import { Alert } from '../../../components/kit/Alert';
 import { Button } from '../../../components/kit/Button';
@@ -8,6 +9,7 @@ import { Dialog } from '../../../components/kit/Overlays';
 import { Select, type SelectOption } from '../../../components/kit/Select';
 import { PRIORITIES, PRIORITY_LABEL } from '../../../components/resource/labels';
 import { resourceErrorMessage } from '../../../components/resource/resourceError';
+import { STALE_TYPE_CODES, TypeSelect } from '../../../components/resource/TypeSelect';
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey';
 import { useMeId } from '../../../hooks/useMe';
 import { useUserNames } from '../../../hooks/useUserNames';
@@ -23,6 +25,7 @@ const INITIAL_STATE = {
   dueDate: '',
   estimate: '',
   labels: '',
+  typeId: '',
 };
 
 /** Hộp thoại tạo công việc mới trong dự án (dùng Idempotency-Key khi thử lại lỗi mạng). */
@@ -48,6 +51,8 @@ export function CreateTaskDialog({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typesVersion, setTypesVersion] = useState(0);
+  const [noTypes, setNoTypes] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -97,7 +102,7 @@ export function CreateTaskDialog({
     event.preventDefault();
     setSubmitted(true);
     setError(null);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0 || !form.typeId) return;
 
     setBusy(true);
     const labels = parseTaskLabels(form.labels);
@@ -106,6 +111,7 @@ export function CreateTaskDialog({
         project.id,
         {
           title: form.title.trim(),
+          typeId: form.typeId,
           priority: form.priority,
           ...(form.description.trim() && { description: form.description.trim() }),
           ...(form.assigneeId && { assigneeId: form.assigneeId }),
@@ -120,6 +126,10 @@ export function CreateTaskDialog({
     } catch (failure) {
       idem.onError(failure);
       setError(resourceErrorMessage(failure));
+      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
+        setForm((c) => ({ ...c, typeId: '' }));
+        setTypesVersion((v) => v + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -147,6 +157,16 @@ export function CreateTaskDialog({
             onChange={(e) => setForm((c) => ({ ...c, title: e.target.value }))}
           />
         </Field>
+
+        <TypeSelect
+          key={typesVersion}
+          kind="task"
+          required
+          onEmptyChange={setNoTypes}
+          value={form.typeId}
+          error={submitted && !form.typeId ? 'Vui lòng chọn loại công việc.' : undefined}
+          onChange={(typeId) => setForm((c) => ({ ...c, typeId }))}
+        />
 
         <Field label="Mô tả" error={submitted ? errors.description : undefined}>
           <Textarea
@@ -214,7 +234,7 @@ export function CreateTaskDialog({
           <Button variant="ghost" size="sm" onClick={closeDialog}>
             Hủy
           </Button>
-          <Button type="submit" size="sm" disabled={busy}>
+          <Button type="submit" size="sm" disabled={busy || noTypes}>
             {busy ? 'Đang tạo…' : 'Tạo công việc'}
           </Button>
         </div>

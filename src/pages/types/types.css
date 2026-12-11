@@ -1,0 +1,50 @@
+/* ---------- Type catalog (DIGI-TEXX tokens only) ---------- */
+.pm-type-off {
+  color: var(--dtx-fg-muted);
+}
+
+.pm-type-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-type-picker legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.pm-type-picker label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pm-type-picker input {
+  flex: none;
+  accent-color: var(--dtx-primary);
+}
+
+.pm-type-swatch {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+  border: 1px solid var(--dtx-border);
+  background: var(--t-solid);
+}
+
+.pm-type-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--dtx-text-sm);
+}

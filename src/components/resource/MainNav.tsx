@@ -10,6 +10,7 @@ import {
   IconLayoutDashboard,
   IconStamp,
   IconUsers,
+  IconPencil,
 } from '../kit/icons';
 
 export type NavIconKey =
@@ -20,7 +21,9 @@ export type NavIconKey =
   | 'approvals'
   | 'timesheet-review'
   | 'activities'
-  | 'users';
+  | 'users'
+  | 'project-types'
+  | 'task-types';
 
 export interface NavEntry {
   to: string;
@@ -38,6 +41,8 @@ const ICONS: Record<NavIconKey, ReactNode> = {
   'timesheet-review': <IconClipboardCheck aria-hidden="true" />,
   activities: <IconActivity aria-hidden="true" />,
   users: <IconUsers aria-hidden="true" />,
+  'project-types': <IconFolderKanban aria-hidden="true" />,
+  'task-types': <IconPencil aria-hidden="true" />,
 };
 
 /**
@@ -46,6 +51,7 @@ const ICONS: Record<NavIconKey, ReactNode> = {
  * - Duyệt chấm công: timesheets:read-all.
  * - Hoạt động: activities:read hoặc activities:read-all.
  * - Quản lý người dùng: users:read hoặc roles:read.
+ * - Loại dự án / Loại công việc: types:manage.
  */
 export function navEntries(can: (permission: string) => boolean): NavEntry[] {
   return [
@@ -62,6 +68,12 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
       : []),
     ...(can('users:read') || can('roles:read')
       ? [{ to: '/user-management', label: 'Quản lý người dùng', group: 'admin' as const, icon: 'users' as const }]
+      : []),
+    ...(can('types:manage')
+      ? [
+          { to: '/project-types', label: 'Loại dự án', group: 'admin' as const, icon: 'project-types' as const },
+          { to: '/task-types', label: 'Loại công việc', group: 'admin' as const, icon: 'task-types' as const },
+        ]
       : []),
   ];
 }

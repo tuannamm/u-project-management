@@ -8,6 +8,7 @@ export interface CreateProjectFormState {
   startDate: string;
   endDate: string;
   budgetHours: string;
+  typeId: string;
 }
 
 export type CreateProjectErrors = Partial<Record<keyof CreateProjectFormState, string>>;
@@ -34,6 +35,10 @@ export function validateCreateProject(input: CreateProjectFormState): CreateProj
 
   if (description.length > 2000) {
     errors.description = 'Mô tả tối đa 2000 ký tự.';
+  }
+
+  if (!input.typeId) {
+    errors.typeId = 'Vui lòng chọn loại dự án.';
   }
 
   if (!input.managerId.trim()) {

@@ -12,6 +12,8 @@ import { IconCheckSquare } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUSES, TASK_STATUS_LABEL } from '../../components/resource/labels';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
+import { TypeBadge } from '../../components/resource/TypeBadge';
+import { TypeFilter } from '../../components/resource/TypeSelect';
 import { useLoad } from '../../hooks/useLoad';
 import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
@@ -39,6 +41,7 @@ export function MyTasksPage() {
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [sortKey, setSortKey] = useState<TaskSortKey>('number:desc');
+  const [typeId, setTypeId] = useState('');
   const [cursorStack, setCursorStack] = useState<string[]>([]);
 
   const currentCursor = cursorStack[cursorStack.length - 1];
@@ -48,34 +51,36 @@ export function MyTasksPage() {
     () =>
       resource.listMyTasks({
         status: status || undefined,
+        typeId: typeId || undefined,
         sort,
         order,
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, status, sort, order, currentCursor],
+    [resource, status, typeId, sort, order, currentCursor],
   );
   const { data, error, loading, reload } = useLoad(load);
 
-  const hasFilters = Boolean(status || sortKey !== 'number:desc');
+  const hasFilters = Boolean(status || typeId || sortKey !== 'number:desc');
 
   function clearFilters() {
     setStatus('');
+    setTypeId('');
     setSortKey('number:desc');
     setCursorStack([]);
   }
 
-  const emptyNode = status ? (
+  const emptyNode = status || typeId ? (
     <EmptyState
       icon={<IconCheckSquare />}
-      title="Không có công việc khớp trạng thái đã chọn"
+      title="Không có công việc khớp bộ lọc"
       action={
         <Button variant="secondary" size="sm" onClick={clearFilters}>
           Xóa bộ lọc
         </Button>
       }
     >
-      Thử chọn trạng thái khác để xem thêm công việc của bạn.
+      Thử đổi bộ lọc để xem thêm công việc của bạn.
     </EmptyState>
   ) : (
     <EmptyState
@@ -115,6 +120,14 @@ export function MyTasksPage() {
               }}
             />
           </div>
+          <TypeFilter
+            kind="task"
+            value={typeId}
+            onChange={(next) => {
+              setCursorStack([]);
+              setTypeId(next);
+            }}
+          />
           <div className="pm-toolbar__select">
             <Select
               aria-label="Sắp xếp công việc"
@@ -182,6 +195,11 @@ export function MyTasksPage() {
                     {task.projectName ? `${task.projectKey} · ${task.projectName}` : task.projectKey}
                   </Link>
                 ),
+              },
+              {
+                key: 'type',
+                header: 'Loại',
+                render: (task) => <TypeBadge type={task.type} />,
               },
               {
                 key: 'status',

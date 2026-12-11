@@ -13,6 +13,7 @@ import { activityRoutes } from './pages/activities/routes';
 import { approvalRoutes } from './pages/approvals/routes';
 import { notificationRoutes } from './pages/notifications/routes';
 import { resourceRoutes } from './pages/resource/routes';
+import { typeRoutes } from './pages/types/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
 import { NotificationsProvider } from './realtime/NotificationsProvider';
 import { PermissionsProvider } from './permissions/PermissionsProvider';
@@ -35,6 +36,7 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/app" element={<AccessPage />} />
               {userManagementRoutes}
+              {typeRoutes}
               {resourceRoutes}
               {approvalRoutes}
               {notificationRoutes}

@@ -24,6 +24,8 @@ import {
   TASK_STATUS_LABEL,
 } from '../../components/resource/labels';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
+import { TypeBadge } from '../../components/resource/TypeBadge';
+import { TypeFilter } from '../../components/resource/TypeSelect';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
 import { formatDate } from '../../lib/week';
@@ -60,6 +62,7 @@ export function ProjectTasksTab() {
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [priority, setPriority] = useState<TaskPriority | ''>('');
   const [assigneeId, setAssigneeId] = useState('');
+  const [typeId, setTypeId] = useState('');
   const [sortKey, setSortKey] = useState<TaskSortKey>('number:desc');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
@@ -75,13 +78,14 @@ export function ProjectTasksTab() {
         status: status || undefined,
         priority: priority || undefined,
         assigneeId: assigneeId || undefined,
+        typeId: typeId || undefined,
         search: search || undefined,
         sort,
         order,
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, project.id, status, priority, assigneeId, search, sort, order, currentCursor],
+    [resource, project.id, status, priority, assigneeId, typeId, search, sort, order, currentCursor],
   );
   const { data, error, loading, reload } = useLoad(load);
 
@@ -102,7 +106,7 @@ export function ProjectTasksTab() {
     [members, nameOf],
   );
 
-  const hasFilters = Boolean(status || priority || assigneeId || search || draft || sortKey !== 'number:desc');
+  const hasFilters = Boolean(status || priority || assigneeId || typeId || search || draft || sortKey !== 'number:desc');
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -116,12 +120,13 @@ export function ProjectTasksTab() {
     setStatus('');
     setPriority('');
     setAssigneeId('');
+    setTypeId('');
     setSortKey('number:desc');
     setCursorStack([]);
   }
 
   const emptyNode =
-    status || priority || assigneeId || search ? (
+    status || priority || assigneeId || typeId || search ? (
       <EmptyState
         icon={<IconCheckSquare />}
         title="Không tìm thấy công việc phù hợp"
@@ -213,6 +218,14 @@ export function ProjectTasksTab() {
             }}
           />
         </div>
+        <TypeFilter
+          kind="task"
+          value={typeId}
+          onChange={(next) => {
+            setCursorStack([]);
+            setTypeId(next);
+          }}
+        />
         <div className="pm-toolbar__select">
           <Select
             aria-label="Sắp xếp công việc"
@@ -272,6 +285,11 @@ export function ProjectTasksTab() {
               key: 'title',
               header: 'Tiêu đề',
               render: (task) => <Link to={`/tasks/${task.id}`}>{task.title}</Link>,
+            },
+            {
+              key: 'type',
+              header: 'Loại',
+              render: (task) => <TypeBadge type={task.type} />,
             },
             {
               key: 'status',

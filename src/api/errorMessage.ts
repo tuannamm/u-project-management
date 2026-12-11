@@ -52,6 +52,9 @@ const CODE_MESSAGES: Record<string, string> = {
   BUDGET_EXCEEDED: 'Vượt quá ngân sách giờ của dự án.',
   NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo.',
   DEPENDENCY_UNAVAILABLE: 'Dịch vụ liên quan tạm thời không khả dụng, vui lòng thử lại.',
+  TYPE_CODE_TAKEN: 'Mã loại đã tồn tại.',
+  TYPE_NOT_FOUND: 'Không tìm thấy loại đã chọn.',
+  TYPE_INACTIVE: 'Loại đã chọn đã ngừng dùng, hãy chọn loại khác.',
   // w-identity
   ACCOUNT_CONFLICT: 'Tên đăng nhập hoặc email đã được sử dụng.',
   ACCOUNT_CREATED_PASSWORD_FAILED: 'Đã tạo người dùng nhưng chưa đặt được mật khẩu ban đầu. Đừng tạo lại, hãy gửi email đặt lại mật khẩu.',

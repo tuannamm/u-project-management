@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/apiClient';
 import { approvalApi, type ApprovalRequest } from '../../api/approvalApi';
 import { resourceApi, type Task, type TaskPriority, type TaskStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -20,6 +21,8 @@ import { PRIORITIES, PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUS_LABEL } from '..
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
+import { TypeBadge } from '../../components/resource/TypeBadge';
+import { STALE_TYPE_CODES, TypeSelect } from '../../components/resource/TypeSelect';
 import { assignRules, canEditTask, nextStatuses } from '../../components/resource/taskRules';
 import { useLoad } from '../../hooks/useLoad';
 import { useMeId } from '../../hooks/useMe';
@@ -214,6 +217,7 @@ export function TaskDetailPage() {
             <StatusBadge tone={PRIORITY_TONE[task.priority]}>
               {PRIORITY_LABEL[task.priority]}
             </StatusBadge>
+            <TypeBadge type={task.type} />
           </div>
           <h1>{task.title}</h1>
           <div className="pm-meta-strip">
@@ -576,6 +580,9 @@ function EditTaskDialog({
     [form.title, form.description, form.estimate, form.labels],
   );
 
+  const [typeId, setTypeId] = useState(task.type?.id ?? '');
+  const [typesVersion, setTypesVersion] = useState(0);
+
   const priorityOptions = useMemo<SelectOption[]>(
     () => PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
     [],
@@ -596,11 +603,16 @@ function EditTaskDialog({
         ...(form.dueDate && { dueDate: form.dueDate }),
         ...(form.estimate.trim() && { estimateMinutes: Number(form.estimate) }),
         labels: parseTaskLabels(form.labels),
+        ...(typeId && typeId !== task.type?.id && { typeId }),
         version: task.version,
       });
       onSaved();
     } catch (failure) {
       setError(resourceErrorMessage(failure));
+      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
+        setTypeId(task.type?.id ?? '');
+        setTypesVersion((v) => v + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -625,6 +637,8 @@ function EditTaskDialog({
             onChange={(e) => setForm((c) => ({ ...c, title: e.target.value }))}
           />
         </Field>
+
+        <TypeSelect key={typesVersion} kind="task" value={typeId} current={task.type} onChange={setTypeId} />
 
         <Field label="Mô tả" error={submitted ? errors.description : undefined}>
           <Textarea

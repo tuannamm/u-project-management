@@ -107,6 +107,9 @@ export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   if (root === 'notifications') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Thông báo' }];
   if (root === 'activities') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Hoạt động' }];
 
+  if (root === 'project-types') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Loại dự án' }];
+  if (root === 'task-types') return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Loại công việc' }];
+
   if (root === 'user-management') {
     if (!second) return [{ label: 'Tổng quan', to: '/dashboard' }, { label: 'Quản lý người dùng' }];
     const crumbs: CrumbDef[] = [{ label: 'Quản lý người dùng', to: '/user-management' }];

@@ -8,7 +8,7 @@ import { assignRules, canEditTask, nextStatuses } from './taskRules';
 import type { Task } from '../../api/resourceApi';
 
 const task = (over: Partial<Task> = {}): Task => ({
-  id: 't1', projectId: 'p1', projectKey: 'PM', number: 1, key: 'PM-1', title: 'T', status: 'todo', priority: 'medium',
+  id: 't1', projectId: 'p1', projectKey: 'PM', number: 1, key: 'PM-1', title: 'T', type: null, status: 'todo', priority: 'medium',
   assigneeId: null, reporterId: 'r', labels: [], createdAt: '', updatedAt: '', version: 1, ...over,
 });
 

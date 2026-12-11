@@ -15,6 +15,8 @@ import { shortTime } from '../../components/kit/time';
 import { IconFolderKanban, IconPlus, IconSearch } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
+import { TypeBadge } from '../../components/resource/TypeBadge';
+import { TypeFilter } from '../../components/resource/TypeSelect';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
@@ -52,6 +54,7 @@ export function ProjectsPage() {
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<ProjectStatus | ''>('');
   const [sortKey, setSortKey] = useState<ProjectSortKey>('createdAt:desc');
+  const [typeId, setTypeId] = useState('');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [cursorStack, setCursorStack] = useState<string[]>([]);
@@ -64,13 +67,14 @@ export function ProjectsPage() {
     () =>
       resource.listProjects({
         status: status || undefined,
+        typeId: typeId || undefined,
         search: search || undefined,
         sort,
         order,
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, status, search, sort, order, currentCursor],
+    [resource, status, typeId, search, sort, order, currentCursor],
   );
   const { data, error, loading, reload } = useLoad(load);
 
@@ -80,7 +84,7 @@ export function ProjectsPage() {
   );
   const nameOf = useUserNames(missingManagerIds);
 
-  const hasFilters = Boolean(status || search || draft || sortKey !== 'createdAt:desc');
+  const hasFilters = Boolean(status || typeId || search || draft || sortKey !== 'createdAt:desc');
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -93,6 +97,7 @@ export function ProjectsPage() {
     setDraft('');
     setSearch('');
     setStatus('');
+    setTypeId('');
     setSortKey('createdAt:desc');
     setCursorStack([]);
     setLegacyPage(1);
@@ -101,7 +106,7 @@ export function ProjectsPage() {
   const pageInfo = data?.pageInfo;
 
   const emptyNode =
-    status || search ? (
+    status || typeId || search ? (
       <EmptyState
         icon={<IconFolderKanban />}
         title="Không tìm thấy dự án phù hợp"
@@ -111,7 +116,7 @@ export function ProjectsPage() {
           </Button>
         }
       >
-        Thử điều chỉnh từ khóa hoặc chọn trạng thái khác.
+        Thử điều chỉnh từ khóa hoặc bộ lọc khác.
       </EmptyState>
     ) : (
       <EmptyState
@@ -168,6 +173,15 @@ export function ProjectsPage() {
               }}
             />
           </div>
+          <TypeFilter
+            kind="project"
+            value={typeId}
+            onChange={(next) => {
+              setCursorStack([]);
+              setLegacyPage(1);
+              setTypeId(next);
+            }}
+          />
           <div className="pm-toolbar__select">
             <Select
               aria-label="Sắp xếp dự án"
@@ -230,6 +244,11 @@ export function ProjectsPage() {
                 key: 'name',
                 header: 'Tên dự án',
                 render: (project) => <Link to={`/projects/${project.id}`}>{project.name}</Link>,
+              },
+              {
+                key: 'type',
+                header: 'Loại',
+                render: (project) => <TypeBadge type={project.type} />,
               },
               {
                 key: 'manager',

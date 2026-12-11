@@ -78,8 +78,8 @@ describe('request building', () => {
     const { calls, api } = recorded();
     const r = resourceApi(api);
     const entry = { projectId: 'p', workDate: '2026-03-09', durationMinutes: 5 };
-    await r.createProject({ key: 'PM', name: 'n', managerId: 'u' }, 'k1');
-    await r.createTask('p', { title: 't' }, 'k2');
+    await r.createProject({ typeId: 'ty', key: 'PM', name: 'n', managerId: 'u' }, 'k1');
+    await r.createTask('p', { typeId: 'ty', title: 't' }, 'k2');
     await r.addMember('p', 'u', 'k3');
     await r.createEntry(entry, 'k4');
     await r.createEntry(entry);

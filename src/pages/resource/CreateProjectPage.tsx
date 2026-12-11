@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ApiError } from '../../api/apiClient';
 import { resourceApi } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
@@ -7,6 +8,7 @@ import { Card, CardBody } from '../../components/kit/Card';
 import { DatePicker } from '../../components/kit/DatePicker';
 import { Field, Input, Textarea } from '../../components/kit/Field';
 import { LinkButton } from '../../components/resource/LinkButton';
+import { STALE_TYPE_CODES, TypeSelect } from '../../components/resource/TypeSelect';
 import { UserPicker } from '../../components/resource/UserPicker';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
@@ -23,6 +25,7 @@ const INITIAL_FORM: CreateProjectFormState = {
   startDate: '',
   endDate: '',
   budgetHours: '',
+  typeId: '',
 };
 
 /** Tạo dự án (projects:create). Mã dự án viết hoa, không đổi được sau khi tạo. */
@@ -37,6 +40,8 @@ export function CreateProjectPage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typesVersion, setTypesVersion] = useState(0);
+  const [noTypes, setNoTypes] = useState(false);
 
   const errors = useMemo(() => validateCreateProject(form), [form]);
   const isSeniorManager = can('approvals:decide');
@@ -66,6 +71,7 @@ export function CreateProjectPage() {
       const project = await resource.createProject(
         {
           key: form.key.trim().toUpperCase(),
+          typeId: form.typeId,
           name: form.name.trim(),
           managerId: form.managerId,
           ...(form.description.trim() && { description: form.description.trim() }),
@@ -80,6 +86,10 @@ export function CreateProjectPage() {
     } catch (failure) {
       idem.onError(failure);
       setError(resourceErrorMessage(failure));
+      if (failure instanceof ApiError && STALE_TYPE_CODES.includes(failure.code ?? '')) {
+        update('typeId', '');
+        setTypesVersion((v) => v + 1);
+      }
       setBusy(false);
     }
   }
@@ -132,6 +142,19 @@ export function CreateProjectPage() {
                 />
               </Field>
             </div>
+
+            <TypeSelect
+              key={typesVersion}
+              kind="project"
+              required
+              onEmptyChange={setNoTypes}
+              value={form.typeId}
+              error={fieldError('typeId')}
+              onChange={(id) => {
+                touch('typeId');
+                update('typeId', id);
+              }}
+            />
 
             <Field label="Mô tả" error={fieldError('description')}>
               <Textarea
@@ -203,7 +226,7 @@ export function CreateProjectPage() {
             </Field>
 
             <div className="pm-form-actions">
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || noTypes}>
                 {busy ? 'Đang tạo…' : 'Tạo dự án'}
               </Button>
               <LinkButton to="/projects" variant="secondary">

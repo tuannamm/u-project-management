@@ -6,7 +6,14 @@ import { PermissionsContext, type PermissionsContextValue } from './permissions/
 type Handler = (body?: unknown) => unknown;
 
 /** ApiClient giả: khai báo handler theo "METHOD /path"; gọi route chưa khai báo sẽ ném lỗi để test biết ngay. */
-export function fakeApi(handlers: Record<string, Handler>) {
+/** Danh mục loại được nhiều trang tự tải; test cần dữ liệu thì khai báo đè. */
+const DEFAULTS: Record<string, Handler> = {
+  'GET /project-types': () => ({ items: [] }),
+  'GET /task-types': () => ({ items: [] }),
+};
+
+export function fakeApi(overrides: Record<string, Handler>) {
+  const handlers = { ...DEFAULTS, ...overrides };
   const calls: Array<{ route: string; body?: unknown }> = [];
   const run = (method: string) => async (path: string, body?: unknown) => {
     const route = `${method} ${path}`;

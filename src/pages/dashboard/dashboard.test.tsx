@@ -159,6 +159,17 @@ function defaultHandlers(projects: DashboardProjectCard[] = []) {
       topProjects: company.topProjects,
       asOf: company.asOf,
     }),
+    'GET /dashboard/company?widgets=projectsByType': () => ({
+      projectsByType: [
+        { typeId: 'ty1', name: 'Nội bộ', color: 'violet', count: 5 },
+        { typeId: null, name: null, color: null, count: 2 },
+      ],
+      asOf: company.asOf,
+    }),
+    'GET /dashboard/company?widgets=tasksByType': () => ({
+      tasksByType: [{ typeId: 'tt1', name: 'Lỗi', color: 'err', todo: 4, in_progress: 3, in_review: 2, done: 8 }],
+      asOf: company.asOf,
+    }),
     'GET /dashboard/admin?widgets=users': () => ({ users: admin.users, asOf: admin.asOf }),
     'GET /dashboard/admin?widgets=activityByDay': () => ({
       activityByDay: admin.activityByDay,
@@ -303,6 +314,35 @@ describe('DashboardPage', () => {
     });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Của tôi', 'Toàn công ty']);
     expect(await screen.findByRole('link', { name: 'Chi tiết' })).toHaveAttribute('href', '/projects/p3');
+  });
+
+  it('shows projects and tasks by type as chart with an accessible table', async () => {
+    await renderDashboard(['timesheets:read-all'], defaultHandlers([]), { path: '/dashboard?tab=company' });
+    expect(await screen.findByText('Dự án theo loại')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa phân loại')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '4 Cần làm, 3 Đang làm, 2 Chờ duyệt, 8 Hoàn thành' })).toBeInTheDocument();
+
+    screen.getAllByRole('button', { name: 'Xem bảng' }).forEach((button) => userEvent.click(button));
+    const projects = screen.getByRole('table', { name: 'Dự án theo loại' });
+    expect(within(projects).getByRole('row', { name: /Chưa phân loại 2/ })).toBeInTheDocument();
+    const tasks = screen.getByRole('table', { name: 'Công việc theo loại' });
+    expect(within(tasks).getByRole('row', { name: /Lỗi 4 3 2 8/ })).toBeInTheDocument();
+  });
+
+  it('marks deactivated types in the type widgets, in both chart and table', async () => {
+    const catalog = (id: string) => () => ({ items: [{ id, active: false }] });
+    await renderDashboard(
+      ['timesheets:read-all'],
+      { ...defaultHandlers([]), 'GET /project-types': catalog('ty1'), 'GET /task-types': catalog('tt1') },
+      { path: '/dashboard?tab=company' },
+    );
+    expect(await screen.findByText('Nội bộ (ngừng dùng)')).toBeInTheDocument();
+    expect(await screen.findByText('Lỗi (ngừng dùng)')).toBeInTheDocument();
+    expect(screen.getByText('Chưa phân loại')).toBeInTheDocument();
+
+    screen.getAllByRole('button', { name: 'Xem bảng' }).forEach((button) => userEvent.click(button));
+    expect(screen.getByRole('row', { name: /Nội bộ \(ngừng dùng\) 5/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Lỗi \(ngừng dùng\) 4 3 2 8/ })).toBeInTheDocument();
   });
 
   it('fetches all widgets in a tab in parallel and isolates a failing widget with independent retry', async () => {

@@ -21,6 +21,7 @@ const makeProject = (over: Partial<Project> = {}): Project => ({
   id: 'p1',
   key: 'DXPM',
   name: 'Cổng quản lý dự án',
+  type: null,
   status: 'active',
   managerId: 'boss',
   memberCount: 3,
@@ -60,6 +61,7 @@ const makeTask = (over: Partial<Task> = {}): Task => ({
   key: 'DXPM-12',
   title: 'Hoàn thiện màn chi tiết công việc',
   description: 'Chi tiết nghiệp vụ duyệt qua approval.',
+  type: null,
   status: 'in_progress',
   priority: 'high',
   assigneeId: 'dev1',
@@ -146,6 +148,9 @@ describe('ProjectTasksTab & CreateTaskDialog', () => {
     let fail = true;
     const postKeys: Array<string | undefined> = [];
     const view = renderTaskApp('/projects/p1/tasks', [], {
+      'GET /task-types': () => ({
+        items: [{ id: 'ty1', code: 'BUG', name: 'Lỗi', color: 'err', icon: 'alert', active: true, description: null, version: 1 }],
+      }),
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks*': () => ({
@@ -176,6 +181,12 @@ describe('ProjectTasksTab & CreateTaskDialog', () => {
     expect(await within(dialog).findByText('Vui lòng nhập tiêu đề công việc.')).toBeInTheDocument();
 
     userEvent.type(within(dialog).getByLabelText('Tiêu đề *'), 'Việc mới từ dialog');
+    // Loại là bắt buộc: chưa chọn thì không gửi.
+    userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
+    expect(await within(dialog).findByText('Vui lòng chọn loại công việc.')).toBeInTheDocument();
+    expect(postKeys).toHaveLength(0);
+    userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại công việc' }));
+    userEvent.click(await within(dialog).findByRole('option', { name: 'Lỗi' }));
     userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
     expect(await within(dialog).findByText(/Không kết nối|Có lỗi|tạm thời/)).toBeInTheDocument();
 

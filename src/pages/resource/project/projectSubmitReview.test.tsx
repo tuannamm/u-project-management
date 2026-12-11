@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../../api/apiClient';
@@ -33,6 +33,7 @@ const makeProject = (over: Partial<Project> = {}): Project => ({
   key: 'DXPM',
   name: 'Nâng cấp cổng DXPM',
   description: 'Mô tả',
+  type: null,
   status: 'active',
   reviewRound: 0,
   submittedAt: null,
@@ -82,6 +83,7 @@ const makeTask = (over: Partial<Task> = {}): Task => ({
   projectKey: 'DXPM',
   number: 1,
   key: 'DXPM-1',
+  type: null,
   title: 'Thiết kế hệ thống',
   status: 'done',
   priority: 'medium',
@@ -1221,7 +1223,10 @@ describe('live verification follow-ups', () => {
     });
     const confirm = async () => {
       const dialog = await screen.findByRole('dialog', { name: 'Xóa bản ghi chấm công' });
-      userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận xóa' }));
+      // The delete resolves on a microtask, so the click must stay inside act until it settles.
+      await act(async () => {
+        userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận xóa' }));
+      });
     };
     userEvent.click((await screen.findAllByRole('button', { name: 'Xóa' }))[0]);
     await confirm();

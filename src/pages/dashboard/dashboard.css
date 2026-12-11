@@ -437,6 +437,37 @@
   background: var(--dtx-primary);
 }
 
+.pm-type-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--dtx-text-sm);
+}
+
+.pm-type-bars__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.pm-type-bars__bar {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--dtx-surface-2);
+}
+
+.pm-type-bars__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  /* text tone, not -solid: 3:1 against the surface in both themes */
+  background: var(--t);
+}
+
 @media (max-width: 960px) {
   .pm-dash-grid,
   .pm-project-card__cols {

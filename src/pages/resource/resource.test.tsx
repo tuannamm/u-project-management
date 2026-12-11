@@ -10,14 +10,14 @@ let mockMe = 'me';
 jest.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: mockMe } }) }));
 
 const project = (over: Partial<Project> = {}): Project => ({
-  id: 'p1', key: 'PM', name: 'Dự án A', status: 'active', managerId: 'boss', memberCount: 2, createdBy: 'boss',
+  id: 'p1', key: 'PM', name: 'Dự án A', type: null, status: 'active', managerId: 'boss', memberCount: 2, createdBy: 'boss',
   createdAt: '2026-03-01T00:00:00Z', updatedAt: '2026-03-01T00:00:00Z', version: 1, myRole: 'member', ...over,
 });
 const member = (userId: string, role: ProjectMember['role'] = 'member'): ProjectMember => ({ userId, role, addedBy: 'boss', addedAt: '2026-03-01T00:00:00Z' });
 const members = { items: [member('boss', 'manager'), member('me'), member('bob')] };
 const directory = () => ({ items: [{ userId: 'boss', username: 'boss', displayName: 'Sếp' }, { userId: 'me', username: 'me', displayName: 'Tôi' }, { userId: 'bob', username: 'bob', displayName: 'Bob' }], total: 3, page: 1, limit: 10 });
 const task = (over: Partial<Task> = {}): Task => ({
-  id: 't1', projectId: 'p1', projectKey: 'PM', number: 1, key: 'PM-1', title: 'Làm việc', status: 'todo', priority: 'medium',
+  id: 't1', projectId: 'p1', projectKey: 'PM', number: 1, key: 'PM-1', title: 'Làm việc', type: null, status: 'todo', priority: 'medium',
   assigneeId: 'me', reporterId: 'boss', labels: [], createdAt: '', updatedAt: '', version: 3, ...over,
 });
 
@@ -26,8 +26,15 @@ const emptyTaskPage = () => ({
   pageInfo: { limit: 10, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null },
 });
 
+/** Loại công việc là bắt buộc khi tạo. */
+async function pickType(dialog: HTMLElement) {
+  userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại công việc' }));
+  userEvent.click(await within(dialog).findByRole('option', { name: 'Lỗi' }));
+}
+
 function renderApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
-  const fake = fakeApi({ 'GET /directory/users*': directory, ...handlers });
+  const taskTypes = () => ({ items: [{ id: 'ty1', code: 'BUG', name: 'Lỗi', color: 'err', icon: 'alert', active: true, description: null, version: 1 }] });
+  const fake = fakeApi({ 'GET /directory/users*': directory, 'GET /task-types': taskTypes, ...handlers });
   const { element } = renderWithAccess(<Routes>{resourceRoutes}<Route path="*" element={null} /></Routes>, { permissions, api: fake.api, path });
   render(element);
   return fake;
@@ -55,6 +62,7 @@ describe('idempotency key on create forms', () => {
     userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
     const dialog1 = await screen.findByRole('dialog', { name: 'Thêm công việc' });
     userEvent.type(within(dialog1).getByLabelText('Tiêu đề *'), 'Việc mới');
+    await pickType(dialog1);
     userEvent.click(within(dialog1).getByRole('button', { name: 'Tạo công việc' }));
     await within(dialog1).findByRole('alert');
     userEvent.click(within(dialog1).getByRole('button', { name: 'Tạo công việc' }));
@@ -75,6 +83,7 @@ describe('idempotency key on create forms', () => {
     userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
     const dialog2 = await screen.findByRole('dialog', { name: 'Thêm công việc' });
     userEvent.type(within(dialog2).getByLabelText('Tiêu đề *'), 'Việc 2');
+    await pickType(dialog2);
     userEvent.click(within(dialog2).getByRole('button', { name: 'Tạo công việc' }));
     await waitFor(() => expect(seen).toHaveLength(4));
     expect(seen[3]).not.toBe(seen[0]);
@@ -96,6 +105,7 @@ describe('IDEMPOTENCY_KEY_USED', () => {
     userEvent.click((await screen.findAllByRole('button', { name: 'Thêm công việc' }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Thêm công việc' });
     userEvent.type(within(dialog).getByLabelText('Tiêu đề *'), 'X');
+    await pickType(dialog);
     userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));
     await within(dialog).findByText(/đã bị xóa/);
     userEvent.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }));

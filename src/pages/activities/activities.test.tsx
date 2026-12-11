@@ -109,6 +109,16 @@ describe('định dạng hoạt động', () => {
     expect(typeLabel('khac')).toBe('khac');
   });
 
+  it('mô tả sự kiện về loại dự án và loại công việc', () => {
+    const describe_ = (type: string, action: string) => describeActivity(entry({ type, action }));
+    const verbs = { created: 'đã tạo', updated: 'đã cập nhật', activated: 'đã dùng lại', deactivated: 'đã ngừng dùng' };
+    for (const [action, verb] of Object.entries(verbs)) {
+      expect(describe_('project_type', action)).toBe(`${verb} loại dự án`);
+      expect(describe_('task_type', action)).toBe(`${verb} loại công việc`);
+    }
+    expect(describe_('task', 'type_changed')).toBe('đã đổi loại của công việc');
+  });
+
   it('chọn đúng đường dẫn tới đối tượng', () => {
     const timesheet = entry({ target: { type: 'timesheet', id: 's1', label: 'Tuần 14' } });
     expect(activityTargetLink(entry(), false)).toBe('/tasks/t1');
@@ -165,6 +175,15 @@ describe('ActivitiesPage', () => {
     expect(fake.calls.map((c) => c.route)).toContain('GET /activities?projectId=p101&kind=defined&limit=20');
   });
 
+  it('lọc theo loại dự án và loại công việc', async () => {
+    const fake = await renderPage(['activities:read-all'], { 'GET /activities?*': () => page([]) });
+    for (const [type, label] of [['project_type', 'Loại dự án'], ['task_type', 'Loại công việc']]) {
+      await click(screen.getByRole('combobox', { name: 'Loại hoạt động' }));
+      await click(screen.getByRole('option', { name: label }));
+      expect(fake.calls.map((c) => c.route)).toContain(`GET /activities?type=${type}&kind=defined&limit=20`);
+    }
+  });
+
   it('hiện trạng thái rỗng', async () => {
     await renderPage(['activities:read-all'], { 'GET /activities?*': () => page([]) });
     expect(screen.getByText('Chưa có hoạt động nào')).toBeInTheDocument();
@@ -185,7 +204,7 @@ describe('ActivitiesPage', () => {
 });
 
 it('has a Vietnamese label for every activity type', () => {
-  ['project', 'task', 'timesheet', 'time_entry', 'approval_request', 'user'].forEach((type) =>
+  ['project', 'task', 'timesheet', 'time_entry', 'approval_request', 'project_type', 'task_type', 'user'].forEach((type) =>
     expect(typeLabel(type)).not.toBe(type),
   );
 });

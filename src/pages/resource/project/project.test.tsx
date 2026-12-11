@@ -30,6 +30,7 @@ const makeProject = (over: Partial<Project> = {}): Project => ({
   key: 'DXPM',
   name: 'Nâng cấp cổng quản lý dự án',
   description: 'Mô tả dự án',
+  type: null,
   status: 'active',
   managerId: 'boss',
   managerName: 'Nguyễn Minh',
@@ -129,6 +130,7 @@ describe('projectValidation', () => {
       key: '1a',
       name: '   ',
       description: '',
+      typeId: '',
       managerId: '',
       startDate: '2026-05-10',
       endDate: '2026-05-01',
@@ -145,6 +147,7 @@ describe('projectValidation', () => {
         key: 'dxpm',
         name: 'Cổng DXPM',
         description: 'Mô tả',
+        typeId: 'ty1',
         managerId: 'boss',
         startDate: '2026-05-01',
         endDate: '2026-05-30',
@@ -283,6 +286,12 @@ describe('CreateProjectPage', () => {
   it('validates inline, submits budgetHours + idempotency key, and maps SENIOR_MANAGER_NOT_ALLOWED', async () => {
     let shouldFailSm = true;
     const view = renderProjectApp('/projects/new', ['projects:create'], {
+      'GET /project-types': () => ({
+        items: [
+          { id: 'ty1', code: 'INT', name: 'Nội bộ', color: 'violet', icon: 'folder', active: true, description: null, version: 1 },
+          { id: 'ty2', code: 'OLD', name: 'Cũ', color: 'neutral', icon: 'folder', active: false, description: null, version: 2 },
+        ],
+      }),
       'POST /projects': () => {
         if (shouldFailSm) throw new ApiError({ status: 409, code: 'SENIOR_MANAGER_NOT_ALLOWED' });
         return makeProject({ id: 'p99', key: 'DXNEW' });
@@ -299,6 +308,11 @@ describe('CreateProjectPage', () => {
     expect(await screen.findByText('Vui lòng nhập mã dự án.')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập tên dự án.')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng chọn quản lý dự án.')).toBeInTheDocument();
+
+    expect(screen.getByText('Vui lòng chọn loại dự án.')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('combobox', { name: 'Loại dự án' }));
+    expect(screen.queryByRole('option', { name: /Cũ/ })).not.toBeInTheDocument();
+    userEvent.click(await screen.findByRole('option', { name: 'Nội bộ' }));
 
     userEvent.type(screen.getByLabelText('Mã dự án *'), 'dxnew');
     userEvent.type(screen.getByLabelText('Tên dự án *'), 'Dự án mới');
@@ -323,6 +337,7 @@ describe('CreateProjectPage', () => {
       key: 'DXNEW',
       name: 'Dự án mới',
       managerId: 'sm1',
+      typeId: 'ty1',
       budgetHours: 40.5,
     });
   });

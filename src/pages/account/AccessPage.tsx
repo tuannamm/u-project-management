@@ -13,7 +13,7 @@ const AREAS: Array<[number, string[]]> = [
   [0, ['projects:create', 'projects:read-all', 'projects:manage-all', 'projects:delete', 'types:manage']],
   [1, ['timesheets:read-all', 'approvals:decide', 'approvals:read-all']],
   [2, ['users:read', 'users:write', 'roles:read', 'roles:write', 'roles:assign', 'permissions:read']],
-  [3, ['activities:read', 'activities:read-all']],
+  [3, ['activities:read', 'activities:read-all', 'dlq:manage']],
 ];
 
 export function AccessPage() {

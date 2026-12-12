@@ -1,0 +1,9 @@
+.dlq-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.dlq-card { padding: 1rem; }
+.dlq-filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.dlq-filters label, .dlq-page label { display: grid; gap: .25rem; }
+.dlq-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.dlq-table { overflow-x: auto; padding: 1rem; }
+.dlq-table table { width: 100%; border-collapse: collapse; }
+.dlq-table th, .dlq-table td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--dtx-border, #ddd); }
+.dlq-page pre, .dtx-drawer pre { white-space: pre-wrap; overflow-wrap: anywhere; }

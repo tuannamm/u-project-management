@@ -77,5 +77,7 @@
   "access.perm.activities_read.name": "Xem hoạt động",
   "access.perm.activities_read.desc": "Xem các hoạt động đã được gắn nhãn.",
   "access.perm.activities_read-all.name": "Xem toàn bộ hoạt động",
-  "access.perm.activities_read-all.desc": "Xem mọi hoạt động, kể cả sự kiện chưa gắn nhãn."
+  "access.perm.activities_read-all.desc": "Xem mọi hoạt động, kể cả sự kiện chưa gắn nhãn.",
+  "access.perm.dlq_manage.name": "Quản lý hàng đợi lỗi",
+  "access.perm.dlq_manage.desc": "Xem và xử lý thông điệp trong hàng đợi lỗi."
 }

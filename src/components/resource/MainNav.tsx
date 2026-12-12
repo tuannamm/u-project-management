@@ -25,7 +25,8 @@ export type NavIconKey =
   | 'activities'
   | 'users'
   | 'project-types'
-  | 'task-types';
+  | 'task-types'
+  | 'dead-letters';
 
 export interface NavEntry {
   to: string;
@@ -45,6 +46,7 @@ const ICONS: Record<NavIconKey, ReactNode> = {
   users: <IconUsers aria-hidden="true" />,
   'project-types': <IconFolderKanban aria-hidden="true" />,
   'task-types': <IconPencil aria-hidden="true" />,
+  'dead-letters': <IconActivity aria-hidden="true" />,
 };
 
 /**
@@ -71,6 +73,7 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
     ...(can('users:read') || can('roles:read')
       ? [{ to: '/user-management', label: i18n.t("layout:s7"), group: 'admin' as const, icon: 'users' as const }]
       : []),
+    ...(can('dlq:manage') ? [{ to: '/dead-letters', label: i18n.t('dlq:title'), group: 'admin' as const, icon: 'dead-letters' as const }] : []),
     ...(can('types:manage')
       ? [
           { to: '/project-types', label: i18n.t("layout:s8"), group: 'admin' as const, icon: 'project-types' as const },

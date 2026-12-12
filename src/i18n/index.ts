@@ -1,4 +1,6 @@
 import i18n from 'i18next';
+import dlqVi from './dlq/vi.json';
+import dlqEn from './dlq/en.json';
 import { initReactI18next } from 'react-i18next';
 import vi from './vi.json';
 import en from './en.json';
@@ -45,7 +47,7 @@ function initialLanguage(): Language {
 }
 
 void i18n.use(initReactI18next).init({
-  resources: { vi: { translation: vi, layout: layoutVi, dashboard: dashboardVi, shared: sharedVi, activity: activityVi, projects: projectsVi, tasks: tasksVi, timesheets: timesheetsVi, approvals: approvalsVi, notifications: notificationsVi, types: typesVi, users: usersVi, errors: errorsVi, auth: authVi, account: accountVi }, en: { translation: en, layout: layoutEn, dashboard: dashboardEn, shared: sharedEn, activity: activityEn, projects: projectsEn, tasks: tasksEn, timesheets: timesheetsEn, approvals: approvalsEn, notifications: notificationsEn, types: typesEn, users: usersEn, errors: errorsEn, auth: authEn, account: accountEn } },
+  resources: { vi: { dlq: dlqVi, translation: vi, layout: layoutVi, dashboard: dashboardVi, shared: sharedVi, activity: activityVi, projects: projectsVi, tasks: tasksVi, timesheets: timesheetsVi, approvals: approvalsVi, notifications: notificationsVi, types: typesVi, users: usersVi, errors: errorsVi, auth: authVi, account: accountVi }, en: { dlq: dlqEn, translation: en, layout: layoutEn, dashboard: dashboardEn, shared: sharedEn, activity: activityEn, projects: projectsEn, tasks: tasksEn, timesheets: timesheetsEn, approvals: approvalsEn, notifications: notificationsEn, types: typesEn, users: usersEn, errors: errorsEn, auth: authEn, account: accountEn } },
   lng: initialLanguage(),
   fallbackLng: 'vi',
   nsSeparator: ':',

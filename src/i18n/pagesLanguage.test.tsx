@@ -38,12 +38,14 @@ it('switches the user list and role pages', async () => {
 
 it('switches the account permissions page, including area and permission names', async () => {
   const fake = fakeApi({});
-  render(renderWithAccess(<Routes>{accountRoutes}</Routes>, { permissions: ['projects:create'], api: fake.api, path: '/app' }).element);
+  render(renderWithAccess(<Routes>{accountRoutes}</Routes>, { permissions: ['projects:create', 'dlq:manage'], api: fake.api, path: '/app' }).element);
   expect(screen.getByRole('heading', { name: 'Quyền của tôi' })).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Dự án' })).getByText('Tạo dự án')).toBeInTheDocument();
+  expect(screen.getByText('Quản lý hàng đợi lỗi')).toBeInTheDocument();
   await switchTo('en');
   expect(screen.getByRole('heading', { name: 'My permissions' })).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Projects' })).getByText('Create projects')).toBeInTheDocument();
+  expect(screen.getByText('Manage dead letters')).toBeInTheDocument();
 });
 
 it('localizes API error codes and status fallbacks', async () => {

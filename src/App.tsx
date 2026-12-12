@@ -13,6 +13,7 @@ import { activityRoutes } from './pages/activities/routes';
 import { approvalRoutes } from './pages/approvals/routes';
 import { notificationRoutes } from './pages/notifications/routes';
 import { resourceRoutes } from './pages/resource/routes';
+import { dlqRoutes } from './pages/dlq/routes';
 import { typeRoutes } from './pages/types/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
 import { NotificationsProvider } from './realtime/NotificationsProvider';
@@ -37,6 +38,7 @@ export default function App() {
               {accountRoutes}
               {userManagementRoutes}
               {typeRoutes}
+              {dlqRoutes}
               {resourceRoutes}
               {approvalRoutes}
               {notificationRoutes}

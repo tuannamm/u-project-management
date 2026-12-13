@@ -105,7 +105,7 @@ export function ActivitiesPage() {
             <Avatar size="sm" shape="circle" name={actor} title="" />
             <span>
               <strong>{actor}</strong> {describeActivity(entry)}
-              {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}</>}
+              {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
             </span>
           </span>
         );

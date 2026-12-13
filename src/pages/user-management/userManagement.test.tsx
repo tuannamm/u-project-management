@@ -199,16 +199,54 @@ describe('user account actions', () => {
     expect(fake.calls).toContainEqual({ route: 'PATCH /users/abc/status', body: { enabled: false } });
   });
 
-  it('sends the password reset email only after confirmation', async () => {
-    const fake = renderModule('/user-management/users/abc', ['users:read', 'users:write'], {
-      'GET /users/abc': () => account,
-      'POST /users/abc/password-reset-email': () => null,
-    });
-    userEvent.click(await screen.findByRole('button', { name: 'Gửi email đặt lại mật khẩu' }));
-    expect(fake.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
-    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi email' }));
-    expect(await screen.findByText('Đã gửi email đặt lại mật khẩu.')).toBeInTheDocument();
+  it('hides reset without permission', async () => {
+    renderModule('/user-management/users/abc', ['users:read', 'users:write'], { 'GET /users/abc': () => account });
+    await screen.findByRole('button', { name: 'Vô hiệu hoá tài khoản' });
+    expect(screen.queryByRole('button', { name: 'Reset mật khẩu' })).not.toBeInTheDocument();
   });
+
+  it('confirms reset, copies the password, and clears it on close', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const view = renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+      'GET /users/abc': () => account,
+      'POST /users/abc/password-reset': () => ({ userId: 'abc', temporaryPassword: 'Secret123ABC', sessionsRevoked: true }),
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Reset mật khẩu' }));
+    expect(view.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+    expect(screen.getByRole('dialog')).toHaveTextContent('đăng xuất khỏi mọi phiên');
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset mật khẩu' }));
+    expect(await screen.findByText('Secret123ABC')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Sao chép' }));
+    expect(await screen.findByText('Đã sao chép.')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('Secret123ABC');
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByText('Secret123ABC')).not.toBeInTheDocument();
+  });
+
+  it('warns when existing sessions could not be signed out', async () => {
+    renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+      'GET /users/abc': () => account,
+      'POST /users/abc/password-reset': () => ({ userId: 'abc', temporaryPassword: 'Secret123ABC', sessionsRevoked: false }),
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Reset mật khẩu' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset mật khẩu' }));
+    expect(await screen.findByText(/Không thể đăng xuất các phiên hiện có/)).toBeInTheDocument();
+    expect(screen.getByText('Secret123ABC')).toBeInTheDocument();
+  });
+
+  it('shows a reset error without exposing a password', async () => {
+    const { ApiError } = await import('../../api/apiClient');
+    renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+      'GET /users/abc': () => account,
+      'POST /users/abc/password-reset': () => { throw new ApiError({ status: 403, code: 'FORBIDDEN' }); },
+    });
+    userEvent.click(await screen.findByRole('button', { name: 'Reset mật khẩu' }));
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset mật khẩu' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Mật khẩu tạm')).not.toBeInTheDocument();
+  });
+
 });
 
 describe('create forms', () => {
@@ -219,6 +257,19 @@ describe('create forms', () => {
     expect(screen.getByText('Nhập tên đăng nhập.')).toBeInTheDocument();
     expect(screen.getByText('Email không đúng định dạng.')).toBeInTheDocument();
     expect(fake.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+  });
+
+  it('shows the temporary password after creating a user', async () => {
+    renderModule('/user-management/users/new', ['users:read', 'users:write'], {
+      'POST /users': () => ({ userId: 'abc', temporaryPassword: 'NewSecret123' }),
+    });
+    userEvent.type(await screen.findByLabelText('Tên đăng nhập'), 'abc');
+    userEvent.type(screen.getByLabelText('Email'), 'abc@dtx.vn');
+    userEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    expect(await screen.findByText('NewSecret123')).toBeInTheDocument();
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByText('NewSecret123')).not.toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/user-management/users/abc');
   });
 
   it('goes to the created account when only the initial password failed', async () => {

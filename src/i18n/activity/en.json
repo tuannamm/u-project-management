@@ -99,5 +99,7 @@
   "ui30": "Project activity log",
   "summary": "Showing {{count}} activities",
   "customFieldsChanged": "{{task}} · Updated fields ({{count}}): {{fields}}",
-  "action_task.custom_fields_changed": "updated additional task fields"
+  "action_task.custom_fields_changed": "updated additional task fields",
+  "action_user.password_reset": "reset",
+  "passwordResetSuffix": "’s password"
 }

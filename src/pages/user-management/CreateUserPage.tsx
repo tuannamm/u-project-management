@@ -15,6 +15,7 @@ import { Select } from '../../components/kit/Select';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { emailError, usernameError } from './validation';
+import { TemporaryPasswordDialog } from './TemporaryPasswordDialog';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
 
@@ -37,6 +38,7 @@ export function CreateUserPage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ userId: string; password: string; notice?: string } | null>(null);
 
   const loadRoles = useCallback(() => {
     if (!canAssign) return;
@@ -73,9 +75,14 @@ export function CreateUserPage() {
       });
       userId = created.userId;
       // Role mặc định tự áp dụng; chỉ gọi API khi chọn role khác.
-      if (canAssign && roleKey && roleKey !== defaultKey) await authz.assignRole(userId, roleKey);
+      let notice: string | undefined;
+      try {
+        if (canAssign && roleKey && roleKey !== defaultKey) await authz.assignRole(userId, roleKey);
+      } catch {
+        notice = i18n.t('users:text2');
+      }
       toast({ title: i18n.t('users:text1'), tone: 'ok' });
-      navigate(userPath(userId), { replace: true });
+      setResult({ userId, password: created.temporaryPassword, notice });
     } catch (failure) {
       if (userId) {
         // User đã tạo, chỉ bước gán role lỗi: đưa sang trang chi tiết để thử lại, không tạo trùng.
@@ -98,6 +105,11 @@ export function CreateUserPage() {
 
   return (
     <div className="pm-page um-narrow">
+      {result && <TemporaryPasswordDialog password={result.password} onClose={() => {
+        const { userId, notice } = result;
+        setResult(null);
+        navigate(userPath(userId), { replace: true, state: notice ? { notice } : undefined });
+      }} />}
       <div className="pm-page-head">
         <div>
           <h1>{i18n.t('users:text3')}</h1>

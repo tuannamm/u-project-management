@@ -12,7 +12,7 @@ const T = nsLabels('account', 'access');
 const AREAS: Array<[number, string[]]> = [
   [0, ['projects:create', 'projects:read-all', 'projects:manage-all', 'projects:delete', 'types:manage']],
   [1, ['timesheets:read-all', 'approvals:decide', 'approvals:read-all']],
-  [2, ['users:read', 'users:write', 'roles:read', 'roles:write', 'roles:assign', 'permissions:read']],
+  [2, ['users:read', 'users:write', 'users:reset-password', 'roles:read', 'roles:write', 'roles:assign', 'permissions:read']],
   [3, ['activities:read', 'activities:read-all', 'dlq:manage']],
 ];
 

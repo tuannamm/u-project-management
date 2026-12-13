@@ -21,6 +21,7 @@ import { LinkButton } from '../../components/resource/LinkButton';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { ConfirmDialog } from './ConfirmDialog';
+import { TemporaryPasswordDialog } from './TemporaryPasswordDialog';
 import { STATUS_TEXT } from './statusText';
 import { emailError } from './validation';
 import '../resource/project/resource-pages.css';
@@ -38,6 +39,7 @@ export function UserDetailPage() {
   const toast = useToast();
   const identity = useMemo(() => identityApi(api), [api]);
   const canWrite = can('users:write');
+  const canReset = can('users:reset-password');
   const authz = useMemo(() => authorizationApi(api), [api]);
   const canReadRoles = can('roles:read');
   const canAssign = can('roles:assign') && canReadRoles;
@@ -52,6 +54,7 @@ export function UserDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
+  const [result, setResult] = useState<{ temporaryPassword: string; sessionsRevoked: boolean } | null>(null);
 
   useBreadcrumbs(
     account
@@ -162,7 +165,12 @@ export function UserDetailPage() {
     if (!account) return;
     if (kind === 'status')
       void act(account.enabled ? STATUS_TEXT.disabledDone : STATUS_TEXT.enabledDone, () => identity.setEnabled(id, !account.enabled));
-    if (kind === 'reset') void act(i18n.t('users:text77'), () => identity.sendPasswordReset(id));
+    if (kind === 'reset') {
+      setBusy(true);
+      setError(null);
+      void identity.resetPassword(id).then((result) => setResult(result))
+        .catch((failure) => setError(errorMessage(failure))).finally(() => setBusy(false));
+    }
   }
 
   return (
@@ -239,11 +247,11 @@ export function UserDetailPage() {
         </Card>
       )}
 
-      {canWrite && (
+      {(canWrite || canReset) && (
         <Card aria-labelledby="um-account-title">
           <CardHeader id="um-account-title" title={i18n.t('users:text85')} />
           <CardBody className="um-actions-list">
-            <div className="um-action">
+            {canWrite && <div className="um-action">
               <p className="hint">
                 {isSelf
                   ? i18n.t('users:text86')
@@ -254,17 +262,18 @@ export function UserDetailPage() {
               <Button variant={account.enabled ? 'danger' : 'secondary'} disabled={busy || isSelf} onClick={() => setPending('status')}>
                 {account.enabled ? i18n.t('users:text89') : i18n.t('users:text90')}
               </Button>
-            </div>
-            <div className="um-action">
-              <p className="hint">{i18n.t('users:text91')}</p>
+            </div>}
+            {canReset && <div className="um-action">
+              <p className="hint">{i18n.t('users:resetHint')}</p>
               <Button variant="secondary" disabled={busy} onClick={() => setPending('reset')}>
-                {i18n.t('users:text92')}
+                {i18n.t('users:resetPassword')}
               </Button>
-            </div>
+            </div>}
           </CardBody>
         </Card>
       )}
 
+      {result && <TemporaryPasswordDialog password={result.temporaryPassword} sessionsRevoked={result.sessionsRevoked} onClose={() => setResult(null)} />}
       {pending === 'status' && (
         <ConfirmDialog
           title={account.enabled ? STATUS_TEXT.disableTitle(account.username) : STATUS_TEXT.enableTitle(account.username)}
@@ -277,9 +286,9 @@ export function UserDetailPage() {
       )}
       {pending === 'reset' && (
         <ConfirmDialog
-          title={i18n.t('users:text93')}
-          description={i18n.t('users:emailSentTo', { email: account.email || i18n.t('users:text94') })}
-          confirmLabel={i18n.t('users:text95')}
+          title={i18n.t('users:resetPassword')}
+          description={i18n.t('users:resetConfirm')}
+          confirmLabel={i18n.t('users:resetPassword')}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
         />

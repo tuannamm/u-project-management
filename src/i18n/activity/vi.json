@@ -99,5 +99,7 @@
   "ui30": "Nhật ký hoạt động dự án",
   "summary": "Đang hiển thị {{count}} hoạt động",
   "customFieldsChanged": "{{task}} · Đã cập nhật các trường ({{count}}): {{fields}}",
-  "action_task.custom_fields_changed": "đã cập nhật thông tin bổ sung của công việc"
+  "action_task.custom_fields_changed": "đã cập nhật thông tin bổ sung của công việc",
+  "action_user.password_reset": "đã reset mật khẩu của",
+  "passwordResetSuffix": "."
 }

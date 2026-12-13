@@ -138,5 +138,15 @@
   "deleteRoleTitle": "Xoá vai trò {{name}}?",
   "emailSentTo": "Email sẽ được gửi tới {{email}}.",
   "pageN": "Trang {{page}}",
-  "showingUsers": "Đang hiển thị {{count}} người dùng"
+  "showingUsers": "Đang hiển thị {{count}} người dùng",
+  "resetPassword": "Reset mật khẩu",
+  "resetHint": "Tạo mật khẩu tạm mới cho người dùng.",
+  "resetConfirm": "Người dùng sẽ bị đăng xuất khỏi mọi phiên và phải đổi mật khẩu ở lần đăng nhập tiếp theo.",
+  "temporaryPasswordTitle": "Mật khẩu tạm",
+  "temporaryPasswordWarning": "Mật khẩu chỉ hiển thị một lần và không thể xem lại. Gửi mật khẩu qua kênh an toàn. Người dùng phải đổi mật khẩu ở lần đăng nhập tiếp theo.",
+  "passwordCopy": "Sao chép",
+  "passwordCopied": "Đã sao chép.",
+  "passwordCopyFailed": "Không thể sao chép. Hãy sao chép thủ công.",
+  "passwordClose": "Đóng",
+  "sessionsNotRevoked": "Không thể đăng xuất các phiên hiện có. Hãy thử reset lại mật khẩu hoặc liên hệ bộ phận hỗ trợ."
 }

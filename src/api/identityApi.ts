@@ -64,9 +64,9 @@ export function identityApi(api: ApiClient) {
       return api.get<UserPage>(`/users?${query}`);
     },
     getUser: (id: string) => api.get<UserAccount>(`/users/${enc(id)}`),
-    createUser: (input: CreateUserInput) => api.post<UserAccount>('/users', input),
+    createUser: (input: CreateUserInput) => api.post<UserAccount & { temporaryPassword: string }>('/users', input),
     updateUser: (id: string, patch: UpdateUserInput) => api.patch<UserAccount>(`/users/${enc(id)}`, patch),
     setEnabled: (id: string, enabled: boolean) => api.patch<null>(`/users/${enc(id)}/status`, { enabled }),
-    sendPasswordReset: (id: string) => api.post<null>(`/users/${enc(id)}/password-reset-email`),
+    resetPassword: (id: string) => api.post<{ userId: string; temporaryPassword: string; sessionsRevoked: boolean }>(`/users/${enc(id)}/password-reset`),
   };
 }

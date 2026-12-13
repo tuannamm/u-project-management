@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -233,7 +234,7 @@ function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
                   <div className="pm-activity-item__body">
                     <p className="pm-activity-item__line">
                       <strong>{actor}</strong> {describeActivity(entry)}
-                      {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}</>}
+                      {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
                     </p>
                     <div className="pm-activity-item__meta">
                       <time dateTime={isoTime(entry.occurredAt)} title={shortTime(entry.occurredAt)}>

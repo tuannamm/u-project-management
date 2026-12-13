@@ -138,5 +138,15 @@
   "deleteRoleTitle": "Delete role {{name}}?",
   "emailSentTo": "The email will be sent to {{email}}.",
   "pageN": "Page {{page}}",
-  "showingUsers": "Showing {{count}} users"
+  "showingUsers": "Showing {{count}} users",
+  "resetPassword": "Reset password",
+  "resetHint": "Create a new temporary password for the user.",
+  "resetConfirm": "The user will be signed out everywhere and must change the password at next login.",
+  "temporaryPasswordTitle": "Temporary password",
+  "temporaryPasswordWarning": "This password is shown once and cannot be shown again. Send it through a secure channel. The user must change it at next login.",
+  "passwordCopy": "Copy",
+  "passwordCopied": "Copied.",
+  "passwordCopyFailed": "Could not copy. Please copy it manually.",
+  "passwordClose": "Close",
+  "sessionsNotRevoked": "Existing sessions could not be signed out. Retry the password reset or contact support."
 }

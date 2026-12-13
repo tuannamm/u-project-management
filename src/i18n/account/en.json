@@ -79,5 +79,7 @@
   "access.perm.activities_read-all.name": "View all activities",
   "access.perm.activities_read-all.desc": "View every activity, including unlabeled events.",
   "access.perm.dlq_manage.name": "Manage dead letters",
-  "access.perm.dlq_manage.desc": "View and manage dead-letter messages."
+  "access.perm.dlq_manage.desc": "View and manage dead-letter messages.",
+  "access.perm.users_reset-password.name": "Reset passwords",
+  "access.perm.users_reset-password.desc": "Create temporary passwords and sign users out everywhere."
 }

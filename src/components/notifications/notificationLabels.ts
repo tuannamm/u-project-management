@@ -10,6 +10,7 @@ export const NOTIFICATION_TEMPLATE_LABEL: Record<string, string> = {
   'approval.approved': 'approvalApproved',
   'approval.rejected': 'approvalRejected',
   'task.assigned': 'taskAssigned',
+  'task.due_soon': 'taskDueSoon',
   'project.member_added': 'memberAdded',
   'project.manager_assigned': 'managerAssigned',
 };
@@ -23,6 +24,7 @@ export function notificationTemplateTone(template: string): Tone {
   switch (template) {
     case 'project.submitted':
     case 'approval.pending':
+    case 'task.due_soon':
       return 'warn';
     case 'project.review_approved':
     case 'approval.approved':

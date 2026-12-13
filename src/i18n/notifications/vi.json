@@ -29,6 +29,7 @@
   "approvalApproved": "Đã được duyệt",
   "approvalRejected": "Bị từ chối",
   "taskAssigned": "Được giao công việc",
+  "taskDueSoon": "Task sắp đến hạn",
   "memberAdded": "Được thêm vào dự án",
   "managerAssigned": "Chỉ định quản lý dự án",
   "projectFallback": "dự án",

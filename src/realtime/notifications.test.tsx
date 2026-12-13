@@ -3,11 +3,12 @@ import i18n from '../i18n';
 import userEvent from '@testing-library/user-event';
 import type { NotificationRecord } from '../api/notificationApi';
 import { fakeApi, renderWithAccess } from '../testUtils';
-import { NotificationBell } from '../components/notifications/NotificationBell';
+import { NotificationBell, notificationPath } from '../components/notifications/NotificationBell';
 import {
   formatNotificationBody,
   formatNotificationTitle,
   notificationTemplateLabel,
+  notificationTemplateTone,
 } from '../components/notifications/notificationLabels';
 import { NotificationsPage } from '../pages/notifications/NotificationsPage';
 import { applyNotificationEvent } from './NotificationsProvider';
@@ -116,4 +117,37 @@ it('notifications page asks before deleting everything', async () => {
   expect(fake.calls.some((c) => c.route === 'DELETE /notifications')).toBe(false);
   userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa tất cả' }));
   await waitFor(() => expect(fake.calls.some((c) => c.route === 'DELETE /notifications')).toBe(true));
+});
+
+it('maps task.due_soon label, warning tone, localized content, and task detail link', async () => {
+  expect(notificationTemplateLabel('task.due_soon')).toBe('Task sắp đến hạn');
+  expect(notificationTemplateTone('task.due_soon')).toBe('warn');
+
+  const dueSoonItem: NotificationRecord = {
+    ...item,
+    id: 'n-due',
+    template: 'task.due_soon',
+    title: 'Task sắp đến hạn',
+    body: 'PRJ-12 “Hoàn thiện API” còn 2 ngày đến hạn (15/12)',
+    content: {
+      vi: { title: 'Task sắp đến hạn', body: 'PRJ-12 “Hoàn thiện API” còn 2 ngày đến hạn (15/12)' },
+      en: { title: 'Task due soon', body: 'PRJ-12 “Hoàn thiện API” is due in 2 days (Dec 15)' },
+    },
+    link: { type: 'task', id: 'task-42' },
+  };
+
+  expect(notificationPath(dueSoonItem)).toBe('/tasks/task-42');
+
+  const fake = fakeApi({
+    'GET /notifications?limit=10': () => ({ items: [dueSoonItem], pageInfo: {} }),
+  });
+  render(renderWithAccess(<NotificationsPage />, { permissions: [], api: fake.api, path: '/notifications' }).element);
+  const link = await screen.findByRole('link', { name: /PRJ-12 “Hoàn thiện API” còn 2 ngày đến hạn \(15\/12\)/ });
+  expect(link).toHaveAttribute('href', '/tasks/task-42');
+  expect(screen.getAllByText('Task sắp đến hạn').length).toBeGreaterThanOrEqual(2);
+
+  await act(async () => { await i18n.changeLanguage('en'); });
+  expect(notificationTemplateLabel('task.due_soon')).toBe('Task due soon');
+  expect(screen.getByText('PRJ-12 “Hoàn thiện API” is due in 2 days (Dec 15)')).toBeInTheDocument();
+  expect(screen.getAllByText('Task due soon').length).toBeGreaterThanOrEqual(2);
 });

@@ -29,6 +29,7 @@
   "approvalApproved": "Approved",
   "approvalRejected": "Rejected",
   "taskAssigned": "Task assigned",
+  "taskDueSoon": "Task due soon",
   "memberAdded": "Added to project",
   "managerAssigned": "Assigned as project manager",
   "projectFallback": "project",

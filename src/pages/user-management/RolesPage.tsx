@@ -1,5 +1,6 @@
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -63,6 +64,7 @@ export function RolesPage() {
 
   return (
     <Card>
+      <ExportButton type="roles" permission="roles:read" />
       <div className="pm-toolbar" role="search">
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />

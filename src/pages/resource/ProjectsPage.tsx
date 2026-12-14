@@ -15,6 +15,7 @@ import { Select, type SelectOption } from '../../components/kit/Select';
 import { shortTime } from '../../components/kit/time';
 import { IconFolderKanban, IconPlus, IconSearch } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
 import { TypeBadge } from '../../components/resource/TypeBadge';
 import { TypeFilter } from '../../components/resource/TypeSelect';
@@ -151,6 +152,7 @@ export function ProjectsPage() {
       </div>
 
       <Card>
+        <ExportButton type="projects" filters={{ status: status || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }} />
         <form className="pm-toolbar" role="search" onSubmit={submit}>
           <div className="pm-toolbar__search">
             <IconSearch aria-hidden="true" />

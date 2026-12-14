@@ -1,4 +1,5 @@
 {
+  "exportCompleted": "Export ready", "exportFailed": "Export failed",
   "title": "Notifications",
   "intro": "Updates about projects, tasks, and approvals.",
   "markAll": "Mark all as read",

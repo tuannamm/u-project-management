@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { ApiError } from '../../api/apiClient';
 import { resourceApi, type ProjectMember } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -77,6 +78,7 @@ export function ProjectMembersTab() {
     <div>
       <div className="pm-tab-head">
         <h2>{t('members')}</h2>
+        <ExportButton type="project-members" params={{ projectId: project.id }} />
         {editable && (
           <Button size="sm" onClick={() => openAddDialog(true)}>
             <IconPlus aria-hidden="true" />

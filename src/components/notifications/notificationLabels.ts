@@ -3,6 +3,8 @@ import type { NotificationRecord } from '../../api/notificationApi';
 import type { Tone } from '../kit/Badge';
 
 export const NOTIFICATION_TEMPLATE_LABEL: Record<string, string> = {
+  'export.completed': 'exportCompleted',
+  'export.failed': 'exportFailed',
   'project.submitted': 'projectSubmitted',
   'project.review_approved': 'projectApproved',
   'project.review_rejected': 'projectRejected',

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { ApiError } from '../../api/apiClient';
 import { errorMessage } from '../../api/errorMessage';
 import { TYPE_COLORS, TYPE_ICONS, typesApi, type CatalogType, type TypeIcon, type TypeKind } from '../../api/typesApi';
@@ -92,6 +93,7 @@ export function TypesPage({ kind }: { kind: TypeKind }) {
       )}
 
       <Card>
+        <ExportButton type={kind === 'project' ? 'project-types' : 'task-types'} />
         {error ? (
           <div className="pm-alert-wrap">
             <Alert

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { notificationApi } from '../../api/notificationApi';
@@ -47,6 +48,7 @@ export function NotificationsPage() {
         <Button variant="secondary" onClick={() => void mutate(service.markAllRead)}>{T.markAll}</Button>
       </div>
       <Card>
+        <ExportButton type="notifications" filters={{ unread: filter === 'all' ? undefined : filter === 'unread' }} />
         <div className="pm-toolbar">
           <Select className="pm-toolbar__select" aria-label={T.filter} value={filter} onValueChange={(v) => { setFilter(v || 'all'); setCursors([]); }} items={T.filters} />
           <Button variant="ghost" onClick={() => setConfirming(true)}>{T.deleteAll}</Button>

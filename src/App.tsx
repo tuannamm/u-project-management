@@ -18,13 +18,15 @@ import { typeRoutes } from './pages/types/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
 import { NotificationsProvider } from './realtime/NotificationsProvider';
 import { PermissionsProvider } from './permissions/PermissionsProvider';
+import { ExportsPage } from './pages/exports/ExportsPage';
+import { ExportDownloads } from './realtime/ExportDownloads';
 
 export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
         <PermissionsProvider>
-          <NotificationsProvider><Routes>
+          <NotificationsProvider><ExportDownloads /><Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/callback" element={<CallbackPage />} />
             <Route
@@ -35,6 +37,7 @@ export default function App() {
               }
             >
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/exports" element={<ExportsPage />} />
               {accountRoutes}
               {userManagementRoutes}
               {typeRoutes}

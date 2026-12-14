@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import {
   resourceApi,
   type SortOrder,
@@ -158,6 +159,7 @@ export function ProjectTasksTab() {
     <div>
       <div className="pm-tab-head">
         <h2>{t('tasks')}</h2>
+        <ExportButton type="project-tasks" params={{ projectId: project.id }} filters={{ status: status || undefined, priority: priority || undefined, assigneeId: assigneeId || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }} />
         {project.status === 'active' && (
           <Button size="sm" onClick={() => setCreating(true)}>
             <IconPlus aria-hidden="true" />

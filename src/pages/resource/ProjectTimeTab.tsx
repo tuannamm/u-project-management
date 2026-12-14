@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -46,7 +47,7 @@ export function ProjectTimeTab() {
     }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <div><h2>{t('reviewText50')}</h2><div className="row toolbar"><Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>{t('reviewText51')}</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>{t('reviewText52')}</Button></div>
+  return <div><h2>{t('reviewText50')}</h2><ExportButton type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: addDays(week, 6) }} /><div className="row toolbar"><Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>{t('reviewText51')}</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>{t('reviewText52')}</Button></div>
     {loading && <p role="status">{t('reviewText14')}</p>}{error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}{actionError && <p role="alert">{actionError}</p>}
     {!loading && !error && data && <><div className="row"><TimesheetStatusBadge status={data.status} />{data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>{t('reviewText23')}</Link>}</div>
       {data.reviewNote && <p className="notice">{t('reviewText25')} {data.reviewNote}</p>}

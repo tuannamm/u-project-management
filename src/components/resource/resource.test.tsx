@@ -16,7 +16,7 @@ describe('permission-gated navigation', () => {
   const labels = (permissions: string[]) => navEntries((p) => permissions.includes(p)).map((e) => e.label);
 
   it('gives everyone Tổng quan first, then Dự án, Công việc của tôi, Chấm công, Phê duyệt', () => {
-    expect(labels([])).toEqual(['Tổng quan', 'Dự án', 'Công việc của tôi', 'Chấm công', 'Phê duyệt']);
+    expect(labels([])).toEqual(['Tổng quan', 'Dự án', 'Công việc của tôi', 'Chấm công', 'Phê duyệt', 'File xuất của tôi']);
   });
 
   it('shows "Duyệt chấm công" only with timesheets:read-all', () => {

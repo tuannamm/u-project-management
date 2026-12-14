@@ -1,6 +1,7 @@
 import { formatPersonName } from '../../i18n/format';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { authorizationApi } from '../../api/authorizationApi';
@@ -145,6 +146,7 @@ export function UsersPage() {
 
   return (
     <Card className="um-users">
+      <ExportButton type="users" permission="users:read" filters={{ search: search || undefined, enabled: status === 'all' ? undefined : status === 'enabled' }} />
       <form className="pm-toolbar" role="search" onSubmit={submit}>
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />

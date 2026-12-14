@@ -4,6 +4,7 @@ import { notificationApi, type NotificationRealtimeEvent, type NotificationRecor
 import { sharePending } from '../api/sharePending';
 import { useAuth } from '../auth/AuthProvider';
 import { usePermissions } from '../permissions/PermissionsProvider';
+import { exportNotification } from './ExportDownloads';
 import {
   DashboardRealtimeContext,
   createDashboardRealtimeBus,
@@ -78,6 +79,7 @@ export function NotificationsProvider({
           bus.publishScopes(payload.scopes);
           return;
         }
+        exportNotification(payload);
         refresh();
       });
       subscription.subscribe();

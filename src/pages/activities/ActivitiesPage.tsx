@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { activityApi, type ActivityLog } from '../../api/activityApi';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { activityDetailLabel } from './activityDetail';
 import type { Project } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
@@ -148,6 +149,7 @@ export function ActivitiesPage() {
       </div>
 
       <Card>
+        <ExportButton type="activities" filters={(({ limit, cursor, ...rest }) => rest)(buildActivityParams(filters))} />
         <div className="pm-activities__filters" role="search" aria-label={i18n.t('activity:ui8')}>
           <Field label={i18n.t('activity:ui9')}>
             <Select

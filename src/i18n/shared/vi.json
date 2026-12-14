@@ -1,4 +1,6 @@
 {
+  "export": "Xuất file", "exportQueued": "Đang xuất, sẽ thông báo khi xong", "exportsTitle": "File xuất của tôi", "exportsEmpty": "Chưa có file xuất", "exportType": "Loại", "exportStatus": "Trạng thái", "exportRows": "Số dòng", "exportSize": "Dung lượng", "exportCreated": "Ngày tạo", "exportExpires": "Hết hạn", "exportDownload": "Tải xuống", "exportStatus_queued": "Đang chờ", "exportStatus_running": "Đang xuất", "exportStatus_ready": "Sẵn sàng", "exportStatus_failed": "Thất bại", "exportStatus_expired": "Hết hạn",
+  "exportDownloaded": "Đã tải xuống {{fileName}}",
   "todo": "Cần làm",
   "inProgress": "Đang làm",
   "inReview": "Chờ duyệt",

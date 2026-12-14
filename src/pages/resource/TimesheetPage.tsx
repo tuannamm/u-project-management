@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -140,6 +141,7 @@ export function TimesheetPage() {
       </div>
 
       <Card>
+        <ExportButton type="my-time-entries" filters={{ from: week, to: addDays(week, 6) }} />
         <CardBody className="ts-toolbar">
           <div className="ts-project">
             <Field label={T.project}>

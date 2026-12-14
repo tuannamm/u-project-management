@@ -17,6 +17,7 @@ import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
 import { Card, CardBody, CardHeader } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { Field, Input } from '../../components/kit/Field';
 import { useToast } from '../../components/kit/Overlays';
 import { Pagination } from '../../components/kit/Pagination';
@@ -221,6 +222,7 @@ export function RoleDetailPage() {
 
       <Card aria-labelledby="um-role-permissions">
         <CardHeader id="um-role-permissions" title={i18n.t('users:text32')} />
+        <ExportButton type="permissions" permission="permissions:read" />
         <CardBody>
           {isSystem ? (
             <>
@@ -351,6 +353,7 @@ function RoleUsers({
   return (
     <Card aria-labelledby="um-role-users">
       <CardHeader id="um-role-users" title={i18n.t('users:text44')} />
+      <ExportButton type="role-users" params={{ key: roleKey }} permission="roles:read" />
       {error ? (
         <div className="pm-alert-wrap">
           <Alert

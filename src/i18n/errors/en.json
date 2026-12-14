@@ -1,4 +1,5 @@
 {
+  "code.EXPORT_TYPE_UNKNOWN": "This export type is unavailable.", "code.EXPORT_LIMIT_REACHED": "You already have three exports in progress.", "code.EXPORT_NOT_FOUND": "This export was not found.", "code.EXPORT_NOT_READY": "This export is not available for download.", "code.EXPORT_TOO_LARGE": "The export exceeds the size or row limit.", "code.SOURCE_UNAVAILABLE": "The data source is unavailable. Try again later.", "code.EXPORT_FAILED": "The export failed. Try again.",
   "code.FILE_OWNER_DELETED": "This task has been deleted; attachments can no longer be uploaded.",
   "code.FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
   "code.FILE_TOO_LARGE": "The file exceeds the size limit.",

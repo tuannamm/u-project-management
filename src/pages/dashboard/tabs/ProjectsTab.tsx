@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../../components/resource/ExportButton';
 import i18n from '../../../i18n';
 import {
   dashboardApi,
@@ -395,6 +396,7 @@ export function ProjectsTab({
 
   return (
     <div ref={containerRef} className="pm-dash-projects" aria-busy={loading || refetching || undefined}>
+      <ExportButton type="dashboard-projects" />
       {error && (
         <Alert
           tone="err"

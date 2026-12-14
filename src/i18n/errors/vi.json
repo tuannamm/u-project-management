@@ -1,4 +1,5 @@
 {
+  "code.EXPORT_TYPE_UNKNOWN": "Loại xuất này không khả dụng.", "code.EXPORT_LIMIT_REACHED": "Bạn đã có ba yêu cầu xuất đang xử lý.", "code.EXPORT_NOT_FOUND": "Không tìm thấy file xuất.", "code.EXPORT_NOT_READY": "File xuất chưa sẵn sàng để tải.", "code.EXPORT_TOO_LARGE": "File xuất vượt giới hạn dung lượng hoặc số dòng.", "code.SOURCE_UNAVAILABLE": "Nguồn dữ liệu không khả dụng. Vui lòng thử lại sau.", "code.EXPORT_FAILED": "Xuất file thất bại. Vui lòng thử lại.",
   "code.FILE_OWNER_DELETED": "Công việc đã bị xóa; không thể tải thêm tệp đính kèm.",
   "code.FILE_TYPE_NOT_ALLOWED": "Loại tệp này không được phép.",
   "code.FILE_TOO_LARGE": "Tệp vượt quá giới hạn dung lượng.",

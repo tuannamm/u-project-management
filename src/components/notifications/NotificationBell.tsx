@@ -9,6 +9,7 @@ import { formatNotificationBody, formatNotificationTitle } from './notificationL
 import './notifications.css';
 
 export function notificationPath(item: NotificationRecord): string {
+  if (item.template === 'export.completed' || item.template === 'export.failed') return '/exports';
   const link = item.link;
   if (!link) return '/notifications';
   const id = encodeURIComponent(link.id);

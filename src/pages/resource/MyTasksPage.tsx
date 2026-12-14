@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { resourceApi, type SortOrder, type TaskSort, type TaskStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
@@ -103,6 +104,7 @@ export function MyTasksPage() {
       </div>
 
       <Card>
+        <ExportButton type="my-tasks" filters={{ status: status || undefined, typeId: typeId || undefined, sort, order }} />
         <div className="pm-toolbar">
           <div className="pm-toolbar__select">
             <Select

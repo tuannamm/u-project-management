@@ -2,6 +2,7 @@ import i18n from '../../../i18n';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ExportButton } from '../../../components/resource/ExportButton';
 import { activityDetailLabel } from '../../activities/activityDetail';
 import { activityApi } from '../../../api/activityApi';
 import { Alert } from '../../../components/kit/Alert';
@@ -84,6 +85,7 @@ export function ProjectActivitiesTab() {
     <div>
       <div className="pm-tab-head">
         <h2>{i18n.t('activity:ui3')}</h2>
+        <ExportButton type="project-activities" params={{ projectId: project.id }} filters={{ type: typeFilter || undefined, actorId: actorId || undefined }} />
         <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
           <IconRefresh aria-hidden="true" />
           {i18n.t('activity:ui7')}

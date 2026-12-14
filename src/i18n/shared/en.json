@@ -1,4 +1,6 @@
 {
+  "export": "Export", "exportQueued": "Export started. You will be notified when it is ready.", "exportsTitle": "My exports", "exportsEmpty": "No exports yet", "exportType": "Type", "exportStatus": "Status", "exportRows": "Rows", "exportSize": "Size", "exportCreated": "Created", "exportExpires": "Expires", "exportDownload": "Download", "exportStatus_queued": "Queued", "exportStatus_running": "Running", "exportStatus_ready": "Ready", "exportStatus_failed": "Failed", "exportStatus_expired": "Expired",
+  "exportDownloaded": "Downloaded {{fileName}}",
   "todo": "To do",
   "inProgress": "In progress",
   "inReview": "In review",

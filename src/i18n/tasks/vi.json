@@ -144,5 +144,14 @@
   "customConflict": "Biểu mẫu đã thay đổi. Công việc đã được tải lại.",
   "customTooLarge": "Giá trị các trường bổ sung vượt quá 16 KiB.",
   "customClear": "Bỏ chọn",
-  "customNotSet": "Chưa đặt"
+  "customNotSet": "Chưa đặt",
+  "kanbanBoard": "Bảng",
+  "kanbanList": "Danh sách",
+  "kanbanOnlyMine": "Chỉ của tôi",
+  "kanbanDrag": "Kéo {{key}}",
+  "kanbanMove": "Chuyển {{key}}",
+  "kanbanLoading": "Đang tải công việc…",
+  "kanbanEmpty": "Không có công việc trong cột này.",
+  "kanbanLoadMore": "Tải thêm",
+  "kanbanMoveError": "Không thể chuyển công việc. Vui lòng thử lại."
 }

@@ -19,6 +19,8 @@ import { TypeFilter } from '../../components/resource/TypeSelect';
 import { useLoad } from '../../hooks/useLoad';
 import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { TaskBoard } from '../../components/resource/kanban/TaskBoard';
+import { TaskViewSwitcher, useTaskView } from './TaskViewSwitcher';
 import './project/resource-pages.css';
 
 const LIMIT = 10;
@@ -34,6 +36,7 @@ export function MyTasksPage() {
     { value: 'createdAt:desc', label: t('newest') }, { value: 'createdAt:asc', label: t('oldest') },
   ];
   const { api } = usePermissions();
+  const [view, setView] = useTaskView('my-tasks');
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [sortKey, setSortKey] = useState<TaskSortKey>('number:desc');
@@ -43,8 +46,10 @@ export function MyTasksPage() {
   const currentCursor = cursorStack[cursorStack.length - 1];
   const [sort, order] = sortKey.split(':') as [TaskSort, SortOrder];
 
+  const boardFilters = useMemo(() => ({ typeId: typeId || undefined, sort, order }), [typeId, sort, order]);
+
   const load = useCallback(
-    () =>
+    () => view === 'board' ? Promise.resolve(null) :
       resource.listMyTasks({
         status: status || undefined,
         typeId: typeId || undefined,
@@ -53,14 +58,14 @@ export function MyTasksPage() {
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, status, typeId, sort, order, currentCursor],
+    [resource, status, typeId, sort, order, currentCursor, view],
   );
   const { data, error, loading, reload } = useLoad(load);
 
-  const hasFilters = Boolean(status || typeId || sortKey !== 'number:desc');
+  const hasFilters = Boolean((view === 'list' && status) || typeId || sortKey !== 'number:desc');
 
   function clearFilters() {
-    setStatus('');
+    if (view === 'list') setStatus('');
     setTypeId('');
     setSortKey('number:desc');
     setCursorStack([]);
@@ -101,12 +106,15 @@ export function MyTasksPage() {
           <h1>{t('myTasks')}</h1>
           <p className="hint">{t('myTasksDescription')}</p>
         </div>
+        <div className="pm-task-header-actions">
+          <ExportButton type="my-tasks" filters={{ ...boardFilters, status: view === 'list' ? status || undefined : undefined }} />
+          <TaskViewSwitcher view={view} onChange={(next) => { setCursorStack([]); setView(next); }} />
+        </div>
       </div>
 
       <Card>
-        <ExportButton type="my-tasks" filters={{ status: status || undefined, typeId: typeId || undefined, sort, order }} />
         <div className="pm-toolbar">
-          <div className="pm-toolbar__select">
+          {view === 'list' && <div className="pm-toolbar__select">
             <Select
               aria-label={t('filterStatus')}
               items={statusOptions}
@@ -116,7 +124,7 @@ export function MyTasksPage() {
                 setStatus((next ?? '') as TaskStatus | '');
               }}
             />
-          </div>
+          </div>}
           <TypeFilter
             kind="task"
             value={typeId}
@@ -145,7 +153,9 @@ export function MyTasksPage() {
           )}
         </div>
 
-        {error && (
+        {view === 'board' && <TaskBoard resource={resource} filters={boardFilters} />}
+
+        {view === 'list' && error && (
           <div className="pm-alert-wrap">
             <Alert
               tone="err"
@@ -161,7 +171,7 @@ export function MyTasksPage() {
           </div>
         )}
 
-        {!error && (
+        {view === 'list' && !error && (
           <DataTable
             caption={t('myTasks')}
             loading={loading && !data}
@@ -227,7 +237,7 @@ export function MyTasksPage() {
           />
         )}
 
-        {!error && data && (data.items.length > 0 || cursorStack.length > 0) && (
+        {view === 'list' && !error && data && (data.items.length > 0 || cursorStack.length > 0) && (
           <div className="pm-card-foot">
             {pageInfo ? (
               <CursorPagination

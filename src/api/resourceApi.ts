@@ -227,6 +227,8 @@ export interface TaskApprovalView {
 }
 
 export interface TaskListItem {
+  version?: number;
+  canChangeStatus?: boolean;
   id: string;
   projectId: string;
   projectKey: string;

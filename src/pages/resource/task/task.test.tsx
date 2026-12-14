@@ -101,6 +101,10 @@ function renderTaskApp(path: string, permissions: string[], handlers: Parameters
 
 beforeEach(() => {
   mockMe = 'dev1';
+  localStorage.clear();
+  localStorage.setItem('task-view:project:dev1', 'list');
+  localStorage.setItem('task-view:project:boss', 'list');
+  localStorage.setItem('task-view:my-tasks:dev1', 'list');
 });
 
 describe('taskValidation', () => {

@@ -42,6 +42,9 @@ function renderApp(path: string, permissions: string[], handlers: Parameters<typ
 
 beforeEach(() => {
   mockMe = 'me';
+  localStorage.clear();
+  localStorage.setItem('task-view:project:me', 'list');
+  localStorage.setItem('task-view:project:boss', 'list');
 });
 
 describe('idempotency key on create forms', () => {

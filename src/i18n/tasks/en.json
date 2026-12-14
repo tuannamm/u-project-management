@@ -144,5 +144,14 @@
   "customConflict": "The schema changed. The task has been reloaded.",
   "customTooLarge": "Additional field values exceed 16 KiB.",
   "customClear": "Clear",
-  "customNotSet": "Not set"
+  "customNotSet": "Not set",
+  "kanbanBoard": "Board",
+  "kanbanList": "List",
+  "kanbanOnlyMine": "Only mine",
+  "kanbanDrag": "Drag {{key}}",
+  "kanbanMove": "Move {{key}}",
+  "kanbanLoading": "Loading tasks…",
+  "kanbanEmpty": "No tasks in this column.",
+  "kanbanLoadMore": "Load more",
+  "kanbanMoveError": "Could not move task. Please try again."
 }

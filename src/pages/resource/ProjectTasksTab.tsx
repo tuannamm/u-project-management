@@ -33,6 +33,9 @@ import { useUserNames } from '../../hooks/useUserNames';
 import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { useProject } from './projectContext';
+import { useAuth } from '../../auth/AuthProvider';
+import { TaskBoard } from '../../components/resource/kanban/TaskBoard';
+import { TaskViewSwitcher, useTaskView } from './TaskViewSwitcher';
 import { CreateTaskDialog } from './task/CreateTaskDialog';
 
 const LIMIT = 10;
@@ -50,6 +53,9 @@ export function ProjectTasksTab() {
   ];
   const { project, members, canManage } = useProject();
   const { api } = usePermissions();
+  const { user } = useAuth();
+  const [view, setView] = useTaskView('project');
+  const [boardKey, setBoardKey] = useState(0);
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [priority, setPriority] = useState<TaskPriority | ''>('');
@@ -64,8 +70,10 @@ export function ProjectTasksTab() {
   const currentCursor = cursorStack[cursorStack.length - 1];
   const [sort, order] = sortKey.split(':') as [TaskSort, SortOrder];
 
+  const boardFilters = useMemo(() => ({ priority: priority || undefined, assigneeId: assigneeId || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }), [priority, assigneeId, typeId, search, sort, order]);
+
   const load = useCallback(
-    () =>
+    () => view === 'board' ? Promise.resolve(null) :
       resource.listTasks(project.id, {
         status: status || undefined,
         priority: priority || undefined,
@@ -77,7 +85,7 @@ export function ProjectTasksTab() {
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, project.id, status, priority, assigneeId, typeId, search, sort, order, currentCursor],
+    [resource, project.id, status, priority, assigneeId, typeId, search, sort, order, currentCursor, view],
   );
   const { data, error, loading, reload } = useLoad(load);
 
@@ -98,7 +106,7 @@ export function ProjectTasksTab() {
     [members, nameOf, t],
   );
 
-  const hasFilters = Boolean(status || priority || assigneeId || typeId || search || draft || sortKey !== 'number:desc');
+  const hasFilters = Boolean((view === 'list' && status) || priority || assigneeId || typeId || search || draft || sortKey !== 'number:desc');
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -109,7 +117,7 @@ export function ProjectTasksTab() {
   function clearFilters() {
     setDraft('');
     setSearch('');
-    setStatus('');
+    if (view === 'list') setStatus('');
     setPriority('');
     setAssigneeId('');
     setTypeId('');
@@ -159,13 +167,16 @@ export function ProjectTasksTab() {
     <div>
       <div className="pm-tab-head">
         <h2>{t('tasks')}</h2>
-        <ExportButton type="project-tasks" params={{ projectId: project.id }} filters={{ status: status || undefined, priority: priority || undefined, assigneeId: assigneeId || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }} />
-        {project.status === 'active' && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <IconPlus aria-hidden="true" />
-            {t('add')}
-          </Button>
-        )}
+        <div className="pm-task-header-actions">
+          <ExportButton type="project-tasks" params={{ projectId: project.id }} filters={{ ...boardFilters, status: view === 'list' ? status || undefined : undefined }} />
+          <TaskViewSwitcher view={view} onChange={(next) => { setCursorStack([]); setView(next); }} />
+          {project.status === 'active' && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <IconPlus aria-hidden="true" />
+              {t('add')}
+            </Button>
+          )}
+        </div>
       </div>
 
       <form className="pm-toolbar pm-tab-toolbar" role="search" onSubmit={submit}>
@@ -178,7 +189,7 @@ export function ProjectTasksTab() {
             onChange={(e) => setDraft(e.target.value)}
           />
         </div>
-        <div className="pm-toolbar__select">
+        {view === 'list' && <div className="pm-toolbar__select">
           <Select
             aria-label={t('filterStatus')}
             items={statusOptions}
@@ -188,7 +199,7 @@ export function ProjectTasksTab() {
               setStatus((next ?? '') as TaskStatus | '');
             }}
           />
-        </div>
+        </div>}
         <div className="pm-toolbar__select">
           <Select
             aria-label={t('filterPriority')}
@@ -211,6 +222,7 @@ export function ProjectTasksTab() {
             }}
           />
         </div>
+        <Button type="button" variant="secondary" aria-pressed={Boolean(user?.id && assigneeId === user.id)} disabled={!user?.id} onClick={() => { setCursorStack([]); setAssigneeId(assigneeId === user?.id ? '' : user?.id ?? ''); }}>{t('kanbanOnlyMine')}</Button>
         <TypeFilter
           kind="task"
           value={typeId}
@@ -242,7 +254,9 @@ export function ProjectTasksTab() {
         </div>
       </form>
 
-      {error && (
+      {view === 'board' && <TaskBoard key={boardKey} resource={resource} projectId={project.id} filters={boardFilters} onCreate={project.status === 'active' ? () => setCreating(true) : undefined} />}
+
+      {view === 'list' && error && (
         <Alert
           tone="err"
           title={t('loadError')}
@@ -256,7 +270,7 @@ export function ProjectTasksTab() {
         </Alert>
       )}
 
-      {!error && (
+      {view === 'list' && !error && (
         <DataTable
           caption={t('taskList')}
           loading={loading && !data}
@@ -327,7 +341,7 @@ export function ProjectTasksTab() {
         />
       )}
 
-      {!error && data && (data.items.length > 0 || cursorStack.length > 0) && (
+      {view === 'list' && !error && data && (data.items.length > 0 || cursorStack.length > 0) && (
         <div className="pm-card-foot pm-tab-foot">
           {pageInfo ? (
             <CursorPagination
@@ -363,7 +377,8 @@ export function ProjectTasksTab() {
         onDone={() => {
           setCreating(false);
           setCursorStack([]);
-          reload();
+          if (view === 'board') setBoardKey((key) => key + 1);
+          else reload();
         }}
         canAssignAny={canManage}
       />

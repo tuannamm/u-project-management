@@ -1,4 +1,13 @@
 {
+  "code.FILE_OWNER_DELETED": "Công việc đã bị xóa; không thể tải thêm tệp đính kèm.",
+  "code.FILE_TYPE_NOT_ALLOWED": "Loại tệp này không được phép.",
+  "code.FILE_TOO_LARGE": "Tệp vượt quá giới hạn dung lượng.",
+  "code.FILE_LIMIT_REACHED": "Công việc đã đạt giới hạn tệp đính kèm.",
+  "code.PURPOSE_NOT_FOUND": "Dịch vụ tệp đính kèm chưa được cấu hình.",
+  "code.FILE_NOT_FOUND": "Không tìm thấy tệp đính kèm.",
+  "code.FILE_UPLOAD_MISSING": "Tệp tải lên bị thiếu hoặc không khớp với tệp đã chọn.",
+  "code.FILE_UPLOAD_EXPIRED": "Phiên tải lên đã hết hạn. Vui lòng thử lại.",
+  "code.SERVICE_UNAVAILABLE": "Dịch vụ tệp đính kèm tạm thời không khả dụng.",
   "code.LAST_ADMIN_PROTECTED": "Không thể gỡ hoặc đổi vai trò của quản trị viên cuối cùng.",
   "code.ROLE_IN_USE": "Vai trò đang được gán cho người dùng, hãy chuyển họ sang vai trò khác trước.",
   "code.ROLE_CONFLICT": "Mã vai trò đã tồn tại.",

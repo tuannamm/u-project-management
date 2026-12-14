@@ -1,4 +1,13 @@
 {
+  "code.FILE_OWNER_DELETED": "This task has been deleted; attachments can no longer be uploaded.",
+  "code.FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
+  "code.FILE_TOO_LARGE": "The file exceeds the size limit.",
+  "code.FILE_LIMIT_REACHED": "This task has reached its attachment limit.",
+  "code.PURPOSE_NOT_FOUND": "The attachment service is not configured.",
+  "code.FILE_NOT_FOUND": "The attachment was not found.",
+  "code.FILE_UPLOAD_MISSING": "The upload is missing or does not match the selected file.",
+  "code.FILE_UPLOAD_EXPIRED": "The upload expired. Please try again.",
+  "code.SERVICE_UNAVAILABLE": "The attachment service is temporarily unavailable.",
   "code.LAST_ADMIN_PROTECTED": "The last administrator cannot be removed or have their role changed.",
   "code.ROLE_IN_USE": "This role is assigned to users. Move them to another role first.",
   "code.ROLE_CONFLICT": "This role code already exists.",

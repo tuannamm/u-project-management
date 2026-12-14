@@ -33,6 +33,7 @@ import { formatDate, formatMinutes } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { parseTaskLabels, validateTaskForm } from './task/taskValidation';
 import { CustomFieldInput } from './task/CustomFieldInput';
+import { TaskAttachments } from './task/TaskAttachments';
 import { serverFieldErrors, validateFields, type FieldValues } from './task/customFields';
 import './project/resource-pages.css';
 
@@ -371,6 +372,7 @@ export function TaskDetailPage() {
               )}
             </CardBody>
           </Card>
+          <TaskAttachments taskId={task.id} mayEdit={mayEdit} isManager={isManager && !locked} meId={meId} />
         </div>
 
         <aside className="pm-task-side" aria-label={t('taskDetailsActions')}>

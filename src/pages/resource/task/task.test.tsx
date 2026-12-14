@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
@@ -248,6 +248,86 @@ describe('MyTasksPage', () => {
 });
 
 describe('TaskDetailPage', () => {
+  const limits = { maxSizeBytes: 10, maxFilesPerOwner: 2, allowedMimeTypes: ['application/pdf'], inlineMimeTypes: ['application/pdf'] };
+  it('uploads multipart fields and confirms before refreshing attachments', async () => {
+    const sent: FormData[] = [];
+    const original = window.XMLHttpRequest;
+    class MockXhr {
+      upload = { onprogress: null };
+      status = 204;
+      onload: (() => void) | null = null;
+      onerror = null;
+      onabort = null;
+      open = jest.fn();
+      send = (body: FormData) => { sent.push(body); this.onload?.(); };
+    }
+    window.XMLHttpRequest = MockXhr as unknown as typeof XMLHttpRequest;
+    try {
+      const view = renderTaskApp('/tasks/t1', [], {
+        'GET /tasks/t1': () => makeTask(), 'GET /projects/p1': () => makeProject(),
+        'GET /projects/p1/members': () => membersPayload, 'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+        'POST /tasks/t1/attachments': () => ({ fileId: 'fm-file', upload: { url: 'http://example.test', fields: { key: 'fm-key' } } }),
+        'POST /tasks/t1/attachments/fm-file/confirm': () => ({}),
+      });
+      userEvent.upload(await screen.findByLabelText('Tải tệp lên'), new File(['abc'], 'fm-file.pdf', { type: 'application/pdf' }));
+      await waitFor(() => expect(view.calls.filter((call) => call.route === 'GET /tasks/t1/attachments')).toHaveLength(2));
+      expect(view.calls.some((call) => call.route === 'POST /tasks/t1/attachments/fm-file/confirm')).toBe(true);
+      expect(Array.from(sent[0].keys())).toEqual(['key', 'file']);
+    } finally { window.XMLHttpRequest = original; }
+  });
+
+  it('lists and deletes attachments after confirmation', async () => {
+    const file = { fileId: 'fm-file', originalName: 'fm-file.pdf', mimeType: 'application/pdf', sizeBytes: 123, uploadedBy: 'dev1', createdAt: '2026-04-01T00:00:00Z' };
+    let items = [file];
+    let currentLimits = limits;
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => makeTask(),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t1/attachments': () => ({ items, limits: currentLimits }),
+      'DELETE /tasks/t1/attachments/fm-file': () => { items = []; currentLimits = { maxSizeBytes: 5, maxFilesPerOwner: 1, allowedMimeTypes: ['image/png'], inlineMimeTypes: [] }; return null; },
+    });
+    expect(await screen.findByText(/fm-file.pdf · 123/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xem trước fm-file.pdf' })).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Xóa fm-file.pdf' }));
+    const dialog = screen.getByRole('dialog', { name: 'Xóa tệp đính kèm' });
+    userEvent.click(within(dialog).getByRole('button', { name: 'Xóa tệp đính kèm' }));
+    expect(await screen.findByText('Chưa có tệp đính kèm.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tải tệp lên')).toHaveAttribute('accept', 'image/png');
+    expect(screen.getByText('Tối đa 5 byte mỗi tệp, 1 tệp mỗi công việc. Loại tệp cho phép: image/png.')).toBeInTheDocument();
+    expect(view.calls.some((call) => call.route === 'DELETE /tasks/t1/attachments/fm-file')).toBe(true);
+  });
+
+  it('rejects oversized uploads and displays server errors', async () => {
+    const view = renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => makeTask(), 'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload, 'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+      'POST /tasks/t1/attachments': () => { throw new ApiError({ status: 409, code: 'FILE_OWNER_DELETED' }); },
+    });
+    const input = await screen.findByLabelText('Tải tệp lên');
+    const large = new File(['x'], 'fm-large.pdf', { type: 'application/pdf' });
+    Object.defineProperty(large, 'size', { value: 11 });
+    userEvent.upload(input, large);
+    expect(await screen.findByText('Chọn tệp có dung lượng từ 1 byte đến 10 byte.')).toBeInTheDocument();
+    expect(view.calls.filter((call) => call.route === 'POST /tasks/t1/attachments')).toHaveLength(0);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'fm-file.png', { type: 'image/png' })] } });
+    expect(await screen.findByText('Loại tệp này không được phép.')).toBeInTheDocument();
+    expect(view.calls.filter((call) => call.route === 'POST /tasks/t1/attachments')).toHaveLength(0);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'fm-file.pdf', { type: 'application/pdf' })] } });
+    expect(await screen.findByText('Công việc đã bị xóa; không thể tải thêm tệp đính kèm.')).toBeInTheDocument();
+  });
+
+  it('hides attachment upload and delete from users without permission', async () => {
+    renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => makeTask({ assigneeId: 'bob', reporterId: 'boss' }), 'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t1/attachments': () => ({ limits, items: [{ fileId: 'fm-file', originalName: 'fm-file.pdf', mimeType: 'application/pdf', sizeBytes: 1, uploadedBy: 'dev1', createdAt: '2026-04-01T00:00:00Z' }] }),
+    });
+    await screen.findByText(/fm-file.pdf · 1/);
+    expect(screen.queryByLabelText('Tải tệp lên')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xóa fm-file.pdf' })).not.toBeInTheDocument();
+  });
+
   it('reloads the task when its schema version conflicts', async () => {
     const task = makeTask({ schemaVersion: 2, fields: [], customFields: {} });
     const view = renderTaskApp('/tasks/t1', [], {

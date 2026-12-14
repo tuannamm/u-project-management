@@ -2,6 +2,22 @@ import type { ApiClient } from './apiClient';
 import type { PageInfo } from './pagination';
 import type { TypeRef } from './typesApi';
 
+export interface TaskAttachment {
+  fileId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  createdAt: string;
+}
+
+export interface AttachmentLimits {
+  maxSizeBytes: number;
+  maxFilesPerOwner: number;
+  allowedMimeTypes: string[];
+  inlineMimeTypes: string[];
+}
+
 // Kiểu dữ liệu và route theo CONTRACT mục 3–4 (w-resource-management qua gateway).
 
 export interface Paged<T> {
@@ -425,6 +441,11 @@ export function resourceApi(api: ApiClient) {
     createTask: (projectId: string, input: CreateTaskInput, idempotencyKey?: string) =>
       api.post<Task>(`/projects/${enc(projectId)}/tasks`, input, { idempotencyKey }),
     getTask: (id: string) => api.get<Task>(`/tasks/${enc(id)}`),
+    listAttachments: (id: string) => api.get<{ items: TaskAttachment[]; limits: AttachmentLimits }>(`/tasks/${enc(id)}/attachments`),
+    prepareAttachment: (id: string, file: File) => api.post<{ fileId: string; upload: { url: string; fields: Record<string, string> }; expiresAt: string }>(`/tasks/${enc(id)}/attachments`, { fileName: file.name, mimeType: file.type, sizeBytes: file.size }),
+    confirmAttachment: (id: string, fileId: string) => api.post<TaskAttachment>(`/tasks/${enc(id)}/attachments/${enc(fileId)}/confirm`),
+    attachmentUrl: (id: string, fileId: string, disposition: 'inline' | 'attachment') => api.get<{ url: string; expiresAt: string }>(`/tasks/${enc(id)}/attachments/${enc(fileId)}/url?disposition=${disposition}`),
+    deleteAttachment: (id: string, fileId: string) => api.delete<null>(`/tasks/${enc(id)}/attachments/${enc(fileId)}`),
     updateTask: (id: string, patch: UpdateTaskInput) => api.patch<Task>(`/tasks/${enc(id)}`, patch),
     changeStatus: (id: string, status: TaskStatus, version?: number) =>
       api.post<Task>(`/tasks/${enc(id)}/status`, { status, ...(version !== undefined && { version }) }),

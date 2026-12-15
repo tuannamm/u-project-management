@@ -14,7 +14,11 @@ test('export sends type, filters, params, format and locale; permission hides it
   const view = render(renderWithAccess(<ExportButton type="project-tasks" params={{ projectId: 'dx-p' }} filters={{ status: 'done' }} permission="tasks:read" />, { api: fake.api, permissions: [] }).element);
   expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   view.rerender(renderWithAccess(<ExportButton type="project-tasks" params={{ projectId: 'dx-p' }} filters={{ status: 'done' }} permission="tasks:read" />, { api: fake.api, permissions: ['tasks:read'] }).element);
-  fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+  const trigger = screen.getByRole('button', { name: 'Export' });
+  expect(trigger).toHaveAttribute('title', 'Export');
+  expect(trigger.textContent).toBe('');
+  expect(trigger.querySelector('svg')).toBeInTheDocument();
+  fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('menuitem', { name: 'XLSX' }));
   await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /exports', body: { type: 'project-tasks', params: { projectId: 'dx-p' }, filters: { status: 'done' }, format: 'xlsx', locale: 'en' } }));
 });

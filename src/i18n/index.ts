@@ -56,11 +56,15 @@ void i18n.use(initReactI18next).init({
 });
 
 function applyLanguage(language: string) {
-  if (typeof document !== 'undefined') document.documentElement.lang = language;
-  try { localStorage.setItem(LANGUAGE_STORAGE_KEY, language); } catch { /* Storage is optional. */ }
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = language;
+  document.title = i18n.t('layout:s30');
 }
 
-if (typeof document !== 'undefined') document.documentElement.lang = i18n.language;
-i18n.on('languageChanged', applyLanguage);
+applyLanguage(i18n.language);
+i18n.on('languageChanged', language => {
+  applyLanguage(language);
+  try { localStorage.setItem(LANGUAGE_STORAGE_KEY, language); } catch { /* Storage is optional. */ }
+});
 
 export default i18n;

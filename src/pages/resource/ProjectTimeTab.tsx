@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { errorMessage } from '../../api/errorMessage';
 import { timesheetApi } from '../../api/timesheetApi';
+import { Avatar } from '../../components/kit/Avatar';
+import { IconChevronLeft, IconChevronRight } from '../../components/kit/icons';
 import { Button } from '../../components/kit/Button';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { TimesheetStatusBadge } from '../../components/resource/TimesheetParts';
@@ -15,6 +17,10 @@ import { usePermissions } from '../../permissions/PermissionsProvider';
 import { totalFor } from './timesheet/logic';
 import { useProject } from './projectContext';
 import './timesheet/timesheet.css';
+
+function displayMinutes(minutes: number) {
+  return minutes === 0 ? '' : formatMinutes(minutes);
+}
 
 export function ProjectTimeTab() {
   const { t } = useTranslation('timesheets');
@@ -47,14 +53,83 @@ export function ProjectTimeTab() {
     }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <div><h2>{t('reviewText50')}</h2><ExportButton type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: addDays(week, 6) }} /><div className="row toolbar"><Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>{t('reviewText51')}</Button><strong>{formatDate(week)} – {formatDate(addDays(week, 6))}</strong><Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>{t('reviewText52')}</Button></div>
-    {loading && <p role="status">{t('reviewText14')}</p>}{error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}{actionError && <p role="alert">{actionError}</p>}
-    {!loading && !error && data && <><div className="row"><TimesheetStatusBadge status={data.status} />{data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>{t('reviewText23')}</Link>}</div>
-      {data.reviewNote && <p className="notice">{t('reviewText25')} {data.reviewNote}</p>}
-      {project.status !== 'active' && <ProjectLockBanner status={project.status} context="timesheet" reviewRound={project.reviewRound} />}
-      {project.myRole === 'manager' && project.status === 'active' && data.status !== 'submitted' && <div className="row"><label><input type="checkbox" checked={includeApproved} onChange={e => setIncludeApproved(e.target.checked)} /> {t('reviewText53')}</label><Button disabled={busy} onClick={() => void submit()}>{data.status === 'draft' ? t('reviewText54') : t('reviewText55')}</Button></div>}
-      <p className="hint">{t('reviewText56')}</p>
-      <div className="ts-grid">{userIds.map(userId => { const own = entries.filter(e => e.userId === userId); return <section className="ts-task" key={userId}><h3>{nameOf(userId)}</h3><p>{t('reviewText57')} {formatMinutes(totalFor(own))}</p><div className="ts-days">{weekDays(week).map(day => <div key={day}>{weekdayLabel(day)} {formatDate(day)}<br /><strong>{formatMinutes(totalFor(own, undefined, day))}</strong></div>)}</div>{own.some(e => e.approval) && <p>{t('reviewText58')}</p>}</section>; })}</div>
-      {!userIds.length && <p>{t('reviewText59')}</p>}</>}
-  </div>;
+  const days = weekDays(week);
+  const currentDay = today();
+  return (
+    <div className="pm-week">
+      <div className="pm-tab-head">
+        <h2>{t('reviewText50')}</h2>
+        {!loading && !error && data && <TimesheetStatusBadge status={data.status} />}
+        <div className="pm-week-nav">
+          <Button icon variant="secondary" aria-label={t('prevWeek')} onClick={() => setWeek(addDays(week, -7))}>
+            <IconChevronLeft />
+          </Button>
+          <strong aria-live="polite">{formatDate(week)} – {formatDate(days[6])}</strong>
+          <Button icon variant="secondary" aria-label={t('nextWeek')} onClick={() => setWeek(addDays(week, 7))}>
+            <IconChevronRight />
+          </Button>
+          {week !== weekStartOf(currentDay) && (
+            <Button variant="ghost" onClick={() => setWeek(weekStartOf(currentDay))}>{t('thisWeek')}</Button>
+          )}
+        </div>
+        <ExportButton type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: days[6] }} />
+      </div>
+      {loading && <p role="status">{t('reviewText14')}</p>}
+      {error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}
+      {actionError && <p role="alert">{actionError}</p>}
+      {!loading && !error && data && <>
+        {data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>{t('reviewText23')}</Link>}
+        {data.reviewNote && <p className="notice">{t('reviewText25')} {data.reviewNote}</p>}
+        {project.status !== 'active' && <ProjectLockBanner status={project.status} context="timesheet" reviewRound={project.reviewRound} />}
+        {userIds.length ? (
+          <div className="pm-week-scroll" role="region" aria-label={t('week')} tabIndex={0}>
+            <table aria-label={t('reviewText50')}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('member')}</th>
+                  {days.map(day => (
+                    <th scope="col" key={day} aria-current={day === currentDay ? 'date' : undefined}>
+                      {weekdayLabel(day)}
+                      <time dateTime={day} title={formatDate(day)}>{formatDate(day).slice(0, 5)}</time>
+                    </th>
+                  ))}
+                  <th scope="col">{t('total')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userIds.map(userId => {
+                  const own = entries.filter(e => e.userId === userId);
+                  const name = nameOf(userId);
+                  return (
+                    <tr key={userId}>
+                      <th scope="row">
+                        <div className="pm-week-member"><Avatar name={name} decorative size="sm" shape="circle" />{name}</div>
+                        {own.some(e => e.approval) && <small>{t('reviewText58')}</small>}
+                      </th>
+                      {days.map(day => <td key={day}>{displayMinutes(totalFor(own, undefined, day))}</td>)}
+                      <td>{displayMinutes(totalFor(own))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{t('dayTotal')}</th>
+                  {days.map(day => <td key={day}>{displayMinutes(totalFor(entries, undefined, day))}</td>)}
+                  <td>{displayMinutes(totalFor(entries))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : <p>{t('reviewText59')}</p>}
+        <p className="hint">{t('reviewText56')}</p>
+        {project.myRole === 'manager' && project.status === 'active' && data.status !== 'submitted' && (
+          <div className="pm-week-submit">
+            <label><input type="checkbox" checked={includeApproved} onChange={e => setIncludeApproved(e.target.checked)} /> {t('reviewText53')}</label>
+            <Button disabled={busy} onClick={() => void submit()}>{data.status === 'draft' ? t('reviewText54') : t('reviewText55')}</Button>
+          </div>
+        )}
+      </>}
+    </div>
+  );
 }

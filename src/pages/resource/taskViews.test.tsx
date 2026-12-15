@@ -80,3 +80,17 @@ it('restores the list status after board mode and excludes it from board export'
   expect(screen.getByTestId('export')).toHaveTextContent('"status":"todo"');
   expect(await screen.findByText('Không có công việc khớp bộ lọc')).toBeInTheDocument();
 });
+
+it('keeps active project filters when collapsed and clears them from the toolbar', async () => {
+  show('/projects/p1/tasks');
+  const toggle = await screen.findByRole('button', { name: 'Bộ lọc' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  userEvent.click(toggle);
+  expect(screen.getByRole('combobox', { name: 'Lọc theo độ ưu tiên' })).toBeVisible();
+  userEvent.click(screen.getByRole('button', { name: 'Chỉ của tôi' }));
+  userEvent.click(toggle);
+  expect(toggle).toHaveTextContent('1');
+  expect(screen.getByTestId('board')).toHaveTextContent('"assigneeId":"me"');
+  userEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+  expect(screen.getByTestId('board')).not.toHaveTextContent('assigneeId');
+});

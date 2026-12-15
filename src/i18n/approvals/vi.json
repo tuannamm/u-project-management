@@ -1,4 +1,7 @@
 {
+  "scope": "Phạm vi yêu cầu",
+  "view": "Xem",
+  "byProject": "Bảng công theo dự án",
   "text0": "Phê duyệt",
   "text1": "Theo dõi yêu cầu cần duyệt và yêu cầu đã gửi.",
   "text2": "Danh sách phê duyệt",

@@ -175,6 +175,7 @@ describe('type on projects and tasks', () => {
       'GET /projects/p1/members': () => ({ items: [] }),
       [list]: () => ({ items: [], pageInfo: page }),
     });
+    if (path === '/projects/p1/tasks') userEvent.click(await screen.findByRole('button', { name: 'Bộ lọc' }));
     userEvent.click(await screen.findByRole('combobox', { name: label }));
     userEvent.click(await screen.findByRole('option', { name: 'Cũ (ngừng dùng)' }));
     await waitFor(() => expect(fake.calls.some((c) => c.route.includes('typeId=ty0'))).toBe(true));

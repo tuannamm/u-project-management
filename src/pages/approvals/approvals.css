@@ -1,0 +1,21 @@
+.pm-approvals .dtx-tab { font-size: var(--dtx-text-sm); }
+.pm-approval-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pm-approval-filters .dtx-select-wrap { flex: 0 1 220px; }
+.pm-approval-link {
+  font-weight: 600;
+  color: var(--dtx-nav-active);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pm-approval-link:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  .pm-approval-filters .dtx-select-wrap { flex-grow: 1; }
+}
+.pm-approvals .pm-review-picker { gap: 12px; margin: 12px 0; }
+.pm-review-picker .dtx-field { flex: 1 1 180px; min-width: 0; }
+.pm-review-picker .dtx-field:first-child { flex-basis: 280px; }

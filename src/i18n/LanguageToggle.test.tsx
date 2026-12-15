@@ -10,9 +10,11 @@ afterEach(async () => {
 
 it('switches language, updates the document and persists the choice', async () => {
   await i18n.changeLanguage('vi');
+  expect(document.title).toBe('Quản lý dự án');
   render(<LanguageToggle />);
   fireEvent.click(screen.getByRole('button', { name: 'Ngôn ngữ' }));
   expect(await screen.findByRole('button', { name: 'Language' })).toHaveTextContent('EN');
+  expect(document.title).toBe('Project management');
   expect(document.documentElement.lang).toBe('en');
   expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
 });

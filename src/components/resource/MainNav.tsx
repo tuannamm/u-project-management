@@ -6,7 +6,6 @@ import { usePermissions } from '../../permissions/PermissionsProvider';
 import {
   IconActivity,
   IconCheckSquare,
-  IconClipboardCheck,
   IconClock,
   IconFolderKanban,
   IconLayoutDashboard,
@@ -21,7 +20,6 @@ export type NavIconKey =
   | 'my-tasks'
   | 'timesheet'
   | 'approvals'
-  | 'timesheet-review'
   | 'activities'
   | 'users'
   | 'project-types'
@@ -41,7 +39,6 @@ const ICONS: Record<NavIconKey, ReactNode> = {
   'my-tasks': <IconCheckSquare aria-hidden="true" />,
   timesheet: <IconClock aria-hidden="true" />,
   approvals: <IconStamp aria-hidden="true" />,
-  'timesheet-review': <IconClipboardCheck aria-hidden="true" />,
   activities: <IconActivity aria-hidden="true" />,
   users: <IconUsers aria-hidden="true" />,
   'project-types': <IconFolderKanban aria-hidden="true" />,
@@ -65,9 +62,6 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
     { to: '/timesheet', label: i18n.t("layout:s3"), group: 'workspace', icon: 'timesheet' },
     { to: '/approvals', label: i18n.t("layout:s4"), group: 'workspace', icon: 'approvals' },
     { to: '/exports', label: i18n.t('shared:exportsTitle'), group: 'workspace', icon: 'projects' },
-    ...(can('timesheets:read-all')
-      ? [{ to: '/timesheet-review', label: i18n.t("layout:s5"), group: 'workspace' as const, icon: 'timesheet-review' as const }]
-      : []),
     ...(can('activities:read') || can('activities:read-all')
       ? [{ to: '/activities', label: i18n.t("layout:s6"), group: 'admin' as const, icon: 'activities' as const }]
       : []),

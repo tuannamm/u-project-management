@@ -20,3 +20,66 @@
 .ts-multi-title { margin: 0 0 8px; }
 .ts-multi { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; padding: 8px 0; font-size: var(--dtx-text-sm); }
 .ts-multi > span { flex: 1 1 220px; min-width: 0; }
+
+/* Project week */
+.pm-week { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.pm-week .pm-tab-head, .pm-week .hint { margin: 0; }
+.pm-week .pm-tab-head { justify-content: flex-start; }
+.pm-week-nav { margin-left: auto; }
+.pm-week-nav, .pm-week-submit, .pm-week-member {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pm-week-nav, .pm-week-submit { flex-wrap: wrap; font-size: var(--dtx-text-sm); }
+.pm-week-submit { justify-content: flex-end; gap: 16px; }
+.pm-week-scroll {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--dtx-border);
+}
+.pm-week table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: var(--dtx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.pm-week :is(th, td) {
+  background: var(--dtx-surface);
+  padding: 14px 10px;
+  white-space: nowrap;
+  text-align: center;
+  border: 0;
+  min-width: 76px;
+}
+.pm-week :is(tbody, tfoot) :is(th, td) { border-top: 1px solid var(--dtx-border); }
+.pm-week tr > :first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  padding-inline: 16px;
+  min-width: 140px;
+  max-width: 230px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-right: 1px solid var(--dtx-border);
+}
+.pm-week thead th, .pm-week tfoot :is(th, td) { background: var(--dtx-surface-2); font-weight: 600; }
+.pm-week time, .pm-week small { display: block; color: var(--dtx-fg-muted); font-weight: 400; margin-top: 3px; }
+.pm-week [aria-current=date], .pm-week tr > :last-child {
+  background: var(--dtx-tone-brand-bg);
+  color: var(--dtx-tone-brand);
+  font-weight: 700;
+}
+.pm-week [aria-current=date] time { color: inherit; }
+@media (max-width: 960px) {
+  .pm-week-nav { order: 1; width: 100%; }
+  .pm-week .dtx-menu-root { margin-left: auto; }
+}
+@media (max-width: 600px) {
+  .pm-week tr > :first-child { min-width: 106px; max-width: 118px; padding-inline: 8px; }
+  .pm-week-member .dtx-avatar { display: none; }
+  .pm-week-nav { gap: 4px; justify-content: space-between; }
+  .pm-week-nav strong { font-size: 13px; }
+}

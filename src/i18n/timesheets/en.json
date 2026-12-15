@@ -1,4 +1,5 @@
 {
+  "member": "Member",
   "title": "My timesheet",
   "intro": "Log hours by task and week. The project manager submits the timesheet for approval.",
   "project": "Project",

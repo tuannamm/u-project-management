@@ -1,3 +1,4 @@
+import { IconColumns, IconList } from '../../components/kit/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthProvider';
@@ -30,12 +31,12 @@ export function useTaskView(screen: 'project' | 'my-tasks') {
   return [view, setView] as const;
 }
 
-export function TaskViewSwitcher({ view, onChange }: { view: TaskView; onChange: (view: TaskView) => void }) {
+export function TaskViewSwitcher({ view, onChange, icons }: { icons?: boolean; view: TaskView; onChange: (view: TaskView) => void }) {
   const { t } = useTranslation('tasks');
   return (
     <div className="pm-task-view-switcher">
-      <Button type="button" variant="secondary" aria-pressed={view === 'board'} onClick={() => onChange('board')}>{t('kanbanBoard')}</Button>
-      <Button type="button" variant="secondary" aria-pressed={view === 'list'} onClick={() => onChange('list')}>{t('kanbanList')}</Button>
+      <Button type="button" variant="secondary" aria-pressed={view === 'board'} onClick={() => onChange('board')}>{icons && <IconColumns />}{t('kanbanBoard')}</Button>
+      <Button type="button" variant="secondary" aria-pressed={view === 'list'} onClick={() => onChange('list')}>{icons && <IconList />}{t('kanbanList')}</Button>
     </div>
   );
 }

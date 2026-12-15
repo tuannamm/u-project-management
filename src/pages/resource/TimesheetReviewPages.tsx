@@ -1,11 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { ExportButton } from '../../components/resource/ExportButton';
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type Project, type Task } from '../../api/resourceApi';
 import { timesheetApi, type Entry } from '../../api/timesheetApi';
-import { Button } from '../../components/kit/Button';
+import { Button, DataTable, Field, Input, Select } from '../../components/kit';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { TimesheetStatusBadge, WeekSummary } from '../../components/resource/TimesheetParts';
@@ -31,13 +30,48 @@ export function TimesheetReviewListPage() {
   const selectedProject = projects.items.find(p => p.id === projectId);
   const load = useCallback(() => projectId ? sheets.list(projectId, { status, weekStart: week ? weekStartOf(week) : undefined, cursor }) : Promise.resolve(null), [sheets, projectId, status, week, cursor]);
   const { data, error, loading, reload } = useLoad(load);
-  return <div className="pm-page"><div className="pm-page-head"><div><h1>{t('reviewText0')}</h1><p className="hint">{t('reviewText1')}</p></div></div><section className="card">
-    {projectId && <ExportButton type="project-timesheets" params={{ projectId }} filters={{ status: status || undefined, weekStart: week ? weekStartOf(week) : undefined }} />}
-    <div className="row toolbar ts-toolbar"><label>{t('reviewText2')}<select value={projectId} onChange={e => { setProjectId(e.target.value); setCursor(''); }}><option value="">{t('reviewText3')}</option>{projects.items.map(p => <option key={p.id} value={p.id}>{p.key} · {p.name}</option>)}</select></label>{projects.cursor && <Button variant="secondary" disabled={projects.loading} onClick={projects.loadMore}>{t('reviewText4')}</Button>}<label>{t('reviewText5')}<input type="date" value={week} onChange={e => { setWeek(e.target.value); setCursor(''); }} /></label><label>{t('reviewText6')}<select value={status} onChange={e => { setStatus(e.target.value); setCursor(''); }}><option value="">{t('reviewText7')}</option><option value="draft">{t('reviewText8')}</option><option value="submitted">{t('reviewText9')}</option><option value="approved">{t('reviewText10')}</option><option value="rejected">{t('reviewText11')}</option></select></label></div>
+  return <section>
+    <p className="hint">{t('reviewText1')}</p>
+    <div className="ts-toolbar pm-review-picker">
+      <Field label={t('reviewText2')}>
+        <Select value={projectId} onValueChange={id => { setProjectId(id || ''); setCursor(''); }}
+          items={[{ value: '', label: t('reviewText3') }, ...projects.items.map(p => ({ value: p.id, label: `${p.key} · ${p.name}` }))]} />
+      </Field>
+      {projects.cursor && <Button variant="secondary" disabled={projects.loading} onClick={projects.loadMore}>{t('reviewText4')}</Button>}
+      <Field label={t('reviewText5')}>
+        <Input type="date" value={week} onChange={e => { setWeek(e.target.value); setCursor(''); }} />
+      </Field>
+      <Field label={t('reviewText6')}>
+        <Select value={status} onValueChange={value => { setStatus(value || ''); setCursor(''); }}
+          items={[
+            { value: '', label: t('reviewText7') },
+            { value: 'draft', label: t('reviewText8') },
+            { value: 'submitted', label: t('reviewText9') },
+            { value: 'approved', label: t('reviewText10') },
+            { value: 'rejected', label: t('reviewText11') },
+          ]} />
+      </Field>
+    </div>
     {selectedProject && selectedProject.status !== 'active' && <ProjectLockBanner status={selectedProject.status} context="timesheet" reviewRound={selectedProject.reviewRound} action={selectedProject.status === 'submitted' && can('approvals:decide') ? <LinkButton to={`/projects/${encodeURIComponent(selectedProject.id)}/review`} variant="secondary" size="sm">{t('reviewText12')}</LinkButton> : undefined} />}
     {projects.error && <p role="alert">{projects.error} <Button onClick={projects.retry}>{t('reviewText13')}</Button></p>}{error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}{loading && projectId && <p role="status">{t('reviewText14')}</p>}{!projectId && <p>{t('reviewText15')}</p>}
-    {!loading && !error && data && <><div className="ts-grid">{data.items.map(sheet => <div className="ts-task" key={sheet.id ?? sheet.weekStart}><Link to={`/timesheet-review/${sheet.id}`}>{formatDate(sheet.weekStart)} – {formatDate(sheet.weekEnd)}</Link><div className="row"><TimesheetStatusBadge status={sheet.status} /><span>{formatMinutes(sheet.totalMinutes)}</span></div></div>)}</div>{!data.items.length && <p>{t('reviewText16')}</p>}<div className="row">{cursor && <Button variant="secondary" onClick={() => setCursor('')}>{t('reviewText17')}</Button>}{data.pageInfo.hasNext && data.pageInfo.nextCursor && <Button variant="secondary" onClick={() => setCursor(data.pageInfo.nextCursor || '')}>{t('reviewText18')}</Button>}</div></>}
-  </section></div>;
+    {!loading && !error && data && <>
+      <DataTable rows={data.items} rowKey={sheet => sheet.id ?? sheet.weekStart}
+        caption={t('reviewText0')} empty={<p>{t('reviewText16')}</p>}
+        columns={[
+          { key: 'week', header: t('week'), render: sheet => {
+            const range = `${formatDate(sheet.weekStart)} – ${formatDate(sheet.weekEnd)}`;
+            return sheet.id ? <Link className="pm-approval-link" to={`/timesheet-review/${encodeURIComponent(sheet.id)}`}>{range}</Link> : range;
+          } },
+          { key: 'status', header: t('reviewText6'), render: sheet => <TimesheetStatusBadge status={sheet.status} /> },
+          { key: 'total', header: t('weekTotal'), render: sheet => sheet.totalMinutes ? formatMinutes(sheet.totalMinutes) : null },
+        ]}
+      />
+      <div className="row">
+        {cursor && <Button variant="secondary" onClick={() => setCursor('')}>{t('reviewText17')}</Button>}
+        {data.pageInfo.hasNext && data.pageInfo.nextCursor && <Button variant="secondary" onClick={() => setCursor(data.pageInfo.nextCursor || '')}>{t('reviewText18')}</Button>}
+      </div>
+    </>}
+  </section>;
 }
 
 export function TimesheetReviewDetailPage() {

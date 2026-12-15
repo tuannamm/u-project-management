@@ -41,12 +41,31 @@ it.each([
 });
 
 it('shows the inbox and assigned requests without decide permission', async () => {
-  const fake = fakeApi({ 'GET /approvals?limit=10': () => ({ items: [{ ...request, approvers: ['me'] }], pageInfo: { hasNext: false, nextCursor: null } }) });
+  const fake = fakeApi({ 'GET /approvals?subjectType=task&limit=10': () => ({ items: [{ ...request, approvers: ['me'] }], pageInfo: { hasNext: false, nextCursor: null } }) });
   const { element } = renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path: '/approvals' });
   render(element);
   expect(await screen.findByRole('link', { name: 'Review task' })).toHaveAttribute('href', '/approvals/a');
-  expect(screen.getByRole('button', { name: 'Cần tôi duyệt' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.queryByRole('button', { name: 'Tất cả' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Công việc' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('button', { name: 'Xuất file' })).not.toBeInTheDocument();
+  userEvent.click(screen.getByRole('combobox', { name: 'Phạm vi yêu cầu' }));
+  expect(await screen.findByRole('option', { name: 'Cần tôi duyệt' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Tất cả' })).not.toBeInTheDocument();
+});
+
+it('shows project timesheets only to authorized reviewers and blocks forged scopes', async () => {
+  const fake = fakeApi({
+    'GET /approvals?subjectType=timesheet&limit=10': () => ({ items: [], pageInfo: {} }),
+    'GET /projects*': () => ({ items: [], pageInfo: {} }),
+  });
+  const path = '/approvals?type=timesheet&scope=weeks';
+  const first = render(renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path }).element);
+  expect(await screen.findByText('Không có yêu cầu phù hợp')).toBeInTheDocument();
+  expect(fake.calls.some(c => c.route.startsWith('GET /projects'))).toBe(false);
+  first.unmount();
+  render(renderWithAccess(<ApprovalsPage />, { permissions: ['timesheets:read-all'], api: fake.api, path }).element);
+  expect(await screen.findByText('Bảng công theo dự án')).toBeInTheDocument();
+  await waitFor(() => expect(fake.calls.some(c => c.route.startsWith('GET /projects'))).toBe(true));
+  expect(screen.queryByRole('button', { name: 'Xuất file' })).not.toBeInTheDocument();
 });
 
 it('renders requester and decision maker display names from the directory', async () => {
@@ -80,15 +99,13 @@ it('filters and displays project approvals with link to the review page and form
     subject: { type: 'project', id: 'p1', label: 'Nộp dự án DXPM (Vòng 1)' },
   };
   const fakeList = fakeApi({
-    'GET /approvals?limit=10': () => ({ items: [projectReq], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
+    'GET /approvals?subjectType=task&limit=10': () => ({ items: [], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
     'GET /approvals?subjectType=project&limit=10': () => ({ items: [projectReq], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
   });
   const listView = renderWithAccess(<ApprovalsPage />, { permissions: ['approvals:decide'], api: fakeList.api, path: '/approvals' });
   const { unmount } = render(listView.element);
-  expect(await screen.findByText('Dự án')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Xem xét dự án' })).toHaveAttribute('href', '/projects/p1/review');
-  userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo loại' }));
-  userEvent.click(screen.getByRole('option', { name: 'Dự án' }));
+  userEvent.click(screen.getByRole('tab', { name: 'Dự án' }));
+  expect(await screen.findByRole('link', { name: 'Xem · Nộp dự án DXPM (Vòng 1)' })).toHaveAttribute('href', '/approvals/ap-proj');
   await waitFor(() => expect(fakeList.calls.some(c => c.route === 'GET /approvals?subjectType=project&limit=10')).toBe(true));
   unmount();
 

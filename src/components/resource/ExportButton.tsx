@@ -4,6 +4,7 @@ import { errorMessage } from '../../api/errorMessage';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { rememberExport } from '../../realtime/ExportDownloads';
 import { Button } from '../kit/Button';
+import { IconDownload } from '../kit/icons';
 import { Menu } from '../kit/Menu';
 import { ToastProvider, useToast } from '../kit/Overlays';
 
@@ -28,5 +29,5 @@ function ExportControl({ type, params, filters, permission }: Props) {
       toast({ title: errorMessage(error), tone: 'err' });
     } finally { setBusy(false); }
   };
-  return <Menu trigger={<Button type="button" variant="secondary" disabled={busy}>{t('export')}</Button>} items={['csv', 'xlsx'].map(format => ({ label: format.toUpperCase(), onSelect: () => void create(format as 'csv' | 'xlsx') }))} />;
+  return <Menu trigger={<Button type="button" variant="secondary" icon aria-label={t('export')} title={t('export')} disabled={busy}><IconDownload /></Button>} items={['csv', 'xlsx'].map(format => ({ label: format.toUpperCase(), onSelect: () => void create(format as 'csv' | 'xlsx') }))} />;
 }

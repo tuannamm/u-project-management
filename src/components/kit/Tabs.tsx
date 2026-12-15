@@ -74,6 +74,7 @@ export function Tabs({
               }}
               id={tabId(index)}
               role="tab"
+              aria-current={active ? 'page' : false}
               aria-selected={active}
               aria-controls={panelId}
               tabIndex={active ? 0 : -1}

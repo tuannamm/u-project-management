@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { approvalApi, type ApprovalRequest } from '../../api/approvalApi';
 import { useAuth } from '../../auth/AuthProvider';
 import { ApiError } from '../../api/apiClient';
@@ -125,6 +125,7 @@ function DecisionForm({ note, invalid, busy, onNoteChange, onDecide }: {
 export function ApprovalDetailPage() {
   useTranslation('approvals');
   const { id = '' } = useParams();
+  const { state } = useLocation();
   const { api, can } = usePermissions();
   const { user } = useAuth();
   const service = useMemo(() => approvalApi(api), [api]);
@@ -203,7 +204,7 @@ export function ApprovalDetailPage() {
   return <div className="pm-page">
     <div className="pm-page-head"><div>
       <h1>{i18n.t('approvals:text53')}</h1>
-      <p className="hint"><Link to="/approvals">{i18n.t('approvals:text54')}</Link></p>
+      <p className="hint"><Link to={{ pathname: '/approvals', search: state?.filters || (data ? `type=${encodeURIComponent(data.subject.type)}` : '') }}>{i18n.t('approvals:text54')}</Link></p>
     </div></div>
     <Card><CardBody>
       {loading && !data && <SkeletonText lines={3} />}

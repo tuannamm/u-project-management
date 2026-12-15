@@ -83,13 +83,13 @@ export function ProjectActivitiesTab() {
 
   return (
     <div>
-      <div className="pm-tab-head">
+      <div className="pm-tab-head pm-activity-head">
         <h2>{i18n.t('activity:ui3')}</h2>
-        <ExportButton type="project-activities" params={{ projectId: project.id }} filters={{ type: typeFilter || undefined, actorId: actorId || undefined }} />
         <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
           <IconRefresh aria-hidden="true" />
           {i18n.t('activity:ui7')}
         </Button>
+        <ExportButton type="project-activities" params={{ projectId: project.id }} filters={{ type: typeFilter || undefined, actorId: actorId || undefined }} />
       </div>
 
       <div className="pm-toolbar pm-tab-toolbar">

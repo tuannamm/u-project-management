@@ -1,4 +1,7 @@
 {
+  "scope": "Request scope",
+  "view": "View",
+  "byProject": "Timesheets by project",
   "text0": "Approvals",
   "text1": "Track requests awaiting your approval and requests you submitted.",
   "text2": "Approval requests",

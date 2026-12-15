@@ -18,13 +18,13 @@ afterEach(() => switchTo('vi'));
 
 it('switches the approvals page (text and dates) between Vietnamese and English without reloading', async () => {
   const request = { id: 'a', approvers: ['me'], subject: { type: 'task', id: 't', label: 'Review' }, requestedBy: { type: 'user', id: 'u' }, status: 'pending', createdAt: '2026-12-31T12:00:00Z' };
-  const fake = fakeApi({ 'GET /approvals?limit=10': () => ({ items: [request], pageInfo: { hasNext: false, nextCursor: null } }) });
+  const fake = fakeApi({ 'GET /approvals?subjectType=task&limit=10': () => ({ items: [request], pageInfo: { hasNext: false, nextCursor: null } }) });
   render(renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path: '/approvals' }).element);
   expect(await screen.findByRole('heading', { name: 'Phê duyệt' })).toBeInTheDocument();
   expect(await screen.findByText('31/12/2026')).toBeInTheDocument();
   await switchTo('en');
   expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Awaiting my approval' })).toBeInTheDocument();
+  expect(screen.getByText('Awaiting my approval')).toBeInTheDocument();
   expect(screen.getByText('12/31/2026')).toBeInTheDocument();
 });
 

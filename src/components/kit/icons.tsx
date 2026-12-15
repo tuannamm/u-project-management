@@ -337,3 +337,19 @@ export function IconExternalLink(props: IconProps) {
     </Svg>
   );
 }
+
+export function IconFilters(props: IconProps) {
+  return <Svg {...props}><path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" /></Svg>;
+}
+
+export function IconColumns(props: IconProps) {
+  return <Svg {...props}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16m6-16v16" /></Svg>;
+}
+
+export function IconList(props: IconProps) {
+  return <Svg {...props}><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1" /></Svg>;
+}
+
+export function IconDownload(props: IconProps) {
+  return <Svg {...props}><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></Svg>;
+}

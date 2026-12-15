@@ -257,3 +257,20 @@ test('a PROJECT_LOCKED write disables the inputs and shows the banner', async ()
   expect(await screen.findByText('Dự án đang chờ duyệt')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText('PM-1, 10/03/2026, giờ')).toBeDisabled());
 });
+
+test('project week totals include former members and omit deleted time', async () => {
+  setup('/projects/p1/time', [], {
+    'GET /projects/p1': () => project,
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => ({
+      ...sheet(),
+      entries: [entry, { ...entry, userId: 'former', durationMinutes: 30 }, { ...entry, deletedAt: '2026-03-10' }],
+    }),
+  });
+  const table = await screen.findByRole('table', { name: 'Thời gian theo tuần' });
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
+  expect(table.querySelectorAll('tbody td:empty')).toHaveLength(12);
+  expect(table.querySelectorAll('tfoot td:empty')).toHaveLength(6);
+  expect(table.querySelector('tfoot td')).toHaveTextContent('1g 30p');
+  expect(table.querySelector('tfoot td:last-child')).toHaveTextContent('1g 30p');
+});

@@ -19,9 +19,9 @@ describe('permission-gated navigation', () => {
     expect(labels([])).toEqual(['Tổng quan', 'Dự án', 'Công việc của tôi', 'Chấm công', 'Phê duyệt', 'File xuất của tôi']);
   });
 
-  it('shows "Duyệt chấm công" only with timesheets:read-all', () => {
+  it('keeps timesheet review inside approvals', () => {
     expect(labels(['timesheets:approve'])).not.toContain('Duyệt chấm công');
-    expect(labels(['timesheets:read-all'])).toContain('Duyệt chấm công');
+    expect(labels(['timesheets:read-all'])).not.toContain('Duyệt chấm công');
   });
 
   it('shows "Hoạt động" with activities:read or activities:read-all', () => {
@@ -41,7 +41,7 @@ describe('permission-gated navigation', () => {
     expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/dashboard');
     expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('href', '/dashboard');
     expect(screen.getByRole('link', { name: 'Phê duyệt' })).toHaveAttribute('href', '/approvals');
-    expect(screen.getByRole('link', { name: 'Duyệt chấm công' })).toHaveAttribute('href', '/timesheet-review');
+    expect(screen.queryByRole('link', { name: 'Duyệt chấm công' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');
     expect(screen.getByRole('link', { name: 'Quản lý người dùng' })).toBeInTheDocument();
   });

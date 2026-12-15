@@ -11,7 +11,7 @@ import { ProjectTasksTab } from './ProjectTasksTab';
 import { ProjectTimeTab } from './ProjectTimeTab';
 import { TaskDetailPage } from './TaskDetailPage';
 import { TimesheetPage } from './TimesheetPage';
-import { TimesheetReviewDetailPage, TimesheetReviewListPage } from './TimesheetReviewPages';
+import { TimesheetReviewDetailPage } from './TimesheetReviewPages';
 
 /**
  * Route của dự án / công việc / chấm công. Dự án, công việc của tôi và chấm công: mọi người dùng.
@@ -39,7 +39,7 @@ export const resourceRoutes = (
     <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
     <Route path="/my-tasks" element={<MyTasksPage />} />
     <Route path="/timesheet" element={<TimesheetPage />} />
-    <Route path="/timesheet-review" element={<RequirePermission permission="timesheets:read-all"><TimesheetReviewListPage /></RequirePermission>} />
+    <Route path="/timesheet-review" element={<RequirePermission permission="timesheets:read-all"><Navigate replace to="/approvals?type=timesheet&scope=weeks" /></RequirePermission>} />
     <Route path="/timesheet-review/:timesheetId" element={<RequirePermission permission="timesheets:read-all"><TimesheetReviewDetailPage /></RequirePermission>} />
   </>
 );

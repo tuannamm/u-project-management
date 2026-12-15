@@ -139,12 +139,12 @@ describe('AppShell', () => {
     expect(within(nav).queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
   });
 
-  it('shows Hoạt động, Duyệt chấm công, and Quản lý người dùng when permitted', async () => {
+  it('shows Hoạt động and Quản lý người dùng when permitted', async () => {
     renderShell(['activities:read-all', 'timesheets:read-all', 'roles:read']);
     await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('link', { name: 'Hoạt động' })).toHaveAttribute('href', '/activities');
-    expect(within(nav).getByRole('link', { name: 'Duyệt chấm công' })).toHaveAttribute('href', '/timesheet-review');
+    expect(within(nav).queryByRole('link', { name: 'Duyệt chấm công' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Quản lý người dùng' })).toHaveAttribute('href', '/user-management');
   });
 

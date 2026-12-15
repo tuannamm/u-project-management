@@ -9,9 +9,9 @@ import {
   IconClock,
   IconFolderKanban,
   IconLayoutDashboard,
+  IconSettings,
   IconStamp,
   IconUsers,
-  IconPencil,
 } from '../kit/icons';
 
 export type NavIconKey =
@@ -22,8 +22,7 @@ export type NavIconKey =
   | 'approvals'
   | 'activities'
   | 'users'
-  | 'project-types'
-  | 'task-types'
+  | 'settings'
   | 'dead-letters';
 
 export interface NavEntry {
@@ -41,8 +40,7 @@ const ICONS: Record<NavIconKey, ReactNode> = {
   approvals: <IconStamp aria-hidden="true" />,
   activities: <IconActivity aria-hidden="true" />,
   users: <IconUsers aria-hidden="true" />,
-  'project-types': <IconFolderKanban aria-hidden="true" />,
-  'task-types': <IconPencil aria-hidden="true" />,
+  settings: <IconSettings aria-hidden="true" />,
   'dead-letters': <IconActivity aria-hidden="true" />,
 };
 
@@ -71,8 +69,7 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
     ...(can('dlq:manage') ? [{ to: '/dead-letters', label: i18n.t('dlq:title'), group: 'admin' as const, icon: 'dead-letters' as const }] : []),
     ...(can('types:manage')
       ? [
-          { to: '/project-types', label: i18n.t("layout:s8"), group: 'admin' as const, icon: 'project-types' as const },
-          { to: '/task-types', label: i18n.t("layout:s9"), group: 'admin' as const, icon: 'task-types' as const },
+          { to: '/settings', label: i18n.t('layout:settings'), group: 'admin' as const, icon: 'settings' as const },
         ]
       : []),
   ];

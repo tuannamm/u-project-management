@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -207,4 +207,98 @@ test.each(['close', 'unmount'])('stops polling when progress view is %s', async 
     await act(async () => { jest.advanceTimersByTime(20000); await Promise.resolve(); });
     expect(fake.calls.some(c => c.route === 'GET /admin/dlq/jobs/job1')).toBe(false);
   } finally { jest.useRealTimers(); }
+});
+
+describe('date-time range filter', () => {
+  const day = (n: number) => `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+  const pick = async (a: number, b: number) => {
+    userEvent.click(screen.getByRole('button', { name: /Thời điểm chờ trong khoảng/ }));
+    // Kit day cells expose their ISO date only via data-date (aria-labels are locale-long).
+    // eslint-disable-next-line testing-library/no-node-access
+    for (const n of [a, b]) userEvent.click(document.querySelector(`[data-date="${day(n)}"]`) as HTMLElement);
+  };
+  const [y, m] = [new Date().getFullYear(), new Date().getMonth()];
+  const lastRoute = (fake: ReturnType<typeof setup>) => decodeURIComponent(fake.calls.filter(c => c.route.startsWith('GET /admin/dlq/messages?')).slice(-1)[0].route);
+
+  test('sends local-day boundaries as instants: start of first day, end of last second of last day', async () => {
+    const fake = setup(['dlq:manage']);
+    await screen.findByText('msg');
+    await pick(5, 10);
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => expect(fake.calls.filter(c => c.route.startsWith('GET /admin/dlq/messages?'))).toHaveLength(2));
+    expect(lastRoute(fake)).toContain(`from=${new Date(y, m, 5, 0, 0, 0, 0).toISOString()}`);
+    expect(lastRoute(fake)).toContain(`to=${new Date(y, m, 10, 23, 59, 59, 999).toISOString()}`);
+  });
+
+  test('keeps the time of day the user typed, and carries both bounds into the bulk confirmation', async () => {
+    const fake = setup(['dlq:manage'], { 'POST /admin/dlq/jobs/redrive': () => ({ jobId: 'j', matched: 1 }) });
+    await screen.findByText('msg');
+    await pick(5, 10);
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '08:30:15' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc'), { target: { value: '17:45:00' } });
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    const from = new Date(y, m, 5, 8, 30, 15, 0).toISOString();
+    const to = new Date(y, m, 10, 17, 45, 0, 999).toISOString();
+    await waitFor(() => expect(lastRoute(fake)).toContain(`from=${from}`));
+    expect(lastRoute(fake)).toContain(`to=${to}`);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Đẩy lại theo bộ lọc' })).toBeEnabled());
+    userEvent.click(screen.getByRole('button', { name: 'Đẩy lại theo bộ lọc' }));
+    userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /admin/dlq/jobs/redrive', body: { filter: { from, to } } }));
+  });
+
+  test('rejects a same-day range whose start time is after its end time, without calling the API', async () => {
+    const fake = setup(['dlq:manage']);
+    await screen.findByText('msg');
+    await pick(5, 5);
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '12:00:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc'), { target: { value: '11:00:00' } });
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    expect(await screen.findByText(/không được sau/)).toBeInTheDocument();
+    expect(fake.calls.filter(c => c.route.startsWith('GET /admin/dlq/messages?'))).toHaveLength(1);
+  });
+
+  test('sends no from/to when no range is chosen, even if times are set', async () => {
+    const fake = setup(['dlq:manage']);
+    await screen.findByText('msg');
+    userEvent.type(screen.getByLabelText('Loại'), 'event');
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => expect(lastRoute(fake)).toContain('type=event'));
+    expect(lastRoute(fake)).not.toMatch(/from=|to=/);
+  });
+});
+
+describe('one-sided range and mobile filters', () => {
+  const ym = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+  const [y, m] = [new Date().getFullYear(), new Date().getMonth()];
+  const pickOne = async (n: number, side: 'Chỉ từ ngày này' | 'Chỉ đến ngày này') => {
+    userEvent.click(screen.getByRole('button', { name: /Thời điểm chờ trong khoảng/ }));
+    // eslint-disable-next-line testing-library/no-node-access
+    userEvent.click(document.querySelector(`[data-date="${ym}-${String(n).padStart(2, '0')}"]`) as HTMLElement);
+    userEvent.click(screen.getByRole('button', { name: side }));
+  };
+  const lastRoute = (fake: ReturnType<typeof setup>) => decodeURIComponent(fake.calls.filter(c => c.route.startsWith('GET /admin/dlq/messages?')).slice(-1)[0].route);
+  test.each([
+    ['Chỉ từ ngày này', `from=${new Date(y, m, 5, 0, 0, 0, 0).toISOString()}`, 'to='],
+    ['Chỉ đến ngày này', `to=${new Date(y, m, 5, 23, 59, 59, 999).toISOString()}`, 'from='],
+  ] as const)('%s sends exactly one bound', async (side, expected, absent) => {
+    const fake = setup(['dlq:manage']);
+    await screen.findByText('msg');
+    await pickOne(5, side);
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => expect(lastRoute(fake)).toContain(expected));
+    expect(lastRoute(fake)).not.toContain(absent);
+  });
+  test('filter toggle reports expanded state and the number of active filters', async () => {
+    setup(['dlq:manage']);
+    await screen.findByText('msg');
+    const toggle = screen.getByRole('button', { name: /^Bộ lọc/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    userEvent.type(screen.getByLabelText('Loại'), 'event');
+    userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Bộ lọc/ })).toHaveTextContent('1 đang dùng'));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
 });

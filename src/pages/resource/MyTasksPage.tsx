@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExportButton } from '../../components/resource/ExportButton';
-import { resourceApi, type SortOrder, type TaskSort, type TaskStatus } from '../../api/resourceApi';
+import { resourceApi, type TaskStatus } from '../../api/resourceApi';
 import { Alert } from '../../components/kit/Alert';
 import { Button } from '../../components/kit/Button';
 import { Card } from '../../components/kit/Card';
@@ -14,6 +14,8 @@ import { IconCheckSquare } from '../../components/kit/icons';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUSES, TASK_STATUS_LABEL } from '../../components/resource/labels';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
+import { TaskLink } from '../../components/resource/TaskLink';
+import { useTaskMutationRefresh } from '../../components/resource/taskDrawerState';
 import { TypeBadge } from '../../components/resource/TypeBadge';
 import { TypeFilter } from '../../components/resource/TypeSelect';
 import { useLoad } from '../../hooks/useLoad';
@@ -25,49 +27,39 @@ import './project/resource-pages.css';
 
 const LIMIT = 10;
 
-type TaskSortKey = 'number:desc' | 'number:asc' | 'createdAt:desc' | 'createdAt:asc';
-
 /** Công việc được giao cho tôi, ở các dự án tôi còn tham gia. */
 export function MyTasksPage() {
   const { t } = useTranslation('tasks');
   const statusOptions: SelectOption[] = [{ value: '', label: t('allStatuses') }, ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] }))];
-  const sortOptions: SelectOption[] = [
-    { value: 'number:desc', label: t('newestKey') }, { value: 'number:asc', label: t('oldestKey') },
-    { value: 'createdAt:desc', label: t('newest') }, { value: 'createdAt:asc', label: t('oldest') },
-  ];
   const { api } = usePermissions();
   const [view, setView] = useTaskView('my-tasks');
   const resource = useMemo(() => resourceApi(api), [api]);
   const [status, setStatus] = useState<TaskStatus | ''>('');
-  const [sortKey, setSortKey] = useState<TaskSortKey>('number:desc');
   const [typeId, setTypeId] = useState('');
   const [cursorStack, setCursorStack] = useState<string[]>([]);
 
   const currentCursor = cursorStack[cursorStack.length - 1];
-  const [sort, order] = sortKey.split(':') as [TaskSort, SortOrder];
 
-  const boardFilters = useMemo(() => ({ typeId: typeId || undefined, sort, order }), [typeId, sort, order]);
+  const boardFilters = useMemo(() => ({ typeId: typeId || undefined, sort: 'number', order: 'desc' } as const), [typeId]);
 
   const load = useCallback(
     () => view === 'board' ? Promise.resolve(null) :
       resource.listMyTasks({
         status: status || undefined,
-        typeId: typeId || undefined,
-        sort,
-        order,
+        ...boardFilters,
         limit: LIMIT,
         cursor: currentCursor,
       }),
-    [resource, status, typeId, sort, order, currentCursor, view],
+    [resource, status, boardFilters, currentCursor, view],
   );
   const { data, error, loading, reload } = useLoad(load);
+  useTaskMutationRefresh(() => { if (view === 'list') reload(); });
 
-  const hasFilters = Boolean((view === 'list' && status) || typeId || sortKey !== 'number:desc');
+  const hasFilters = Boolean((view === 'list' && status) || typeId);
 
   function clearFilters() {
     if (view === 'list') setStatus('');
     setTypeId('');
-    setSortKey('number:desc');
     setCursorStack([]);
   }
 
@@ -106,9 +98,9 @@ export function MyTasksPage() {
           <h1>{t('myTasks')}</h1>
           <p className="hint">{t('myTasksDescription')}</p>
         </div>
-        <div className="pm-task-header-actions">
-          <ExportButton type="my-tasks" filters={{ ...boardFilters, status: view === 'list' ? status || undefined : undefined }} />
+        <div className="pm-task-header-actions" role="group" aria-label={t('myTasks')}>
           <TaskViewSwitcher view={view} onChange={(next) => { setCursorStack([]); setView(next); }} />
+          <ExportButton align="end" type="my-tasks" filters={{ ...boardFilters, status: view === 'list' ? status || undefined : undefined }} />
         </div>
       </div>
 
@@ -133,17 +125,6 @@ export function MyTasksPage() {
               setTypeId(next);
             }}
           />
-          <div className="pm-toolbar__select">
-            <Select
-              aria-label={t('sortTasks')}
-              items={sortOptions}
-              value={sortKey}
-              onValueChange={(next) => {
-                setCursorStack([]);
-                setSortKey((next ?? 'number:desc') as TaskSortKey);
-              }}
-            />
-          </div>
           {hasFilters && (
             <div className="pm-toolbar__actions">
               <Button variant="ghost" onClick={clearFilters}>
@@ -184,15 +165,15 @@ export function MyTasksPage() {
                 key: 'key',
                 header: t('key'),
                 render: (task) => (
-                  <Link className="dtx-id" to={`/tasks/${task.id}`}>
+                  <TaskLink className="dtx-id" taskId={task.id}>
                     {task.key}
-                  </Link>
+                  </TaskLink>
                 ),
               },
               {
                 key: 'title',
                 header: t('title'),
-                render: (task) => <Link to={`/tasks/${task.id}`}>{task.title}</Link>,
+                render: (task) => <TaskLink taskId={task.id}>{task.title}</TaskLink>,
               },
               {
                 key: 'project',

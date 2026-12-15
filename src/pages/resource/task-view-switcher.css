@@ -17,3 +17,14 @@
   background: var(--dtx-tone-brand-bg);
   border-color: var(--dtx-tone-brand-border);
 }
+
+.pm-page-head > .pm-task-header-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .pm-page-head > .pm-task-header-actions .dtx-btn:not(.dtx-btn--icon) {
+    padding-inline: 12px;
+  }
+}

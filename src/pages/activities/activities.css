@@ -1,6 +1,7 @@
 .pm-activities__filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  container-type: inline-size;
   align-items: start;
   gap: 12px;
   padding: 14px 16px;
@@ -9,6 +10,29 @@
 
 .pm-activities__filters > * {
   min-width: 0;
+  /* Reserve the date range, clear button and four gaps before filters are applied. */
+  flex: 0 1 clamp(164px, calc((100cqi - 430px) / 3), 200px);
+}
+
+.pm-activities__filters > .dtx-select-wrap {
+  flex-basis: 264px;
+}
+
+@container (max-width: 803px) {
+  .pm-activities__filters > :not(.pm-activities__clear) {
+    flex-basis: min(264px, 50% - 6px);
+  }
+}
+
+@container (max-width: 540px) {
+  .pm-activities__filters > :not(.pm-activities__clear) {
+    flex-basis: 100%;
+  }
+}
+
+.pm-activities__actor .dtx-select-positioner--inline {
+  left: auto;
+  right: 0;
 }
 
 .pm-activities__project-filter {
@@ -23,6 +47,7 @@
 }
 
 .pm-activities__clear {
+  flex: none;
   align-self: end;
 }
 

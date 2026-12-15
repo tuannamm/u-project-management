@@ -4,9 +4,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { notificationApi, type NotificationRecord } from '../../api/notificationApi';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { useNotifications } from '../../realtime/NotificationsProvider';
+import { useOpenTaskDrawer } from '../resource/taskDrawerState';
 import { Notification } from '../kit/Notification';
 import { formatNotificationBody, formatNotificationTitle } from './notificationLabels';
 import './notifications.css';
+
+export function isTaskNotification(item: NotificationRecord): boolean {
+  return item.template !== 'export.completed' && item.template !== 'export.failed' && item.link?.type === 'task' && Boolean(item.link.id);
+}
 
 export function notificationPath(item: NotificationRecord): string {
   if (item.template === 'export.completed' || item.template === 'export.failed') return '/exports';
@@ -33,6 +38,7 @@ export function NotificationBell() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
+  const openTask = useOpenTaskDrawer();
 
   useEffect(() => {
     if (!open) return;
@@ -48,6 +54,11 @@ export function NotificationBell() {
     if (!item) return;
     // Lỗi đánh dấu đã đọc: mở lại bảng để người dùng thấy, không điều hướng.
     try { if (!item.readAt) await service.markRead(item.id); refresh(); } catch { setError(true); setOpen(true); return; }
+    if (isTaskNotification(item) && item.link) {
+      setOpen(false);
+      openTask(item.link.id);
+      return;
+    }
     navigate(notificationPath(item));
   };
 

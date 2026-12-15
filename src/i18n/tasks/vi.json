@@ -17,8 +17,6 @@
   "attachmentDeleteConfirm": "Xóa tệp đính kèm",
   "allStatuses": "Mọi trạng thái",
   "allPriorities": "Mọi mức ưu tiên",
-  "newestKey": "Mã mới nhất",
-  "oldestKey": "Mã cũ nhất",
   "newest": "Ngày tạo mới nhất",
   "oldest": "Ngày tạo cũ nhất",
   "allAssignees": "Mọi người thực hiện",
@@ -37,7 +35,6 @@
   "filterStatus": "Lọc theo trạng thái",
   "filterPriority": "Lọc theo độ ưu tiên",
   "filterAssignee": "Lọc theo người thực hiện",
-  "sortTasks": "Sắp xếp công việc",
   "search": "Tìm kiếm",
   "loadError": "Không tải được danh sách công việc",
   "retry": "Thử lại",
@@ -154,5 +151,13 @@
   "kanbanLoading": "Đang tải công việc…",
   "kanbanEmpty": "Không có công việc trong cột này.",
   "kanbanLoadMore": "Tải thêm",
-  "kanbanMoveError": "Không thể chuyển công việc. Vui lòng thử lại."
+  "kanbanMoveError": "Không thể chuyển công việc. Vui lòng thử lại.",
+  "openFullPage": "Mở trang đầy đủ",
+  "taskDetailTitle": "Chi tiết công việc",
+  "kanbanLockReview": "Đang chờ phê duyệt — không thể đổi trạng thái thủ công.",
+  "kanbanLockDone": "Công việc đã hoàn thành không thể di chuyển.",
+  "kanbanLockProject": "Dự án đang bị khóa — không thể đổi trạng thái công việc.",
+  "kanbanLockPermission": "Bạn không có quyền đổi trạng thái công việc này.",
+  "kanbanLockPermissionOrProject": "Bạn không có quyền đổi trạng thái công việc này hoặc dự án đang bị khóa.",
+  "kanbanLockUnavailable": "Hiện không thể đổi trạng thái công việc này."
 }

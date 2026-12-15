@@ -64,8 +64,7 @@ export function RolesPage() {
 
   return (
     <Card>
-      <ExportButton type="roles" permission="roles:read" />
-      <div className="pm-toolbar" role="search">
+      <div className="pm-toolbar um-list-toolbar" role="search">
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
           <Input aria-label={i18n.t('users:text53')} placeholder={i18n.t('users:text54')} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -80,6 +79,7 @@ export function RolesPage() {
             </Button>
           </div>
         )}
+        <ExportButton align="end" type="roles" permission="roles:read" />
       </div>
 
       {error && (

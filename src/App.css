@@ -56,7 +56,7 @@
 }
 
 .pm-toolbar__select {
-  flex: 0 1 200px;
+  flex: 0 1 180px;
   min-width: 160px;
 }
 
@@ -65,6 +65,24 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.pm-page-head--actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 0;
+}
+
+.pm-page-head--actions > .pm-toolbar__actions {
+  grid-area: 1 / 2 / 3;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 600px) {
+  .pm-page-head--actions > .pm-toolbar__actions { grid-row: 1; }
+  .pm-page-head--actions .hint { grid-column: 1 / -1; }
+  .pm-page-head--actions > .pm-toolbar__actions .dtx-btn:not(.dtx-btn--icon) { padding-inline: 10px; }
 }
 
 .pm-card-foot {

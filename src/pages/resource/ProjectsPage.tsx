@@ -138,21 +138,21 @@ export function ProjectsPage() {
 
   return (
     <div className="pm-page">
-      <div className="pm-page-head">
-        <div>
-          <h1>{t('projects')}</h1>
-          <p className="hint">{t('description')}</p>
+      <div className="pm-page-head pm-page-head--actions">
+        <h1>{t('projects')}</h1>
+        <p className="hint">{t('description')}</p>
+        <div className="pm-toolbar__actions">
+          <Can permission="projects:create">
+            <LinkButton to="/projects/new">
+              <IconPlus aria-hidden="true" />
+              {t('create')}
+            </LinkButton>
+          </Can>
+          <ExportButton align="end" type="projects" filters={{ status: status || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }} />
         </div>
-        <Can permission="projects:create">
-          <LinkButton to="/projects/new">
-            <IconPlus aria-hidden="true" />
-            {t('create')}
-          </LinkButton>
-        </Can>
       </div>
 
       <Card>
-        <ExportButton type="projects" filters={{ status: status || undefined, typeId: typeId || undefined, search: search || undefined, sort, order }} />
         <form className="pm-toolbar" role="search" onSubmit={submit}>
           <div className="pm-toolbar__search">
             <IconSearch aria-hidden="true" />

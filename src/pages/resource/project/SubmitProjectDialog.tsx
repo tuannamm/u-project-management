@@ -12,6 +12,7 @@ import { IconCheckCircle, IconCircleAlert } from '../../../components/kit/icons'
 import { Dialog } from '../../../components/kit/Overlays';
 import { SkeletonText } from '../../../components/kit/Skeleton';
 import { TASK_STATUS_LABEL, TIMESHEET_STATUS_LABEL } from '../../../components/resource/labels';
+import { TaskLink } from '../../../components/resource/TaskLink';
 import { formatDate } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
 import { buildReadinessChecklist, extractNotReadyReasons, type ReadinessChecklist } from './projectReviewLogic';
@@ -254,13 +255,12 @@ export function SubmitProjectDialog({
                     {checklist.incompleteTasks.length > 0 && (
                       <ul className="pm-readiness-sublist">
                         {checklist.incompleteTasks.map((task) => {
-                          const target = `/tasks/${encodeURIComponent(task.taskId)}`;
                           const statusLabel = TASK_STATUS_LABEL[task.status as TaskStatus] ?? task.status;
                           return (
                             <li key={task.taskId}>
-                              <Link to={target} onClick={close}>
+                              <TaskLink taskId={task.taskId} onClick={close}>
                                 {task.key}
-                              </Link>
+                              </TaskLink>
                               <Badge size="sm" tone="warn">
                                 {statusLabel}
                               </Badge>
@@ -334,9 +334,15 @@ export function SubmitProjectDialog({
                             t(item.subjectType === 'task' ? 'taskApproval' : 'timesheetApproval');
                           return (
                             <li key={item.requestId || `${item.subjectType}-${item.subjectId}-${index}`}>
-                              <Link to={target} onClick={close}>
-                                {text}
-                              </Link>
+                              {!item.requestId && item.subjectType === 'task' ? (
+                                <TaskLink taskId={item.subjectId} onClick={close}>
+                                  {text}
+                                </TaskLink>
+                              ) : (
+                                <Link to={target} onClick={close}>
+                                  {text}
+                                </Link>
+                              )}
                             </li>
                           );
                         })}

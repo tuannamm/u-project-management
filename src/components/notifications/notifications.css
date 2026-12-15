@@ -10,3 +10,9 @@
   .pm-notification-bell .dtx-select-positioner { position: fixed; top: 56px; left: 12px; right: 12px; min-width: 0; }
   .pm-notification-bell .dtx-notif-popup { width: 100%; min-width: 0; max-width: none; max-height: 70vh; }
 }
+
+.pm-notifications__head { align-items: center; }
+.pm-notifications__actions { margin-left: auto; justify-content: flex-end; flex-wrap: nowrap; }
+@media (max-width: 600px) {
+  .pm-notifications__actions .dtx-btn:not(.dtx-btn--icon) { padding-inline: 12px; }
+}

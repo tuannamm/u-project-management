@@ -15,6 +15,7 @@ import { isoTime, relativeTime, shortTime } from '../../../components/kit/time';
 import { useUserNames } from '../../../hooks/useUserNames';
 import { formatDate } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
+import { TaskLink } from '../../../components/resource/TaskLink';
 import { activityTargetLink, describeActivity, typeLabel } from '../../activities/activityQuery';
 import { activityDetailLabel } from '../../activities/activityDetail';
 import { resolveActivityActor } from '../../resource/project/activityFormat';
@@ -234,7 +235,7 @@ function RecentActivitiesWidget({ refreshNonce }: { refreshNonce: number }) {
                   <div className="pm-activity-item__body">
                     <p className="pm-activity-item__line">
                       <strong>{actor}</strong> {describeActivity(entry)}
-                      {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
+                      {label && <> {link && entry.target?.type === 'task' && entry.target.id ? <TaskLink taskId={entry.target.id}>{label}</TaskLink> : link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
                     </p>
                     <div className="pm-activity-item__meta">
                       <time dateTime={isoTime(entry.occurredAt)} title={shortTime(entry.occurredAt)}>

@@ -31,6 +31,7 @@ import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { PROJECT_STATUS_TONE, StatusBadge } from '../../components/resource/StatusBadge';
+import { TaskLink } from '../../components/resource/TaskLink';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useLoad } from '../../hooks/useLoad';
 import { useMeId } from '../../hooks/useMe';
@@ -330,7 +331,7 @@ export function ProjectReviewPage() {
       header: t('reviewText17'),
       render: (entry) =>
         entry.taskId ? (
-          <Link to={`/tasks/${encodeURIComponent(entry.taskId)}`}>{taskLabel(entry.taskId)}</Link>
+          <TaskLink taskId={entry.taskId}>{taskLabel(entry.taskId)}</TaskLink>
         ) : (
           '—'
         ),

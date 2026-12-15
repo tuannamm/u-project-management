@@ -25,8 +25,7 @@ function show(path: string) {
     'GET /me/tasks*': () => page,
   });
   const { element } = renderWithAccess(<Routes>{resourceRoutes}<Route path="*" element={null} /></Routes>, { permissions: [], api: fake.api, path });
-  const rendered = render(element);
-  return { ...fake, ...rendered };
+  return { ...fake, ...render(element) };
 }
 
 beforeEach(() => { localStorage.clear(); mockUser = 'me'; });
@@ -34,14 +33,18 @@ beforeEach(() => { localStorage.clear(); mockUser = 'me'; });
 it('defaults both screens to board and keeps per-user, per-screen preferences', async () => {
   const first = show('/my-tasks');
   expect(await screen.findByTestId('board')).toHaveTextContent('"sort":"number"');
-  expect(screen.getByTestId('export').closest('.pm-page-head')).toContainElement(screen.getByRole('button', { name: 'Danh sách' }));
+  const myActions = screen.getByRole('group', { name: 'Công việc của tôi' });
+  expect(myActions).toContainElement(screen.getByTestId('export'));
+  expect(myActions).toContainElement(screen.getByRole('button', { name: 'Danh sách' }));
   expect(first.calls.filter((call) => call.route.startsWith('GET /me/tasks'))).toHaveLength(0);
   userEvent.click(screen.getByRole('button', { name: /kanbanList|Danh sách|List/i }));
   await waitFor(() => expect(first.calls.some((call) => call.route.startsWith('GET /me/tasks'))).toBe(true));
+  expect(screen.queryByText(/Mã mới nhất|Newest key/)).not.toBeInTheDocument();
   first.unmount();
   const projectView = show('/projects/p1/tasks');
   expect(await screen.findByTestId('board')).toHaveTextContent('"projectId":"p1"');
-  const actions = screen.getByTestId('export').closest('.pm-task-header-actions');
+  const actions = screen.getByRole('group', { name: 'Công việc' });
+  expect(actions).toContainElement(screen.getByTestId('export'));
   expect(actions).toContainElement(screen.getByRole('button', { name: 'Danh sách' }));
   expect(actions).toContainElement(screen.getByRole('button', { name: 'Thêm công việc' }));
   expect(projectView.calls.filter((call) => call.route.startsWith('GET /projects/p1/tasks'))).toHaveLength(0);

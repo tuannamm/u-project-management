@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExportButton } from '../../components/resource/ExportButton';
 import {
@@ -24,6 +23,8 @@ import {
   TASK_STATUS_LABEL,
 } from '../../components/resource/labels';
 import { StatusBadge, TASK_TONE } from '../../components/resource/StatusBadge';
+import { TaskLink } from '../../components/resource/TaskLink';
+import { useTaskMutationRefresh } from '../../components/resource/taskDrawerState';
 import { TypeBadge } from '../../components/resource/TypeBadge';
 import { TypeFilter } from '../../components/resource/TypeSelect';
 import { useLoad } from '../../hooks/useLoad';
@@ -80,6 +81,7 @@ export function ProjectTasksTab() {
     [resource, project.id, status, filters, currentCursor, view],
   );
   const { data, error, loading, reload } = useLoad(load);
+  useTaskMutationRefresh(() => { if (view === 'list') reload(); });
 
   const missingIds = useMemo(() => {
     const ids = members.map((m) => m.userId);
@@ -158,15 +160,15 @@ export function ProjectTasksTab() {
 
   return (
     <div className="pm-project-tasks">
-      <div className="pm-task-header-actions">
+      <div className="pm-task-header-actions" role="group" aria-label={t('tasks')}>
         <TaskViewSwitcher icons view={view} onChange={(next) => { setCursorStack([]); setView(next); }} />
-        <ExportButton type="project-tasks" params={{ projectId: project.id }} filters={{ ...filters, status: view === 'list' ? status || undefined : undefined }} />
         {project.status === 'active' && (
           <Button onClick={() => setCreating(true)}>
             <IconPlus aria-hidden="true" />
             {t('add')}
           </Button>
         )}
+        <ExportButton align="end" type="project-tasks" params={{ projectId: project.id }} filters={{ ...filters, status: view === 'list' ? status || undefined : undefined }} />
       </div>
       <form className="pm-project-search" role="search" onSubmit={submit}>
         <div className="pm-task-query">
@@ -238,7 +240,7 @@ export function ProjectTasksTab() {
         </div>
       </form>
 
-      {view === 'board' && <TaskBoard key={boardKey} resource={resource} projectId={project.id} filters={filters} onCreate={project.status === 'active' ? () => setCreating(true) : undefined} />}
+      {view === 'board' && <TaskBoard key={boardKey} resource={resource} projectId={project.id} projectLocked={project.status !== 'active'} filters={filters} onCreate={project.status === 'active' ? () => setCreating(true) : undefined} />}
 
       {view === 'list' && error && (
         <Alert
@@ -267,15 +269,15 @@ export function ProjectTasksTab() {
               key: 'key',
               header: t('key'),
               render: (task) => (
-                <Link className="dtx-id" to={`/tasks/${task.id}`}>
+                <TaskLink className="dtx-id" taskId={task.id}>
                   {task.key}
-                </Link>
+                </TaskLink>
               ),
             },
             {
               key: 'title',
               header: t('title'),
-              render: (task) => <Link to={`/tasks/${task.id}`}>{task.title}</Link>,
+              render: (task) => <TaskLink taskId={task.id}>{task.title}</TaskLink>,
             },
             {
               key: 'type',

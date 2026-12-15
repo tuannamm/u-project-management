@@ -152,6 +152,11 @@ export function useTaskBoard({ resource, projectId, filters }: { resource: Resou
     if (failed) throw failure;
   }, [fetchColumn, resource, update]);
 
+  const refresh = useCallback(() => {
+    if (accessDenied.current) accessDenied.current = false;
+    statuses.forEach(column => { void fetchColumn(column, true); });
+  }, [fetchColumn]);
+
   return { columns, loadMore: (status: TaskStatus) => { void fetchColumn(status); }, retry: (status: TaskStatus) => {
     if (accessDenied.current) {
       accessDenied.current = false;
@@ -159,5 +164,5 @@ export function useTaskBoard({ resource, projectId, filters }: { resource: Resou
     } else {
       void fetchColumn(status, true);
     }
-  }, move, pendingIds };
+  }, refresh, move, pendingIds };
 }

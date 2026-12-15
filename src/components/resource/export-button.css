@@ -1,0 +1,9 @@
+/* Align md export icon button height with 40px sibling buttons/inputs; sm stays 32px. */
+.dtx-btn--icon.pm-export-btn:not(.dtx-btn--sm) {
+  width: 40px;
+  min-height: 40px;
+}
+
+.dtx-menu.pm-export-menu {
+  min-width: 120px;
+}

@@ -78,13 +78,15 @@ export function ProjectMembersTab() {
     <div>
       <div className="pm-tab-head">
         <h2>{t('members')}</h2>
-        <ExportButton type="project-members" params={{ projectId: project.id }} />
-        {editable && (
-          <Button size="sm" onClick={() => openAddDialog(true)}>
-            <IconPlus aria-hidden="true" />
-            {t('addMember')}
-          </Button>
-        )}
+        <div className="pm-tab-head__actions">
+          {editable && (
+            <Button size="sm" onClick={() => openAddDialog(true)}>
+              <IconPlus aria-hidden="true" />
+              {t('addMember')}
+            </Button>
+          )}
+          <ExportButton size="sm" align="end" type="project-members" params={{ projectId: project.id }} />
+        </div>
       </div>
 
       {notice && (

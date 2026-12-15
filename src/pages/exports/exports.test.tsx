@@ -31,6 +31,33 @@ test('shows export errors', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('three exports');
 });
 
+test('supports sm size, defaults align to end, and flips to start near narrow left edge', () => {
+  const fake = fakeApi({});
+  const view = render(renderWithAccess(<ExportButton size="sm" type="projects" />, { api: fake.api, permissions: [] }).element);
+  const trigger = screen.getByRole('button', { name: 'Export' });
+  expect(trigger).toHaveClass('dtx-btn--sm', 'pm-export-btn');
+
+  fireEvent.click(trigger);
+  const menu = screen.getByRole('menu');
+  expect(menu).toHaveClass('pm-export-menu');
+  expect(menu.parentElement).toHaveClass('dtx-select-positioner--end');
+  fireEvent.click(trigger);
+
+  const originalClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
+  Object.defineProperty(document.documentElement, 'clientWidth', { value: 320, configurable: true });
+  jest.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+    left: 12, right: 52, width: 40, top: 0, bottom: 32, height: 32, x: 12, y: 0, toJSON: () => ({}),
+  });
+  try {
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu').parentElement).not.toHaveClass('dtx-select-positioner--end');
+  } finally {
+    view.unmount();
+    if (originalClientWidth) Object.defineProperty(document.documentElement, 'clientWidth', originalClientWidth);
+    else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+  }
+});
+
 test('shows every status and requests a fresh download URL on click', async () => {
   const items = ['queued', 'running', 'ready', 'failed', 'expired'].map((status, index) => ({ exportId: `dx-${index}`, type: 'projects', format: 'csv', status, rowCount: 1, sizeBytes: 2, errorCode: null, createdAt: '2026-01-01T00:00:00Z', expiresAt: '2026-01-08T00:00:00Z' }));
   const fake = fakeApi({ 'GET /exports?limit=20': () => ({ items, pageInfo: { hasNext: false, nextCursor: null } }), 'GET /exports/dx-2/download': () => { throw new ApiError({ status: 409, code: 'EXPORT_NOT_READY' }); } });

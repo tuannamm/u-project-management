@@ -1,4 +1,14 @@
 /* ---------- Type catalog (DIGI-TEXX tokens only) ---------- */
+.pm-types-head h2 {
+  margin: 0;
+  font-size: var(--dtx-text-xl);
+  line-height: 1.25;
+}
+
+.pm-types-actions {
+  margin-left: auto;
+}
+
 .pm-type-off {
   color: var(--dtx-fg-muted);
 }
@@ -48,3 +58,24 @@
   margin: 0;
   font-size: var(--dtx-text-sm);
 }
+
+/* ---------- Create / edit drawer ---------- */
+.pm-type-form { display: grid; gap: 20px; min-width: 0; }
+.pm-type-section { display: grid; gap: 12px; min-width: 0; padding-bottom: 20px; border-bottom: 1px solid var(--dtx-border); }
+.pm-type-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.pm-type-section h3 { margin: 0; font-size: var(--dtx-text-md, 1rem); font-weight: 600; }
+.pm-type-section .hint { margin: 0; color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); }
+.pm-type-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pm-type-preview { padding: 10px 12px; border: 1px dashed var(--dtx-border-strong); border-radius: var(--dtx-radius-md, 8px); }
+.pm-type-empty { display: grid; gap: 4px; padding: 20px; text-align: center; border: 1px dashed var(--dtx-border-strong); border-radius: var(--dtx-radius-md, 8px); color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); }
+.pm-type-empty strong { color: var(--dtx-fg); }
+.pm-type-fields { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pm-type-fields li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-md, 8px); background: var(--dtx-surface, transparent); }
+.pm-type-field-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pm-type-config { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pm-type-options { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pm-type-options legend { padding: 0; font-weight: 500; font-size: var(--dtx-text-sm); }
+.pm-type-option { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 12px; align-items: end; padding: 10px 12px; border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-md, 8px); }
+.pm-type-empty-line { margin: 0; color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); }
+.pm-type-editor-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pm-type-form input[type="checkbox"] { width: 18px; height: 18px; justify-self: start; }

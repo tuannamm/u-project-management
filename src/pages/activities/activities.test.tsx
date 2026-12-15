@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
@@ -130,24 +130,47 @@ describe('định dạng hoạt động', () => {
 });
 
 describe('ActivitiesPage', () => {
+  it('tìm người thực hiện trong danh sách theo email và lọc theo ID', async () => {
+    const { calls } = await renderPage(['activities:read'], { 'GET /activities?*': () => page([]) });
+    await click(screen.getByRole('combobox', { name: 'Người thực hiện' }));
+    await settle(() => userEvent.type(screen.getByRole('textbox'), 'anh@example.com'));
+    await waitFor(() => expect(calls.some(c => c.route.includes('search=anh%40example.com'))).toBe(true));
+    await click(await screen.findByRole('option', { name: /Trần Anh/ }));
+    expect(calls.some(c => c.route.includes('actorId=u1'))).toBe(true);
+  });
+
+  it('lọc đến cuối ngày đã chọn mà không bắt buộc ngày bắt đầu', async () => {
+    const { calls } = await renderPage(['activities:read'], { 'GET /activities?*': () => page([]) });
+    await click(screen.getByRole('button', { name: /Khoảng ngày/ }));
+    const day = screen.getByRole('button', { current: 'date' });
+    const iso = day.getAttribute('data-date');
+    await click(day);
+    await click(screen.getByRole('button', { name: 'Chỉ đến ngày này' }));
+    const requests = calls.filter(c => c.route.startsWith('GET /activities?'));
+    expect(requests).toHaveLength(2);
+    const query = new URLSearchParams(requests[1].route.split('?')[1]);
+    expect(query.has('from')).toBe(false);
+    expect(query.get('to')).toBe(new Date(`${iso}T23:59:59.999`).toISOString());
+  });
+
   it('thiếu activities:read và activities:read-all thì hiện trang từ chối và không gọi API', async () => {
-    const fake = await renderPage([], {});
+    const { calls } = await renderPage([], {});
     expect(screen.queryByRole('heading', { name: 'Hoạt động' })).not.toBeInTheDocument();
     expect(screen.getByText(/không có quyền/i)).toBeInTheDocument();
-    expect(fake.calls).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 
   it('cho phép truy cập với activities:read và chỉ tải hoạt động defined', async () => {
-    const fake = await renderPage(['activities:read'], {
+    const { calls } = await renderPage(['activities:read'], {
       'GET /activities?kind=defined&limit=20': () => page([entry()]),
     });
     expect(screen.getByRole('heading', { name: 'Hoạt động' })).toBeInTheDocument();
     expect(screen.getByText('Trần Anh')).toBeInTheDocument();
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
+    expect(calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
   });
 
   it('hiển thị tên người thực hiện và đi tới trang sau bằng con trỏ', async () => {
-    const fake = await renderPage(['activities:read-all'], {
+    const { calls } = await renderPage(['activities:read-all'], {
       'GET /activities?kind=defined&limit=20': () => page([entry()], 'next1'),
       'GET /activities?kind=defined&limit=20&cursor=next1': () => page([entry({ id: 'a2' })]),
     });
@@ -155,32 +178,32 @@ describe('ActivitiesPage', () => {
     expect(screen.getByRole('link', { name: 'Viết báo cáo' })).toHaveAttribute('href', '/tasks/t1');
     await click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(screen.getByText('Trang 2')).toBeInTheDocument();
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20&cursor=next1');
+    expect(calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20');
+    expect(calls.map((c) => c.route)).toContain('GET /activities?kind=defined&limit=20&cursor=next1');
   });
 
   it('tải thêm dự án cho bộ lọc theo con trỏ', async () => {
     const project = (id: string) => ({ id, key: id.toUpperCase(), name: `Dự án ${id}` });
-    const fake = await renderPage(['activities:read-all'], {
+    const { calls } = await renderPage(['activities:read-all'], {
       'GET /activities?*': () => page([]),
       'GET /projects?sort=name&order=asc&limit=100': () => page([project('p1')] as never, 'more'),
       'GET /projects?sort=name&order=asc&limit=100&cursor=more': () => page([project('p101')] as never),
     });
     await click(screen.getByRole('button', { name: 'Tải thêm dự án' }));
-    expect(fake.calls.map((c) => c.route)).toContain('GET /projects?sort=name&order=asc&limit=100&cursor=more');
+    expect(calls.map((c) => c.route)).toContain('GET /projects?sort=name&order=asc&limit=100&cursor=more');
     expect(screen.queryByRole('button', { name: 'Tải thêm dự án' })).not.toBeInTheDocument();
     await click(screen.getByRole('combobox', { name: 'Dự án' }));
     expect(screen.getByRole('option', { name: /Dự án p1$/ })).toBeInTheDocument();
     await click(screen.getByRole('option', { name: /Dự án p101/ }));
-    expect(fake.calls.map((c) => c.route)).toContain('GET /activities?projectId=p101&kind=defined&limit=20');
+    expect(calls.map((c) => c.route)).toContain('GET /activities?projectId=p101&kind=defined&limit=20');
   });
 
   it('lọc theo loại dự án và loại công việc', async () => {
-    const fake = await renderPage(['activities:read-all'], { 'GET /activities?*': () => page([]) });
+    const { calls } = await renderPage(['activities:read-all'], { 'GET /activities?*': () => page([]) });
     for (const [type, label] of [['project_type', 'Loại dự án'], ['task_type', 'Loại công việc']]) {
       await click(screen.getByRole('combobox', { name: 'Loại hoạt động' }));
       await click(screen.getByRole('option', { name: label }));
-      expect(fake.calls.map((c) => c.route)).toContain(`GET /activities?type=${type}&kind=defined&limit=20`);
+      expect(calls.map((c) => c.route)).toContain(`GET /activities?type=${type}&kind=defined&limit=20`);
     }
   });
 

@@ -56,5 +56,12 @@
   "nextAuto": "Lần tiếp theo: {{date}}",
   "noNextAuto": "Không có lịch đẩy lại tự động",
   "automatic": "Tự động",
-  "payloadNotReady": "Nội dung vẫn đang được lưu. Vui lòng thử lại sau ít phút."
+  "payloadNotReady": "Nội dung vẫn đang được lưu. Vui lòng thử lại sau ít phút.",
+  "summary": "Tóm tắt hàng đợi",
+  "filters": "Bộ lọc",
+  "dateRange": "Thời điểm chờ trong khoảng",
+  "fromTime": "Giờ bắt đầu",
+  "toTime": "Giờ kết thúc",
+  "invalidRange": "Thời điểm bắt đầu không được sau thời điểm kết thúc.",
+  "activeFilters": "{{count}} đang dùng"
 }

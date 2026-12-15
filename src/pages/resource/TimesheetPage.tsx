@@ -133,15 +133,15 @@ export function TimesheetPage() {
   const retry = (action: () => void) => <Button variant="secondary" size="sm" onClick={action}>{T.retry}</Button>;
   return (
     <div className="pm-page">
-      <div className="pm-page-head">
-        <div>
-          <h1>{T.title}</h1>
-          <p className="hint">{T.intro}</p>
+      <div className="pm-page-head pm-page-head--actions">
+        <h1>{T.title}</h1>
+        <p className="hint">{T.intro}</p>
+        <div className="pm-toolbar__actions">
+          <ExportButton align="end" type="my-time-entries" filters={{ from: week, to: addDays(week, 6) }} />
         </div>
       </div>
 
       <Card>
-        <ExportButton type="my-time-entries" filters={{ from: week, to: addDays(week, 6) }} />
         <CardBody className="ts-toolbar">
           <div className="ts-project">
             <Field label={T.project}>

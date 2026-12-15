@@ -118,3 +118,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.um-list-toolbar > .dtx-menu-root { margin-left: auto; }
+.um-list-toolbar .dtx-btn--icon { width: 40px; min-height: 40px; }
+@media (max-width: 700px) {
+  .um-list-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .um-list-toolbar > .dtx-menu-root { grid-area: 1 / 2; }
+  .um-list-toolbar :is(.pm-toolbar__select, .pm-toolbar__actions) { grid-column: 1 / -1; }
+  .um-list-toolbar .pm-toolbar__actions .dtx-btn { flex-grow: 1; }
+}

@@ -146,8 +146,7 @@ export function UsersPage() {
 
   return (
     <Card className="um-users">
-      <ExportButton type="users" permission="users:read" filters={{ search: search || undefined, enabled: status === 'all' ? undefined : status === 'enabled' }} />
-      <form className="pm-toolbar" role="search" onSubmit={submit}>
+      <form className="pm-toolbar um-list-toolbar" role="search" onSubmit={submit}>
         <div className="pm-toolbar__search">
           <IconSearch aria-hidden="true" />
           <Input
@@ -177,6 +176,7 @@ export function UsersPage() {
             </Button>
           )}
         </div>
+        <ExportButton align="end" type="users" permission="users:read" filters={{ search: search || undefined, enabled: status === 'all' ? undefined : status === 'enabled' }} />
       </form>
 
       {notice && (

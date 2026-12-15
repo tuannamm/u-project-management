@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from '../cx';
 import { Button } from './Button';
@@ -358,6 +358,7 @@ export function DateRangePicker({
   const id = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const positionerRef = useRef<HTMLDivElement>(null);
   const hint = error ?? description;
   const from = formatDate(range.from, format);
   const to = formatDate(range.to, format);
@@ -370,6 +371,36 @@ export function DateRangePicker({
     setOpen(o);
     setAnchor(null);
   };
+  const close = () => {
+    onOpenChange(false);
+    triggerRef.current?.focus();
+  };
+  // One-sided: the pending first click becomes only the start, or only the end, of the range.
+  const commitOne = (side: 'from' | 'to') => {
+    if (!anchor) return;
+    commit(side === 'from' ? { from: anchor, to: null } : { from: null, to: anchor });
+    close();
+  };
+  const summary =
+    range.from && range.to ? (from === to ? from : `${from} – ${to}`) : range.from ? t('rangeFrom', { date: from }) : range.to ? t('rangeTo', { date: to }) : '';
+
+  // Keep the popup inside the viewport: nudge it sideways when it would cross either edge.
+  useLayoutEffect(() => {
+    const el = positionerRef.current;
+    if (!open || !el) return undefined;
+    const fit = () => {
+      el.style.transform = '';
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const vw = document.documentElement.clientWidth;
+      const dx = r.right > vw - 8 ? vw - 8 - r.right : 0;
+      const shift = r.left + dx < 8 ? 8 - (r.left + dx) + dx : dx;
+      if (shift) el.style.transform = `translateX(${shift}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
   const pick = (iso: string) => {
     if (!anchor) return setAnchor(iso);
     commit(anchor <= iso ? { from: anchor, to: iso } : { from: iso, to: anchor });
@@ -411,30 +442,40 @@ export function DateRangePicker({
         onClick={() => !disabled && onOpenChange(!open)}
       >
         <IconCalendar className="dtx-range__icon" aria-hidden="true" />
-        <span id={`${id}v`} className="dtx-select-value dtx-num" data-placeholder={from ? undefined : ''}>
-          {!from || !to ? placeholder : from === to ? from : `${from} – ${to}`}
+        <span id={`${id}v`} className="dtx-select-value dtx-num" data-placeholder={summary ? undefined : ''}>
+          {summary || placeholder}
         </span>
         <IconChevronDown className="dtx-select-chev" aria-hidden="true" />
       </button>
       {open && (
-        <div className="dtx-select-positioner dtx-select-positioner--inline">
+        <div ref={positionerRef} className="dtx-select-positioner dtx-select-positioner--inline">
           <div className="dtx-select-popup dtx-date__popup" role="dialog" aria-label={t('selectRange')}>
             <Calendar
-              range={anchor ? { from: anchor, to: null } : range}
+              value={anchor ? undefined : !range.from !== !range.to ? (range.from ?? range.to) : undefined}
+              range={anchor ? { from: anchor, to: null } : range.from && range.to ? range : undefined}
               min={min}
               max={max}
               autoFocus
               onValueChange={pick}
             />
+            {anchor && (
+              <div className="dtx-cal__only">
+                <Button variant="ghost" size="sm" onClick={() => commitOne('from')}>
+                  {t('onlyFrom')}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => commitOne('to')}>
+                  {t('onlyTo')}
+                </Button>
+              </div>
+            )}
             <div className="dtx-cal__foot">
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={!range.from && !anchor}
+                disabled={!range.from && !range.to && !anchor}
                 onClick={() => {
                   commit(EMPTY);
-                  onOpenChange(false);
-                  triggerRef.current?.focus();
+                  close();
                 }}
               >
                 {t('clear')}

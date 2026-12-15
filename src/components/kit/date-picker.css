@@ -22,7 +22,7 @@
 .dtx-date__btn:hover:not(:disabled) { background: var(--dtx-hover); color: var(--dtx-fg); }
 .dtx-date__btn:disabled { opacity: .5; cursor: not-allowed; }
 .dtx-date__btn svg { width: 16px; height: 16px; }
-.dtx-date__popup { width: 296px; min-width: 0; max-height: none; padding: 8px; }
+.dtx-date__popup { width: min(296px, calc(100vw - 16px)); min-width: 0; max-height: none; padding: 8px; }
 .dtx-range__icon { width: 16px; height: 16px; flex: none; color: var(--dtx-fg-muted); }
 .dtx-select-trigger[aria-invalid="true"] { border-color: var(--dtx-tone-err); }
 .dtx-cal__hint { align-self: center; padding-right: 8px; font-size: var(--dtx-text-xs); color: var(--dtx-fg-muted); }
@@ -74,3 +74,5 @@
 }
 .dtx-cal__day:disabled { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
 .dtx-cal__foot { display: flex; justify-content: space-between; margin: 4px -8px -8px; padding: 4px; border-top: 1px solid var(--dtx-border); }
+.dtx-cal__only { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+.dtx-cal__foot { flex-wrap: wrap; gap: 4px; }

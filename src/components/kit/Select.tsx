@@ -35,6 +35,8 @@ export type SelectProps = {
   placeholder?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** When supplied, the caller filters items using the directory search. */
+  onSearchChange?: (query: string) => void;
   emptyText?: string;
   size?: 'sm' | 'md';
   disabled?: boolean;
@@ -81,6 +83,7 @@ export function Select({
   onValueChange,
   placeholder: placeholderProp,
   searchable = false,
+  onSearchChange,
   searchPlaceholder: searchPlaceholderProp,
   emptyText: emptyTextProp,
   size = 'md',
@@ -105,7 +108,7 @@ export function Select({
 
   const { groups, flat, byValue, hasRich } = useMemo(() => {
     const rawGroups: SelectGroup[] = isGroups(items) ? items : [{ label: '', items }];
-    const filteredGroups = query.trim()
+    const filteredGroups = !onSearchChange && query.trim()
       ? rawGroups
           .map((g) => ({ ...g, items: g.items.filter((o) => matches(o, query)) }))
           .filter((g) => g.items.length > 0)
@@ -118,13 +121,14 @@ export function Select({
       byValue: new Map(all.map((o) => [o.value, o])),
       hasRich: all.some((o) => o.description),
     };
-  }, [items, query]);
+  }, [items, query, onSearchChange]);
 
   const selectedOption = current !== undefined && current !== null ? byValue.get(current) : undefined;
 
   useEffect(() => {
     if (!open) {
       setQuery('');
+      onSearchChange?.('');
       return;
     }
     const idx = flat.findIndex((o) => o.value === current && !o.disabled);
@@ -256,6 +260,7 @@ export function Select({
                   aria-label={searchPlaceholder}
                   onChange={(e) => {
                     setQuery(e.target.value);
+                    onSearchChange?.(e.target.value);
                     setHighlightIndex(0);
                   }}
                 />

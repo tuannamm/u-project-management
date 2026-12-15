@@ -88,5 +88,9 @@
   "searchLabel": "Search {{label}}",
   "searchDirectory": "Search by name, username, or email…",
   "directoryError": "Could not load directory",
-  "noMatchingUsers": "No matching users"
+  "noMatchingUsers": "No matching users",
+  "rangeFrom": "From {{date}}",
+  "rangeTo": "Until {{date}}",
+  "onlyFrom": "Only from this date",
+  "onlyTo": "Only until this date"
 }

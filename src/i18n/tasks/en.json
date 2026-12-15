@@ -17,8 +17,6 @@
   "attachmentDeleteConfirm": "Delete attachment",
   "allStatuses": "All statuses",
   "allPriorities": "All priorities",
-  "newestKey": "Newest key",
-  "oldestKey": "Oldest key",
   "newest": "Newest first",
   "oldest": "Oldest first",
   "allAssignees": "All assignees",
@@ -37,7 +35,6 @@
   "filterStatus": "Filter by status",
   "filterPriority": "Filter by priority",
   "filterAssignee": "Filter by assignee",
-  "sortTasks": "Sort tasks",
   "search": "Search",
   "loadError": "Could not load tasks",
   "retry": "Try again",
@@ -154,5 +151,13 @@
   "kanbanLoading": "Loading tasks…",
   "kanbanEmpty": "No tasks in this column.",
   "kanbanLoadMore": "Load more",
-  "kanbanMoveError": "Could not move task. Please try again."
+  "kanbanMoveError": "Could not move task. Please try again.",
+  "openFullPage": "Open full page",
+  "taskDetailTitle": "Task details",
+  "kanbanLockReview": "Awaiting approval — status cannot be changed manually.",
+  "kanbanLockDone": "Completed tasks cannot be moved.",
+  "kanbanLockProject": "Project is locked — task status cannot be changed.",
+  "kanbanLockPermission": "You do not have permission to change this task's status.",
+  "kanbanLockPermissionOrProject": "You do not have permission to change this task's status, or the project is locked.",
+  "kanbanLockUnavailable": "Status change is currently unavailable."
 }

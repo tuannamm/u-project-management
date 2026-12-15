@@ -1,5 +1,5 @@
 /* ---------- field / input ---------- */
-.dtx-field { display: grid; gap: 6px; min-width: 0; }
+.dtx-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .dtx-field__label { font-size: var(--dtx-text-sm); font-weight: 500; color: var(--dtx-fg); }
 .dtx-field__desc { font-size: var(--dtx-text-xs); color: var(--dtx-fg-muted); }
 .dtx-field__error { font-size: var(--dtx-text-xs); color: var(--dtx-tone-err); }

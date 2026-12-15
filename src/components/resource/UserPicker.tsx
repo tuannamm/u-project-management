@@ -19,6 +19,7 @@ export function UserPicker({
   description,
   error,
   placeholder,
+  compact = false,
 }: {
   label: string;
   onChange: (user: DirectoryUser | null) => void;
@@ -27,6 +28,7 @@ export function UserPicker({
   description?: string;
   error?: string;
   placeholder?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation('shared');
   const { api } = usePermissions();
@@ -98,19 +100,24 @@ export function UserPicker({
       className="pm-user-picker"
     >
       <div className="pm-user-picker__controls">
-        <div className="pm-user-picker__search">
-          <IconSearch aria-hidden="true" />
-          <Input
-            id={searchId}
-            type="search"
-            aria-label={t('searchLabel', { label })}
-            placeholder={t('searchDirectory')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            autoComplete="off"
-          />
-        </div>
+        {!compact && (
+          <div className="pm-user-picker__search">
+            <IconSearch aria-hidden="true" />
+            <Input
+              id={searchId}
+              type="search"
+              aria-label={t('searchLabel', { label })}
+              placeholder={t('searchDirectory')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+        )}
         <Select
+          searchable={compact}
+          onSearchChange={compact ? setQuery : undefined}
+          searchPlaceholder={t('searchDirectory')}
           aria-label={label}
           items={options}
           value={selected?.userId ?? null}

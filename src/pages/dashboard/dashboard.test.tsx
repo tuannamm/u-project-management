@@ -725,4 +725,36 @@ describe('DashboardPage', () => {
     expect(within(archivedSection).queryByText('Chưa đủ điều kiện nộp')).not.toBeInTheDocument();
     expect(within(archivedSection).queryByText('Dự án chưa có công việc')).not.toBeInTheDocument();
   });
+
+  it('places dashboard-projects ExportButton in page header only on the projects tab', async () => {
+    const fake = await renderDashboard([], {
+      ...defaultHandlers([makeProjectCard()]),
+      'POST /exports': () => ({ exportId: 'dx-dash' }),
+    });
+
+    expect(screen.queryByRole('button', { name: /Export|Xuất file/ })).not.toBeInTheDocument();
+
+    await act(async () => {
+      userEvent.click(screen.getByRole('tab', { name: 'Dự án tôi quản lý' }));
+      await Promise.resolve();
+    });
+
+    const trigger = await screen.findByRole('button', { name: /Export|Xuất file/ });
+    expect(trigger.closest('.pm-page-head')).toContainElement(screen.getByRole('button', { name: 'Làm mới' }));
+    userEvent.click(trigger);
+    userEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fake.calls).toContainEqual({
+      route: 'POST /exports',
+      body: {
+        type: 'dashboard-projects',
+        params: {},
+        filters: {},
+        format: 'csv',
+        locale: i18n.language === 'en' ? 'en' : 'vi',
+      },
+    });
+  });
 });

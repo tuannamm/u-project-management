@@ -103,10 +103,14 @@ export function breadcrumbsForPath(pathname: string): CrumbDef[] {
   }
 
   if (root === 'notifications') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s23") }];
+  if (root === 'dead-letters') return [{ label: i18n.t('layout:s0'), to: '/dashboard' }, { label: i18n.t('dlq:title') }];
   if (root === 'activities') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s6") }];
 
-  if (root === 'project-types') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s8") }];
-  if (root === 'task-types') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s9") }];
+  if (root === 'settings') {
+    const crumbs: CrumbDef[] = [{ label: i18n.t('layout:settings'), to: second ? '/settings' : undefined }];
+    if (second === 'project-types' || second === 'task-types') crumbs.push({ label: i18n.t(second === 'project-types' ? 'layout:s8' : 'layout:s9') });
+    return crumbs;
+  }
 
   if (root === 'user-management') {
     if (!second) return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s7") }];

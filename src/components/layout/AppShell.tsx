@@ -25,6 +25,7 @@ import {
   IconX,
 } from '../kit/icons';
 import { MainNav } from '../resource/MainNav';
+import { TaskDetailDrawer } from '../../pages/resource/task/TaskDetailDrawer';
 import { BreadcrumbContext, breadcrumbsForPath, type CrumbDef } from './breadcrumbs';
 import './app-shell.css';
 
@@ -255,6 +256,7 @@ export function AppShell() {
           </>,
           document.body,
         )}
+      <TaskDetailDrawer />
     </div>
   );
 }

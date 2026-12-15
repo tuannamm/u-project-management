@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { notificationApi } from '../../api/notificationApi';
 import { errorMessage } from '../../api/errorMessage';
 import { Alert, Badge, Button, Card, CardBody, CursorPagination, EmptyState, IconBell, IconTrash, Select, SkeletonText, fullTime, isoTime, relativeTime } from '../../components/kit';
-import { notificationPath } from '../../components/notifications/NotificationBell';
+import { isTaskNotification, notificationPath } from '../../components/notifications/NotificationBell';
+import { TaskLink } from '../../components/resource/TaskLink';
 import {
   formatNotificationBody,
   formatNotificationTitle,
@@ -40,15 +41,17 @@ export function NotificationsPage() {
 
   return (
     <div className="pm-page">
-      <div className="pm-page-head">
+      <div className="pm-page-head pm-notifications__head">
         <div>
           <h1>{T.title}</h1>
           <p className="hint">{T.intro}</p>
         </div>
-        <Button variant="secondary" onClick={() => void mutate(service.markAllRead)}>{T.markAll}</Button>
+        <div className="pm-toolbar__actions pm-notifications__actions">
+          <Button variant="secondary" onClick={() => void mutate(service.markAllRead)}>{T.markAll}</Button>
+          <ExportButton align="end" type="notifications" filters={{ unread: filter === 'all' ? undefined : filter === 'unread' }} />
+        </div>
       </div>
       <Card>
-        <ExportButton type="notifications" filters={{ unread: filter === 'all' ? undefined : filter === 'unread' }} />
         <div className="pm-toolbar">
           <Select className="pm-toolbar__select" aria-label={T.filter} value={filter} onValueChange={(v) => { setFilter(v || 'all'); setCursors([]); }} items={T.filters} />
           <Button variant="ghost" onClick={() => setConfirming(true)}>{T.deleteAll}</Button>
@@ -61,17 +64,29 @@ export function NotificationsPage() {
             {data?.items.map((item) => {
               const templateLabel = notificationTemplateLabel(item.template);
               const title = formatNotificationTitle(item);
+              const body = (
+                <>
+                  <span className="dtx-notif__main">
+                    {templateLabel && <span><Badge size="sm" tone={notificationTemplateTone(item.template)}>{templateLabel}</Badge></span>}
+                    <span className="dtx-notif__item-title">{!item.readAt && <span className="dtx-sr">{T.unread}</span>}{title}</span>
+                    <span className="dtx-notif__desc">{formatNotificationBody(item)}</span>
+                    {isoTime(item.createdAt) && <time className="dtx-notif__time" dateTime={isoTime(item.createdAt)} title={fullTime(item.createdAt)}>{relativeTime(item.createdAt)}</time>}
+                  </span>
+                  {!item.readAt && <i className="dtx-notif__dot" aria-hidden="true" />}
+                </>
+              );
+              const markRead = () => { if (!item.readAt) void mutate(() => service.markRead(item.id)); };
               return (
                 <li className="pm-notification-row" key={item.id}>
-                  <Link className="dtx-notif__item" data-unread={item.readAt ? undefined : ''} to={notificationPath(item)} onClick={() => { if (!item.readAt) void mutate(() => service.markRead(item.id)); }}>
-                    <span className="dtx-notif__main">
-                      {templateLabel && <span><Badge size="sm" tone={notificationTemplateTone(item.template)}>{templateLabel}</Badge></span>}
-                      <span className="dtx-notif__item-title">{!item.readAt && <span className="dtx-sr">{T.unread}</span>}{title}</span>
-                      <span className="dtx-notif__desc">{formatNotificationBody(item)}</span>
-                      {isoTime(item.createdAt) && <time className="dtx-notif__time" dateTime={isoTime(item.createdAt)} title={fullTime(item.createdAt)}>{relativeTime(item.createdAt)}</time>}
-                    </span>
-                    {!item.readAt && <i className="dtx-notif__dot" aria-hidden="true" />}
-                  </Link>
+                  {isTaskNotification(item) && item.link ? (
+                    <TaskLink className="dtx-notif__item" data-unread={item.readAt ? undefined : ''} taskId={item.link.id} onClick={markRead}>
+                      {body}
+                    </TaskLink>
+                  ) : (
+                    <Link className="dtx-notif__item" data-unread={item.readAt ? undefined : ''} to={notificationPath(item)} onClick={markRead}>
+                      {body}
+                    </Link>
+                  )}
                   <Button variant="ghost" size="sm" icon aria-label={T.deleteOne(title)} onClick={() => void mutate(() => service.deleteOne(item.id))}><IconTrash aria-hidden="true" /></Button>
                 </li>
               );

@@ -12,7 +12,7 @@ import { Badge } from '../../components/kit/Badge';
 import { Button } from '../../components/kit/Button';
 import { Card } from '../../components/kit/Card';
 import { DataTable } from '../../components/kit/DataTable';
-import { DatePicker } from '../../components/kit/DatePicker';
+import { DateRangePicker } from '../../components/kit/DatePicker';
 import { EmptyState } from '../../components/kit/EmptyState';
 import { Field } from '../../components/kit/Field';
 import { CursorPagination } from '../../components/kit/Pagination';
@@ -20,6 +20,7 @@ import { Select, type SelectOption } from '../../components/kit/Select';
 import { IconActivity, IconRefresh } from '../../components/kit/icons';
 import { fullTime, isoTime, relativeTime, shortTime } from '../../components/kit/time';
 import { UserPicker } from '../../components/resource/UserPicker';
+import { TaskLink } from '../../components/resource/TaskLink';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
 import { usePermissions } from '../../permissions/PermissionsProvider';
@@ -78,7 +79,7 @@ export function ActivitiesPage() {
   }
 
   const clearButton = (
-    <Button variant="secondary" size="sm" onClick={clearFilters}>
+    <Button variant="secondary" onClick={clearFilters}>
       {i18n.t('activity:ui1')}
     </Button>
   );
@@ -106,7 +107,7 @@ export function ActivitiesPage() {
             <Avatar size="sm" shape="circle" name={actor} title="" />
             <span>
               <strong>{actor}</strong> {describeActivity(entry)}
-              {label && <> {link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
+              {label && <> {link && entry.target?.type === 'task' && entry.target.id ? <TaskLink taskId={entry.target.id}>{label}</TaskLink> : link ? <Link to={link}>{label}</Link> : <span>{label}</span>}{entry.type === 'user' && entry.action === 'password_reset' && i18n.t('activity:passwordResetSuffix')}</>}
             </span>
           </span>
         );
@@ -137,19 +138,19 @@ export function ActivitiesPage() {
 
   return (
     <div className="pm-page">
-      <div className="pm-page-head">
-        <div>
-          <h1>{i18n.t('activity:ui3')}</h1>
-          <p className="hint">{i18n.t('activity:ui6')}</p>
+      <div className="pm-page-head pm-page-head--actions">
+        <h1>{i18n.t('activity:ui3')}</h1>
+        <p className="hint">{i18n.t('activity:ui6')}</p>
+        <div className="pm-toolbar__actions">
+          <Button variant="secondary" onClick={reload} disabled={loading}>
+            <IconRefresh aria-hidden="true" />
+            {i18n.t('activity:ui7')}
+          </Button>
+          <ExportButton align="end" type="activities" filters={(({ limit, cursor, ...rest }) => rest)(buildActivityParams(filters))} />
         </div>
-        <Button variant="secondary" onClick={reload} disabled={loading}>
-          <IconRefresh aria-hidden="true" />
-          {i18n.t('activity:ui7')}
-        </Button>
       </div>
 
       <Card>
-        <ExportButton type="activities" filters={(({ limit, cursor, ...rest }) => rest)(buildActivityParams(filters))} />
         <div className="pm-activities__filters" role="search" aria-label={i18n.t('activity:ui8')}>
           <Field label={i18n.t('activity:ui9')}>
             <Select
@@ -185,24 +186,14 @@ export function ActivitiesPage() {
               )
             )}
           </div>
-          <Field label={i18n.t('activity:ui14')}>
-            <DatePicker
-              aria-label={i18n.t('activity:ui14')}
-              value={filters.from}
-              max={filters.to ?? undefined}
-              onValueChange={(from) => update({ from })}
-            />
-          </Field>
-          <Field label={i18n.t('activity:ui15')}>
-            <DatePicker
-              aria-label={i18n.t('activity:ui15')}
-              value={filters.to}
-              min={filters.from ?? undefined}
-              onValueChange={(to) => update({ to })}
-            />
-          </Field>
+          <DateRangePicker
+            label={i18n.t('activity:dateRange')}
+            value={{ from: filters.from, to: filters.to }}
+            onValueChange={update}
+          />
           <div className="pm-activities__actor">
             <UserPicker
+              compact
               key={pickerKey}
               label={i18n.t('activity:ui16')}
               placeholder={i18n.t('activity:ui17')}

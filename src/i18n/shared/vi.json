@@ -88,5 +88,9 @@
   "searchLabel": "Tìm {{label}}",
   "searchDirectory": "Tìm theo tên, tên đăng nhập, email…",
   "directoryError": "Không tải được danh bạ",
-  "noMatchingUsers": "Không có người dùng phù hợp"
+  "noMatchingUsers": "Không có người dùng phù hợp",
+  "rangeFrom": "Từ {{date}}",
+  "rangeTo": "Đến {{date}}",
+  "onlyFrom": "Chỉ từ ngày này",
+  "onlyTo": "Chỉ đến ngày này"
 }

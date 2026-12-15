@@ -8,6 +8,7 @@ import { SkeletonText } from '../../components/kit/Skeleton';
 import { IconRefresh } from '../../components/kit/icons';
 import { cx } from '../../components/cx';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { ExportButton } from '../../components/resource/ExportButton';
 import { useDashboardRealtime } from '../../realtime/dashboardRealtime';
 import { AdminTab } from './tabs/AdminTab';
 import { CompanyTab } from './tabs/CompanyTab';
@@ -138,21 +139,22 @@ export function DashboardPage() {
 
   return (
     <div className="pm-page">
-      <div className="pm-page-head">
-        <div>
-          <h1>{t('title')}</h1>
-          <p className="hint">{t('description')}</p>
+      <div className="pm-page-head pm-page-head--actions">
+        <h1>{t('title')}</h1>
+        <p className="hint">{t('description')}</p>
+        <div className="pm-toolbar__actions">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setRefreshNonce((n) => n + 1);
+              setProbeRefreshNonce((n) => n + 1);
+            }}
+          >
+            <IconRefresh aria-hidden="true" />
+            {t('refresh')}
+          </Button>
+          {activeTab === 'projects' && <ExportButton align="end" type="dashboard-projects" />}
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setRefreshNonce((n) => n + 1);
-            setProbeRefreshNonce((n) => n + 1);
-          }}
-        >
-          <IconRefresh aria-hidden="true" />
-          {t('refresh')}
-        </Button>
       </div>
 
       <div

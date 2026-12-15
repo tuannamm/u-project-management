@@ -26,6 +26,7 @@
 .pm-week .pm-tab-head, .pm-week .hint { margin: 0; }
 .pm-week .pm-tab-head { justify-content: flex-start; }
 .pm-week-nav { margin-left: auto; }
+.pm-week-nav .dtx-btn--icon { width: 40px; min-height: 40px; }
 .pm-week-nav, .pm-week-submit, .pm-week-member {
   display: flex;
   gap: 10px;

@@ -19,6 +19,7 @@ import { useLoad } from '../../../hooks/useLoad';
 import { useUserNames } from '../../../hooks/useUserNames';
 import { typeLabel } from '../../activities/activityQuery';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
+import { TaskLink } from '../../../components/resource/TaskLink';
 import { useProject } from '../projectContext';
 import {
   activityTypeOptions,
@@ -85,11 +86,13 @@ export function ProjectActivitiesTab() {
     <div>
       <div className="pm-tab-head pm-activity-head">
         <h2>{i18n.t('activity:ui3')}</h2>
-        <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
-          <IconRefresh aria-hidden="true" />
-          {i18n.t('activity:ui7')}
-        </Button>
-        <ExportButton type="project-activities" params={{ projectId: project.id }} filters={{ type: typeFilter || undefined, actorId: actorId || undefined }} />
+        <div className="pm-tab-head__actions">
+          <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
+            <IconRefresh aria-hidden="true" />
+            {i18n.t('activity:ui7')}
+          </Button>
+          <ExportButton size="sm" align="end" type="project-activities" params={{ projectId: project.id }} filters={{ type: typeFilter || undefined, actorId: actorId || undefined }} />
+        </div>
       </div>
 
       <div className="pm-toolbar pm-tab-toolbar">
@@ -188,7 +191,13 @@ export function ProjectActivitiesTab() {
                       {targetLabel && (
                         <>
                           {' '}
-                          {targetLink ? <Link to={targetLink}>{targetLabel}</Link> : <span>{targetLabel}</span>}
+                          {targetLink && entry.target?.type === 'task' && entry.target.id ? (
+                            <TaskLink taskId={entry.target.id}>{targetLabel}</TaskLink>
+                          ) : targetLink ? (
+                            <Link to={targetLink}>{targetLabel}</Link>
+                          ) : (
+                            <span>{targetLabel}</span>
+                          )}
                         </>
                       )}
                     </p>

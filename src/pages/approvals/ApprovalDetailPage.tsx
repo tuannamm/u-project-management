@@ -10,6 +10,8 @@ import { resourceApi, type ProjectStatus } from '../../api/resourceApi';
 import { timesheetApi } from '../../api/timesheetApi';
 import { Alert, Button, Card, CardBody, Field, SkeletonText, Textarea } from '../../components/kit';
 import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
+import { TaskLink } from '../../components/resource/TaskLink';
+import { useTaskMutationRefresh } from '../../components/resource/taskDrawerState';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
 import { usePermissions } from '../../permissions/PermissionsProvider';
@@ -91,7 +93,15 @@ function ApprovalSummary({ request, subject, nameOf, canReview }: { request: App
       </div>
     )}
     {reviewPath && <p><Link to={reviewPath}>{i18n.t('approvals:text39')}</Link></p>}
-    {path && <p><Link to={path}>{i18n.t('approvals:text40')} {request.subject.type === 'task' ? i18n.t('approvals:text41') : request.subject.type === 'project' ? i18n.t('approvals:text42') : i18n.t('approvals:text43')}</Link></p>}
+    {path && (
+      <p>
+        {request.subject.type === 'task' ? (
+          <TaskLink taskId={request.subject.id}>{i18n.t('approvals:text40')} {i18n.t('approvals:text41')}</TaskLink>
+        ) : (
+          <Link to={path}>{i18n.t('approvals:text40')} {request.subject.type === 'project' ? i18n.t('approvals:text42') : i18n.t('approvals:text43')}</Link>
+        )}
+      </p>
+    )}
     <p>{i18n.t('approvals:text44')} {requester}</p>
     <p>{i18n.t('approvals:text45')} {({ pending: i18n.t('approvals:text13'), approved: i18n.t('approvals:text14'), rejected: i18n.t('approvals:text15') })[request.status]}</p>
   </>;
@@ -184,6 +194,12 @@ export function ApprovalDetailPage() {
   // Dự án được chuyển trạng thái bất đồng bộ sau quyết định: tải lại vài lần tới khi hết "Chờ duyệt".
   const settleAttempts = useRef(0);
   const reloadSubject = subject.reload;
+  useTaskMutationRefresh((mutatedId) => {
+    if (data?.subject.type === 'task' && data.subject.id === mutatedId) {
+      reload();
+      reloadSubject();
+    }
+  });
   useEffect(() => {
     const settling =
       data && data.status !== 'pending' && subject.data?.type === 'project' && subject.data.status === 'submitted';

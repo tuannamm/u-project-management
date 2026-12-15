@@ -1,0 +1,52 @@
+.dtx-drawer.pm-task-drawer {
+  width: min(720px, 100vw);
+}
+
+.pm-task-panel--drawer {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pm-task-panel--drawer .pm-task-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pm-task-drawer__full-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dtx-link);
+  font-size: var(--dtx-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.pm-task-drawer__full-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Hộp thoại xác nhận/chỉnh sửa mở từ trong drawer phải nằm trên drawer nhưng dưới Select (65) và Toast (70). */
+.dtx-drawer-viewport ~ .dtx-backdrop {
+  z-index: 62;
+}
+
+.dtx-drawer-viewport ~ .dtx-dialog {
+  z-index: 63;
+}
+
+@media (max-width: 720px) {
+  .dtx-drawer.pm-task-drawer {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .dtx-drawer.pm-task-drawer .dtx-drawer__head {
+    padding: 12px 12px 12px 16px;
+  }
+
+  .dtx-drawer.pm-task-drawer .dtx-drawer__body {
+    padding: 16px;
+  }
+}

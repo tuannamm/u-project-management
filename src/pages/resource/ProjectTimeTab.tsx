@@ -72,7 +72,7 @@ export function ProjectTimeTab() {
             <Button variant="ghost" onClick={() => setWeek(weekStartOf(currentDay))}>{t('thisWeek')}</Button>
           )}
         </div>
-        <ExportButton type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: days[6] }} />
+        <ExportButton align="end" type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: days[6] }} />
       </div>
       {loading && <p role="status">{t('reviewText14')}</p>}
       {error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}

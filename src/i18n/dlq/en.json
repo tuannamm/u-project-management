@@ -56,5 +56,12 @@
   "nextAuto": "Next: {{date}}",
   "noNextAuto": "No automatic retry scheduled",
   "automatic": "Automatic",
-  "payloadNotReady": "The payload is still being stored. Please retry shortly."
+  "payloadNotReady": "The payload is still being stored. Please retry shortly.",
+  "summary": "Queue summary",
+  "filters": "Filters",
+  "dateRange": "Parked between",
+  "fromTime": "From time",
+  "toTime": "To time",
+  "invalidRange": "The start must not be after the end.",
+  "activeFilters": "{{count}} active"
 }

@@ -609,7 +609,7 @@ describe('TaskDetailPage', () => {
     const pendingApproval: ApprovalRequest = {
       id: 'apr-1',
       subject: { type: 'task', id: 't1', label: 'DXPM-12' },
-      scope: { projectId: 'p1', label: 'Cổng quản lý dự án' },
+      scope: { type: 'project', id: 'p1', label: 'Cổng quản lý dự án' },
       requestedBy: { type: 'user', id: 'dev1' },
       sourceEventId: 'ev1',
       source: 'w-resource-management',

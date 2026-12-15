@@ -9,10 +9,8 @@ import { useUserNames } from '../../hooks/useUserNames';
 import { formatDay } from '../../i18n/format';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { TimesheetReviewListPage } from '../resource/TimesheetReviewPages';
-import { ApprovalDetailPanel } from './ApprovalDetailPanel';
+import { APPROVAL_STATUS_TONE, ApprovalDetailPanel } from './ApprovalDetailPanel';
 import './approvals.css';
-
-const tones = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 export function ApprovalsPage() {
   const { t } = useTranslation('approvals');
@@ -30,8 +28,14 @@ export function ApprovalsPage() {
   ];
   const scope = scopes.find(item => item.value === params.get('scope'))?.value || 'inbox';
   const value = params.get('status');
-  const status = value === 'pending' || value === 'approved' || value === 'rejected' ? value : undefined;
-  const labels = { pending: t('text13'), approved: t('text14'), rejected: t('text15') };
+  const status = value === 'pending' || value === 'approved' || value === 'rejected' || value === 'changes_requested' || value === 'withdrawn' ? value : undefined;
+  const labels: Record<ApprovalStatus, string> = {
+    pending: t('text13'),
+    approved: t('text14'),
+    rejected: t('text15'),
+    changes_requested: t('changesRequested'),
+    withdrawn: t('withdrawn'),
+  };
   const tabs = [
     { to: '/approvals?type=task', label: t('text10') },
     { to: '/approvals?type=timesheet', label: t('text9') },
@@ -109,7 +113,7 @@ function Requests({ type, scope, status, labels, selected, select, onLoaded }: {
     }}>
       {items.map(item => <Link key={item.id} className={`pm-approval-row${selected === item.id ? ' is-selected' : ''}`}
         to={{ pathname: `/approvals/${encodeURIComponent(item.id)}`, search: params.toString() }} aria-current={selected === item.id ? 'true' : undefined}>
-        <span className="pm-approval-row-top"><strong>{item.subject.label}</strong><StatusBadge dot tone={tones[item.status]}>{labels[item.status]}</StatusBadge></span>
+        <span className="pm-approval-row-top"><strong>{item.subject.label}</strong><StatusBadge dot tone={APPROVAL_STATUS_TONE[item.status]}>{labels[item.status]}</StatusBadge></span>
         <span className="pm-approval-row-meta">{item.scope?.label || '—'} · {item.requestedBy.type === 'system' ? t('text31') : nameOf(item.requestedBy.id)} · <time dateTime={item.createdAt}>{formatDay(item.createdAt)}</time></span>
       </Link>)}
     </div>

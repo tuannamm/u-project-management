@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type Project, type Task } from '../../api/resourceApi';
 import { timesheetApi, type Entry } from '../../api/timesheetApi';
 import { Alert, Button, Card, CardBody, EmptyState, Field, IconCheckSquare, IconChevronLeft, IconChevronRight, IconClock, IconFolderKanban, Input, Select, SkeletonText } from '../../components/kit';
+import { ConfirmButton } from '../../components/resource/ConfirmButton';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
@@ -16,6 +17,7 @@ import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useMeId } from '../../hooks/useMe';
 import { addDays, formatDate, formatMinutes, today, weekDays, weekStartOf, weekdayLabel } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { usePendingApproval } from '../approvals/useWithdrawApproval';
 import { memberCanEdit, totalFor, validHours } from './timesheet/logic';
 import { usePickerPages } from './timesheet/usePickerPages';
 import './project/resource-pages.css';
@@ -125,6 +127,7 @@ export function TimesheetPage() {
     finally { saving.current = false; setBusy(false); }
   }
   const shown = !error && data && data.key === `${projectId}|${week}` ? data.sheet : null;
+  const pendingApproval = usePendingApproval(api, shown?.currentApprovalRequestId, shown?.status === 'submitted');
   const days = weekDays(week);
   const thisWeek = weekStartOf(today());
   const choices = projects.items.filter(p => p.status !== 'archived').map(p => ({ value: p.id, label: `${p.key} · ${p.name}${p.status !== 'active' ? ` (${PROJECT_STATUS_LABEL[p.status]})` : ''}` }));
@@ -184,6 +187,26 @@ export function TimesheetPage() {
             <TimesheetStatusBadge status={shown.status} />
             <span>{T.weekTotal}: <strong>{formatMinutes(totalFor(entries))}</strong></span>
             {shown.currentApprovalRequestId && <LinkButton to={`/approvals/${shown.currentApprovalRequestId}`} variant="ghost" size="sm">{T.approvalLink}</LinkButton>}
+            {shown.status === 'submitted' && pendingApproval.canWithdraw && (
+              <ConfirmButton
+                variant="secondary"
+                disabled={busy}
+                confirmLabel={t('approvals:withdrawConfirm')}
+                onConfirm={async () => {
+                  setBusy(true); setActionError('');
+                  try {
+                    await pendingApproval.withdraw();
+                    reload();
+                  } catch (failure) {
+                    setActionError(errorMessage(failure));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t('approvals:withdraw')}
+              </ConfirmButton>
+            )}
           </div>
           {selectedProject && projectLocked && <ProjectLockBanner status={selectedProject.status} context="timesheet" reviewRound={selectedProject.reviewRound} />}
           {shown.reviewNote && <Alert tone="warn" title={`${T.rejected}${shown.reviewNote}`} />}

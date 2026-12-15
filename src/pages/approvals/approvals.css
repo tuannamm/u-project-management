@@ -58,7 +58,10 @@
 .pm-approval-history li { position: relative; padding-bottom: 16px; }
 .pm-approval-history li::before { content: ''; position: absolute; left: -25px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dtx-primary); }
 .pm-approval-history li span { display: block; margin-top: 4px; color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); }
+.pm-approval-step-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pm-approval-step-decision { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--dtx-border); }
 .pm-approval-decision { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--dtx-border); background: var(--dtx-surface); }
+.pm-approval-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pm-approval-decision p { margin-bottom: 0; }
 @media (min-width: 1024px) {
   .pm-approvals-split { min-height: 480px; }

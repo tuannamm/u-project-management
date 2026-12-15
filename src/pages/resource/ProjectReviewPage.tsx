@@ -27,6 +27,7 @@ import { CursorPagination } from '../../components/kit/Pagination';
 import { Select, type SelectOption } from '../../components/kit/Select';
 import { Skeleton, SkeletonText } from '../../components/kit/Skeleton';
 import { projectBreadcrumbs, useBreadcrumbs } from '../../components/layout/breadcrumbs';
+import { ConfirmButton } from '../../components/resource/ConfirmButton';
 import { PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
@@ -38,6 +39,7 @@ import { useMeId } from '../../hooks/useMe';
 import { useUserNames } from '../../hooks/useUserNames';
 import { addDays, formatDate, formatMinutes, today } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { usePendingApproval } from '../approvals/useWithdrawApproval';
 import { formatHoursValue } from './project/budgetMath';
 import {
   applyReviewEntryMutation,
@@ -84,6 +86,7 @@ export function ProjectReviewPage() {
   const [deleting, setDeleting] = useState<ProjectReviewEntry | null>(null);
   const [overlay, setOverlay] = useState<{ base: ProjectReviewResponse; review: ProjectReviewResponse } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
   // Nút đã mở hộp thoại xóa biến mất sau khi xóa: trả focus cho dòng kế tiếp, hết dòng thì cho tiêu đề danh sách.
   // Không đặt tabindex lên caption/bảng (axe: aria-required-children).
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -120,6 +123,11 @@ export function ProjectReviewPage() {
   const { data, error, loading, reload } = useLoad(load);
   const tasks = usePickerPages<Task>(api, projectId ? `/projects/${encodeURIComponent(projectId)}/tasks` : null);
   const review = overlay && overlay.base === data?.review ? overlay.review : (data?.review ?? null);
+  const pendingApproval = usePendingApproval(
+    api,
+    review?.project.currentApprovalRequestId ?? null,
+    review?.project.status === 'submitted',
+  );
 
   const dynamicCrumbs = useMemo(
     () => (review?.project ? projectBreadcrumbs(review.project, 'review') : null),
@@ -490,9 +498,32 @@ export function ProjectReviewPage() {
             </Button>
           )}
           {awaitingDecision && (
-            <LinkButton to={approvalPath} variant="secondary" size="sm">
-              {approvalRequestId ? t('reviewText41') : t('reviewText42')}
-            </LinkButton>
+            <>
+              <LinkButton to={approvalPath} variant="secondary" size="sm">
+                {approvalRequestId ? t('reviewText41') : t('reviewText42')}
+              </LinkButton>
+              {pendingApproval.canWithdraw && (
+                <ConfirmButton
+                  variant="secondary"
+                  disabled={withdrawing}
+                  confirmLabel={t('approvals:withdrawConfirm')}
+                  onConfirm={async () => {
+                    setWithdrawing(true);
+                    try {
+                      await pendingApproval.withdraw();
+                      setNotice(t('approvals:withdrawn'));
+                      reload();
+                    } catch (failure) {
+                      setNotice(errorMessage(failure));
+                    } finally {
+                      setWithdrawing(false);
+                    }
+                  }}
+                >
+                  {t('approvals:withdraw')}
+                </ConfirmButton>
+              )}
+            </>
           )}
         </div>
       </div>

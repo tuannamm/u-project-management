@@ -22,6 +22,7 @@ import { Menu, type MenuEntry } from '../../../components/kit/Menu';
 import { Dialog } from '../../../components/kit/Overlays';
 import { Select, type SelectOption } from '../../../components/kit/Select';
 import { Skeleton, SkeletonText } from '../../../components/kit/Skeleton';
+import { ConfirmButton } from '../../../components/resource/ConfirmButton';
 import { LinkButton } from '../../../components/resource/LinkButton';
 import { PRIORITIES, PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUS_LABEL } from '../../../components/resource/labels';
 import { ProjectLockBanner } from '../../../components/resource/ProjectLockBanner';
@@ -36,6 +37,7 @@ import { useUserNames } from '../../../hooks/useUserNames';
 import { canManageProject } from '../../../lib/projectPolicy';
 import { formatMinutes } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
+import { formatStepApprovers } from '../../approvals/ApprovalDetailPanel';
 import { isTaskOverdue } from './attachmentFormat';
 import { validateTaskForm } from './taskValidation';
 import {
@@ -139,7 +141,7 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
     }
 
     let active = true;
-    const params = { subjectType: 'task', projectId: currentTask.projectId, limit: 50 };
+    const params = { subjectType: 'task', subjectId: currentTask.id, limit: 50 };
     const fetchCandidates = can('approvals:read-all')
       ? approvals.listAll(params).then((page) => page.items)
       : Promise.all([
@@ -364,6 +366,12 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
     }
   }
 
+  const approvalStep = approval?.steps?.length
+    ? (approval.steps[approval.currentStepIndex ?? 0] ?? approval.steps[0])
+    : undefined;
+  const approvalApproversText = approvalStep
+    ? formatStepApprovers(approvalStep.approverIds, approvalStep.approverPermission, nameOf)
+    : (approval?.approvers?.length ? approval.approvers.map((id) => nameOf(id)).join(', ') : '');
   const reviewerId = task.reviewedBy ?? approval?.decision?.by;
   const reviewedAt = task.reviewedAt ?? approval?.decision?.at;
   const reviewNote = task.reviewNote ?? approval?.decision?.note;
@@ -653,6 +661,16 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
                   {t('goToApprovals')}
                 </LinkButton>
               )}
+              {approval?.status === 'pending' && approval?.canWithdraw && (
+                <ConfirmButton
+                  variant="secondary"
+                  disabled={busyAction}
+                  confirmLabel={t('approvals:withdrawConfirm')}
+                  onConfirm={() => void run(() => approvals.withdraw(approval.id), t('approvals:withdrawn'))}
+                >
+                  {t('approvals:withdraw')}
+                </ConfirmButton>
+              )}
               <Button variant="ghost" size="sm" onClick={reload}>
                 {t('checkAgain')}
               </Button>
@@ -660,9 +678,9 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
           }
         >
           <div>{t('pendingExplanation')}</div>
-          {approval?.approvers?.length ? (
+          {approvalApproversText && approvalApproversText !== '—' ? (
             <div className="pm-review-meta">
-              <span>{t('reviewer', { name: approval.approvers.map((id) => nameOf(id)).join(', ') })}</span>
+              <span>{t('reviewer', { name: approvalApproversText })}</span>
             </div>
           ) : null}
         </Alert>
@@ -690,8 +708,14 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
 
       {task.status === 'in_progress' && (reviewerId || reviewedAt || reviewNote) && (
         <Alert
-          tone="err"
-          title={t('reviewRejected')}
+          tone={approval?.status === 'withdrawn' || approval?.status === 'changes_requested' ? 'warn' : 'err'}
+          title={
+            approval?.status === 'changes_requested'
+              ? t('approvals:changesRequested')
+              : approval?.status === 'withdrawn'
+                ? t('approvals:withdrawn')
+                : t('reviewRejected')
+          }
           action={
             approval ? (
               <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">

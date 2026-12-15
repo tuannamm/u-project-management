@@ -28,6 +28,7 @@ import { STALE_TYPE_CODES, TypeSelect } from '../../components/resource/TypeSele
 import { UserPicker } from '../../components/resource/UserPicker';
 import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
+import { usePendingApproval } from '../approvals/useWithdrawApproval';
 import { useLoad } from '../../hooks/useLoad';
 import { useMeId } from '../../hooks/useMe';
 import { useUserNames } from '../../hooks/useUserNames';
@@ -80,6 +81,12 @@ export function ProjectDetailPage() {
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const earlySubmitted = project.data?.status === 'submitted';
+  const earlyApprovalId =
+    earlySubmitted && project.data && canViewProjectApproval(can, project.data, meId)
+      ? project.data.currentApprovalRequestId
+      : null;
+  const pendingApproval = usePendingApproval(api, earlyApprovalId, earlySubmitted);
 
   const activeTab = useMemo(() => {
     const segments = pathname.split('/').filter(Boolean);
@@ -327,9 +334,20 @@ export function ProjectDetailPage() {
           statusBeforeArchive={current.statusBeforeArchive}
           action={
             approvalRequestId ? (
-              <LinkButton to={`/approvals/${encodeURIComponent(approvalRequestId)}`} variant="ghost" size="sm">
-                {t('viewApproval')}
-              </LinkButton>
+              <span className="pm-alert-inline-actions">
+                <LinkButton to={`/approvals/${encodeURIComponent(approvalRequestId)}`} variant="ghost" size="sm">
+                  {t('viewApproval')}
+                </LinkButton>
+                {pendingApproval.canWithdraw && (
+                  <ConfirmButton
+                    variant="secondary"
+                    confirmLabel={t('approvals:withdrawConfirm')}
+                    onConfirm={() => void runAction(() => pendingApproval.withdraw(), t('approvals:withdrawn'))}
+                  >
+                    {t('approvals:withdraw')}
+                  </ConfirmButton>
+                )}
+              </span>
             ) : undefined
           }
         >

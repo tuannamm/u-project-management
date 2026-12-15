@@ -9,12 +9,14 @@ import { Avatar } from '../../components/kit/Avatar';
 import { IconChevronLeft, IconChevronRight } from '../../components/kit/icons';
 import { Button } from '../../components/kit/Button';
 import { Dialog } from '../../components/kit/Overlays';
+import { ConfirmButton } from '../../components/resource/ConfirmButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { TimesheetStatusBadge } from '../../components/resource/TimesheetParts';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
 import { addDays, formatDate, formatMinutes, today, weekDays, weekStartOf, weekdayLabel } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
+import { usePendingApproval } from '../approvals/useWithdrawApproval';
 import { totalFor } from './timesheet/logic';
 import { useProject } from './projectContext';
 import './timesheet/timesheet.css';
@@ -40,6 +42,7 @@ export function ProjectTimeTab() {
   const submitting = useRef(false);
   const load = useCallback(() => sheets.week(project.id, week), [sheets, project.id, week]);
   const { data, error, loading, reload } = useLoad(load);
+  const pendingApproval = usePendingApproval(api, data?.currentApprovalRequestId, data?.status === 'submitted');
   const entries = (data?.entries ?? []).filter(e => !e.deletedAt);
   const userIds = Array.from(new Set([...members.map(m => m.userId), ...entries.map(e => e.userId)]));
   const nameOf = useUserNames(userIds);
@@ -100,6 +103,26 @@ export function ProjectTimeTab() {
       {actionError && <p role="alert">{actionError}</p>}
       {!loading && !error && data && <>
         {data.currentApprovalRequestId && <Link to={`/approvals/${data.currentApprovalRequestId}`}>{t('reviewText23')}</Link>}
+        {data.status === 'submitted' && pendingApproval.canWithdraw && (
+          <ConfirmButton
+            variant="secondary"
+            disabled={busy}
+            confirmLabel={t('approvals:withdrawConfirm')}
+            onConfirm={async () => {
+              setBusy(true); setActionError('');
+              try {
+                await pendingApproval.withdraw();
+                reload();
+              } catch (failure) {
+                setActionError(errorMessage(failure));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t('approvals:withdraw')}
+          </ConfirmButton>
+        )}
         {data.reviewNote && <p className="notice">{t('reviewText25')} {data.reviewNote}</p>}
         {project.status !== 'active' && <ProjectLockBanner status={project.status} context="timesheet" reviewRound={project.reviewRound} />}
         {userIds.length ? (

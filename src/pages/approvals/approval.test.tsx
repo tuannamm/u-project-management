@@ -1,8 +1,13 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
+import { approvalApi } from '../../api/approvalApi';
+import i18n from '../../i18n';
 import { fakeApi, renderWithAccess } from '../../testUtils';
+import { ProjectDetailPage } from '../resource/ProjectDetailPage';
+import { TimesheetPage } from '../resource/TimesheetPage';
+import { TaskDetailPanel } from '../resource/task/TaskDetailPanel';
 import { ApprovalDetailPage, decisionError } from './ApprovalDetailPage';
 import { ApprovalsPage } from './ApprovalsPage';
 
@@ -289,4 +294,222 @@ it('keeps an off-page request selected and displays its updated status after app
   expect(await screen.findByText('Đã duyệt')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Review task' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Other request' })).not.toBeInTheDocument();
+});
+
+it('calls v2 approvalApi endpoints requestChanges and withdraw', async () => {
+  const fake = fakeApi({
+    'POST /approvals/a1/request-changes': () => ({ id: 'a1', status: 'changes_requested' }),
+    'POST /approvals/a1/withdraw': () => ({ id: 'a1', status: 'withdrawn' }),
+  });
+  const api = approvalApi(fake.api);
+  await api.requestChanges('a1', '  Need more details  ');
+  await api.withdraw('a1');
+  expect(fake.calls).toEqual([
+    { route: 'POST /approvals/a1/request-changes', body: { note: 'Need more details' } },
+    { route: 'POST /approvals/a1/withdraw', body: {} },
+  ]);
+});
+
+it('renders step timeline with quorum, due date, decisions, and permission/orPermission approvers', async () => {
+  const v2Request = {
+    ...request,
+    steps: [
+      {
+        key: 'manager_review',
+        index: 0,
+        status: 'pending',
+        approverIds: ['u1'],
+        approverPermission: 'approvals:decide',
+        quorum: { type: 'count', n: 2 },
+        approvedCount: 1,
+        requiredCount: 2,
+        dueAt: '2026-02-15T10:30:00Z',
+        decisions: [
+          { by: 'u1', decision: 'approved', at: '2026-02-01T08:00:00Z', note: 'Looks good' },
+        ],
+      },
+      {
+        key: 'director_signoff',
+        index: 1,
+        status: 'pending',
+        approverIds: [],
+        approverPermission: 'approvals:decide',
+        quorum: { type: 'any' },
+        approvedCount: 0,
+        requiredCount: 1,
+        decisions: [],
+      },
+    ],
+    currentStepIndex: 0,
+  };
+  const fake = fakeApi({
+    'GET /approvals/a': () => v2Request,
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+    'GET /directory/users?*': () => ({ items: [{ userId: 'u', displayName: 'Trần Văn A' }, { userId: 'u1', displayName: 'Nguyễn An' }] }),
+  });
+  const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a' });
+  render(element);
+  expect(await screen.findByText('Bước 1: manager_review')).toBeInTheDocument();
+  expect((await screen.findAllByText(/Nguyễn An hoặc bất kỳ ai có quyền phê duyệt/)).length).toBeGreaterThan(0);
+  expect(screen.getByText('1/2 đã duyệt')).toBeInTheDocument();
+  expect(screen.getByText(/Hạn: 15\/02\/2026/)).toBeInTheDocument();
+  expect(screen.getByText(/Looks good/)).toBeInTheDocument();
+  expect(screen.getByText('Bước 2: director_signoff')).toBeInTheDocument();
+  expect(screen.getByText(/Bất kỳ ai có quyền phê duyệt/)).toBeInTheDocument();
+  await act(async () => { await i18n.changeLanguage('en'); });
+  expect(screen.getByText('Step 1: manager_review')).toBeInTheDocument();
+  expect(screen.getAllByText(/Nguyễn An or anyone with approval permission/).length).toBeGreaterThan(0);
+  expect(screen.getByText('1/2 approved')).toBeInTheDocument();
+  expect(screen.getByText(/Anyone with approval permission/)).toBeInTheDocument();
+  await act(async () => { await i18n.changeLanguage('vi'); });
+});
+
+it('controls action visibility via canDecide, canRequestChanges, and canWithdraw flags', async () => {
+  const fake1 = fakeApi({
+    'GET /approvals/a': () => ({ ...request, canDecide: true, canRequestChanges: true, canWithdraw: false }),
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+  });
+  const { unmount: unmount1 } = render(renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake1.api, path: '/approvals/a' }).element);
+  await screen.findByRole('button', { name: 'Duyệt' });
+  expect(screen.getByRole('button', { name: 'Yêu cầu chỉnh sửa' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Từ chối' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Rút lại' })).not.toBeInTheDocument();
+  unmount1();
+
+  const fake2 = fakeApi({
+    'GET /approvals/a': () => ({ ...request, canDecide: false, canRequestChanges: false, canWithdraw: true }),
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+  });
+  render(renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake2.api, path: '/approvals/a' }).element);
+  expect(await screen.findByRole('button', { name: 'Rút lại' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Yêu cầu chỉnh sửa' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Từ chối' })).not.toBeInTheDocument();
+});
+
+it('validates note requirement and 1000-char limit and executes request_changes and withdraw', async () => {
+  let status = 'pending';
+  const fake = fakeApi({
+    'GET /approvals/a': () => ({ ...request, status, canDecide: true, canRequestChanges: true, canWithdraw: true }),
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+    'POST /approvals/a/request-changes': () => { status = 'changes_requested'; return { ...request, status }; },
+    'POST /approvals/a/withdraw': () => { status = 'withdrawn'; return { ...request, status }; },
+  });
+  const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: ['approvals:decide'], api: fake.api, path: '/approvals/a' });
+  const { unmount: unmountFirst } = render(element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Yêu cầu chỉnh sửa' }));
+  expect(screen.getByText('Vui lòng nhập lý do.')).toBeInTheDocument();
+
+  const textarea = screen.getByRole('textbox');
+  fireEvent.change(textarea, { target: { value: 'a'.repeat(1001) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+  expect(screen.getByText('Ghi chú tối đa 1.000 ký tự.')).toBeInTheDocument();
+  expect(fake.calls.some(c => c.route.startsWith('POST'))).toBe(false);
+
+  fireEvent.change(textarea, { target: { value: 'Cần bổ sung' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Yêu cầu chỉnh sửa' }));
+  expect(await screen.findByText('Yêu cầu chỉnh sửa')).toBeInTheDocument();
+  expect(fake.calls).toContainEqual({ route: 'POST /approvals/a/request-changes', body: { note: 'Cần bổ sung' } });
+  unmountFirst();
+
+  status = 'pending';
+  const fakeW = fakeApi({
+    'GET /approvals/a': () => ({ ...request, status, canDecide: false, canWithdraw: true }),
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+    'POST /approvals/a/withdraw': () => { status = 'withdrawn'; return { ...request, status }; },
+  });
+  render(renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fakeW.api, path: '/approvals/a' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rút lại' }));
+  expect(fakeW.calls.some(c => c.route.startsWith('POST'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận rút lại' }));
+  await waitFor(() => expect(fakeW.calls).toContainEqual({ route: 'POST /approvals/a/withdraw', body: {} }));
+});
+
+it('displays changes_requested and withdrawn status badges, filters, and scope.label in list rows', async () => {
+  const items = [
+    { ...request, id: 'a1', status: 'changes_requested', scope: { type: 'project', id: 'p1', label: 'Dự án Alpha' } },
+    { ...request, id: 'a2', status: 'withdrawn', subject: { ...request.subject, label: 'Withdrawn task' }, scope: { type: 'project', id: 'p2', label: 'Dự án Beta' } },
+  ];
+  const fake = fakeApi({
+    'GET /approvals?subjectType=task&limit=10': () => ({ items, pageInfo: {} }),
+    'GET /approvals?status=changes_requested&subjectType=task&limit=10': () => ({ items: [items[0]], pageInfo: {} }),
+  });
+  render(renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path: '/approvals' }).element);
+  expect(await screen.findByText('Yêu cầu chỉnh sửa')).toBeInTheDocument();
+  expect(screen.getByText('Đã rút lại')).toBeInTheDocument();
+  expect(screen.getByText(/Dự án Alpha/)).toBeInTheDocument();
+  expect(screen.getByText(/Dự án Beta/)).toBeInTheDocument();
+  userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }));
+  expect(await screen.findByRole('option', { name: 'Yêu cầu chỉnh sửa' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Đã rút lại' })).toBeInTheDocument();
+  userEvent.click(screen.getByRole('option', { name: 'Yêu cầu chỉnh sửa' }));
+  await waitFor(() => expect(fake.calls.some(c => c.route.includes('status=changes_requested'))).toBe(true));
+});
+
+it('allows requester to withdraw from task detail, project detail, and timesheet views', async () => {
+  const taskFake = fakeApi({
+    'GET /tasks/t1': () => ({ id: 't1', key: 'P-1', title: 'Task 1', projectId: 'p1', status: 'in_review', priority: 'medium', labels: [], version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }),
+    'GET /projects/p1': () => ({ id: 'p1', key: 'P', name: 'Proj', status: 'active', managerId: 'pm', memberCount: 1 }),
+    'GET /projects/p1/members': () => ({ items: [] }),
+    'GET /types*': () => ({ items: [] }),
+    'GET /tasks/t1/comments*': () => ({ items: [] }),
+    'GET /tasks/t1/attachments*': () => ({ items: [] }),
+    'GET /approvals*': () => ({ items: [{ ...request, id: 'ap-task', subject: { type: 'task', id: 't1', label: 'Task 1' }, canWithdraw: true }], pageInfo: {} }),
+    'POST /approvals/ap-task/withdraw': () => ({ id: 'ap-task', status: 'withdrawn' }),
+  });
+  const { unmount: unmountTask } = render(renderWithAccess(<TaskDetailPanel taskId="t1" />, { permissions: [], api: taskFake.api, path: '/tasks/t1' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rút lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận rút lại' }));
+  await waitFor(() => expect(taskFake.calls).toContainEqual({ route: 'POST /approvals/ap-task/withdraw', body: {} }));
+  unmountTask();
+
+  const projFake = fakeApi({
+    'GET /projects/p1': () => ({ id: 'p1', key: 'P', name: 'Proj', status: 'submitted', managerId: 'me', submittedBy: 'me', memberCount: 1, myRole: 'manager', currentApprovalRequestId: 'ap-proj', createdAt: '2026-01-01T00:00:00Z' }),
+    'GET /projects/p1/members*': () => ({ items: [] }),
+    'GET /approvals/ap-proj': () => ({ ...request, id: 'ap-proj', status: 'pending', canWithdraw: true }),
+    'POST /approvals/ap-proj/withdraw': () => ({ id: 'ap-proj', status: 'withdrawn' }),
+  });
+  const { unmount: unmountProj } = render(renderWithAccess(<Routes><Route path="/projects/:projectId/*" element={<ProjectDetailPage />} /></Routes>, { permissions: [], api: projFake.api, path: '/projects/p1' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rút lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận rút lại' }));
+  await waitFor(() => expect(projFake.calls).toContainEqual({ route: 'POST /approvals/ap-proj/withdraw', body: {} }));
+  unmountProj();
+
+  const tsFake = fakeApi({
+    'GET /projects/p1/tasks*': () => ({ items: [], pageInfo: {} }),
+    'GET /projects/p1/timesheets/weeks/*': () => ({ id: 'ts1', projectId: 'p1', weekStart: '2026-03-09', weekEnd: '2026-03-15', status: 'submitted', totalMinutes: 60, dailyMinutes: {}, entries: [], version: 1, round: 1, includeApproved: false, currentApprovalRequestId: 'ap-ts' }),
+    'GET /projects*': () => ({ items: [{ id: 'p1', key: 'P', name: 'Proj', status: 'active', managerId: 'pm', memberCount: 1, myRole: 'member' }], pageInfo: {} }),
+    'GET /approvals/ap-ts': () => ({ ...request, id: 'ap-ts', status: 'pending', canWithdraw: true }),
+    'POST /approvals/ap-ts/withdraw': () => ({ id: 'ap-ts', status: 'withdrawn' }),
+  });
+  render(renderWithAccess(<TimesheetPage />, { permissions: [], api: tsFake.api, path: '/timesheet?projectId=p1&week=2026-03-09' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rút lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận rút lại' }));
+  await waitFor(() => expect(tsFake.calls).toContainEqual({ route: 'POST /approvals/ap-ts/withdraw', body: {} }));
+});
+
+it('fetches task approval by exact subjectType and subjectId so older tasks outside the first 50 still show Withdraw', async () => {
+  const olderApproval = {
+    ...request,
+    id: 'ap-old',
+    subject: { type: 'task', id: 'old-t', label: 'Older task' },
+    canWithdraw: true,
+  };
+  const fake = fakeApi({
+    'GET /tasks/old-t': () => ({ id: 'old-t', key: 'P-99', title: 'Older task', projectId: 'p1', status: 'in_review', priority: 'medium', labels: [], version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }),
+    'GET /projects/p1': () => ({ id: 'p1', key: 'P', name: 'Proj', status: 'active', managerId: 'pm', memberCount: 1 }),
+    'GET /projects/p1/members': () => ({ items: [] }),
+    'GET /types*': () => ({ items: [] }),
+    'GET /tasks/old-t/comments*': () => ({ items: [] }),
+    'GET /tasks/old-t/attachments*': () => ({ items: [] }),
+    'GET /approvals?subjectType=task&subjectId=old-t&limit=50': () => ({ items: [olderApproval], pageInfo: {} }),
+    'GET /approvals/mine?subjectType=task&subjectId=old-t&limit=50': () => ({ items: [olderApproval], pageInfo: {} }),
+    'GET /approvals*': () => ({ items: [], pageInfo: { hasNext: true } }),
+    'POST /approvals/ap-old/withdraw': () => ({ ...olderApproval, status: 'withdrawn' }),
+  });
+  render(renderWithAccess(<TaskDetailPanel taskId="old-t" />, { permissions: [], api: fake.api, path: '/tasks/old-t' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rút lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận rút lại' }));
+  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /approvals/ap-old/withdraw', body: {} }));
+  expect(fake.calls.some(c => c.route.includes('/approvals/mine?subjectType=task&subjectId=old-t'))).toBe(true);
 });

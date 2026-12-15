@@ -321,8 +321,10 @@ describe('task detail: delete without refetch', () => {
         return null;
       },
     });
-    userEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
-    userEvent.click(screen.getByRole('button', { name: 'Xóa công việc' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Thao tác khác' }));
+    userEvent.click(screen.getByRole('menuitem', { name: 'Xóa công việc' }));
+    const deleteDialog = await screen.findByRole('dialog', { name: 'Xóa công việc' });
+    userEvent.click(within(deleteDialog).getByRole('button', { name: 'Xóa công việc' }));
     expect(await screen.findByText('Chưa có công việc nào.')).toBeInTheDocument();
     const deleteAt = view.calls.findIndex((c) => c.route === 'DELETE /tasks/t1');
     expect(deleteAt).toBeGreaterThan(-1);

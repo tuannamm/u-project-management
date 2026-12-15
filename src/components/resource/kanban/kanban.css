@@ -1,5 +1,5 @@
-.kanban-board { display: grid; grid-template-columns: repeat(4, minmax(250px, 1fr)); gap: 1rem; overflow-x: auto; align-items: stretch; padding: .25rem .25rem 1rem; }
-.kanban-column { min-height: 15rem; border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-lg); background: var(--dtx-surface-2); transition: opacity var(--dtx-dur-fast, 120ms), border-color var(--dtx-dur-fast, 120ms), background-color var(--dtx-dur-fast, 120ms); }
+.kanban-board { display: grid; grid-template-columns: repeat(4, minmax(250px, 1fr)); gap: 1rem; overflow-x: auto; align-items: stretch; min-height: 0; flex: 1; padding: .25rem .25rem 1rem; }
+.kanban-column { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-lg); background: var(--dtx-surface-2); transition: opacity var(--dtx-dur-fast, 120ms), border-color var(--dtx-dur-fast, 120ms), background-color var(--dtx-dur-fast, 120ms); }
 .kanban-column--eligible { border-color: var(--dtx-primary); border-style: dashed; }
 .kanban-column--disallowed { opacity: .45; filter: grayscale(.35); cursor: not-allowed; }
 .kanban-column--disallowed .kanban-card { pointer-events: none; }
@@ -8,7 +8,8 @@
 .kanban-column__header h2 { font-size: var(--dtx-text-base); margin: 0; }
 .kanban-column__header .dtx-btn { margin-left: auto; }
 .kanban-column__count { color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); }
-.kanban-column__body { display: grid; gap: .75rem; padding: 0 .75rem .75rem; min-height: 10rem; align-content: start; }
+.kanban-column__body { min-height: 0; flex: 1; overflow-y: auto; }
+.kanban-column__items { padding: 0 .75rem .75rem; display: grid; gap: .75rem; min-height: 100%; align-content: start; }
 .kanban-column__empty { color: var(--dtx-fg-muted); font-size: var(--dtx-text-sm); padding: 1rem .25rem; }
 .kanban-card { background: var(--dtx-surface); border: 1px solid var(--dtx-border); border-radius: var(--dtx-radius-md); padding: .75rem; position: relative; transition: border-color var(--dtx-dur-fast, 120ms), box-shadow var(--dtx-dur-fast, 120ms); }
 .kanban-card--draggable { cursor: grab; user-select: none; }
@@ -27,3 +28,17 @@
 .kanban-card__drag:focus-visible { outline: 2px solid var(--dtx-focus); }
 
 .kanban-card--overlay { box-shadow: 0 8px 24px rgb(0 0 0 / .2); pointer-events: none; cursor: grabbing; }
+
+/* The project header can scroll away while the board retains a usable height. */
+.kanban-board { height: max(480px, calc(100dvh - 60px - 24px)); }
+@media (min-width: 768px) and (min-height: 700px) {
+  .pm-shell:has(.kanban-board):not(:has(.pm-project-tasks)) { height: 100dvh; }
+  .pm-shell__main:has(.kanban-board):not(:has(.pm-project-tasks)),
+  .pm-shell__content:has(.kanban-board):not(:has(.pm-project-tasks)),
+  .pm-page:has(.kanban-board):not(:has(.pm-project-tasks)),
+  .pm-page > .dtx-card:has(.kanban-board):not(:has(.pm-project-tasks)) { display: flex; flex-direction: column; min-height: 0; }
+  .pm-shell__content:has(.kanban-board):not(:has(.pm-project-tasks)),
+  .pm-page:has(.kanban-board):not(:has(.pm-project-tasks)),
+  .pm-page > .dtx-card:has(.kanban-board):not(:has(.pm-project-tasks)) { flex: 1; }
+  .pm-page:not(:has(.pm-project-tasks)) .kanban-board { height: auto; }
+}

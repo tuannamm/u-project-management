@@ -8,8 +8,10 @@ import { resourceApi } from '../../../api/resourceApi';
 import type { Project, ProjectMember, Task } from '../../../api/resourceApi';
 import { Breadcrumb } from '../../../components/kit/Breadcrumb';
 import { BreadcrumbContext, type CrumbDef } from '../../../components/layout/breadcrumbs';
+import i18n from '../../../i18n';
 import { fakeApi, renderWithAccess } from '../../../testUtils';
 import { resourceRoutes } from '../routes';
+import { formatAllowedTypes, formatFileSize, isTaskOverdue } from './attachmentFormat';
 import { parseTaskLabels, validateTaskForm } from './taskValidation';
 
 let mockMe = 'dev1';
@@ -85,7 +87,13 @@ function BreadcrumbHost({ children }: { children: ReactNode }) {
 }
 
 function renderTaskApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
-  const fake = fakeApi({ 'GET /directory/users*': directoryPayload, ...handlers });
+  const emptyComments = () => ({ items: [], pageInfo: { limit: 50, hasNext: false, nextCursor: null } });
+  const fake = fakeApi({
+    'GET /directory/users*': directoryPayload,
+    'GET /tasks/t1/comments*': emptyComments,
+    'GET /tasks/t2/comments*': emptyComments,
+    ...handlers,
+  });
   const { element } = renderWithAccess(
     <BreadcrumbHost>
       <Routes>
@@ -291,15 +299,65 @@ describe('TaskDetailPage', () => {
       'GET /tasks/t1/attachments': () => ({ items, limits: currentLimits }),
       'DELETE /tasks/t1/attachments/fm-file': () => { items = []; currentLimits = { maxSizeBytes: 5, maxFilesPerOwner: 1, allowedMimeTypes: ['image/png'], inlineMimeTypes: [] }; return null; },
     });
-    expect(await screen.findByText(/fm-file.pdf · 123/)).toBeInTheDocument();
+    expect(await screen.findByText('fm-file.pdf')).toBeInTheDocument();
+    expect(screen.getByText('123 B')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xem trước fm-file.pdf' })).toBeInTheDocument();
+
     userEvent.click(screen.getByRole('button', { name: 'Xóa fm-file.pdf' }));
-    const dialog = screen.getByRole('dialog', { name: 'Xóa tệp đính kèm' });
+    let dialog = screen.getByRole('dialog', { name: 'Xóa tệp đính kèm' });
+    userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Xóa tệp đính kèm' })).not.toBeInTheDocument());
+    expect(screen.getByText('fm-file.pdf')).toBeInTheDocument();
+    expect(view.calls.some((call) => call.route === 'DELETE /tasks/t1/attachments/fm-file')).toBe(false);
+
+    userEvent.click(screen.getByRole('button', { name: 'Xóa fm-file.pdf' }));
+    dialog = screen.getByRole('dialog', { name: 'Xóa tệp đính kèm' });
     userEvent.click(within(dialog).getByRole('button', { name: 'Xóa tệp đính kèm' }));
     expect(await screen.findByText('Chưa có tệp đính kèm.')).toBeInTheDocument();
     expect(screen.getByLabelText('Tải tệp lên')).toHaveAttribute('accept', 'image/png');
-    expect(screen.getByText('Tối đa 5 byte mỗi tệp, 1 tệp mỗi công việc. Loại tệp cho phép: image/png.')).toBeInTheDocument();
+    expect(screen.getByText('Tối đa 5 B mỗi tệp, 1 tệp')).toBeInTheDocument();
+    expect(screen.getByText('Hỗ trợ: Hình ảnh')).toBeInTheDocument();
     expect(view.calls.some((call) => call.route === 'DELETE /tasks/t1/attachments/fm-file')).toBe(true);
+  });
+
+  it('uploads via button click and via drag-and-drop onto the drop zone', async () => {
+    const original = window.XMLHttpRequest;
+    class MockXhr {
+      upload = { onprogress: null };
+      status = 204;
+      onload: (() => void) | null = null;
+      onerror = null;
+      onabort = null;
+      open = jest.fn();
+      send = () => { this.onload?.(); };
+    }
+    window.XMLHttpRequest = MockXhr as unknown as typeof XMLHttpRequest;
+    try {
+      const view = renderTaskApp('/tasks/t1', [], {
+        'GET /tasks/t1': () => makeTask(),
+        'GET /projects/p1': () => makeProject(),
+        'GET /projects/p1/members': () => membersPayload,
+        'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+        'POST /tasks/t1/attachments': () => ({ fileId: 'fm-file', upload: { url: 'http://example.test', fields: { key: 'fm-key' } } }),
+        'POST /tasks/t1/attachments/fm-file/confirm': () => ({}),
+      });
+      const uploadButton = await screen.findByRole('button', { name: 'Tải tệp lên' });
+      const fileInput = screen.getByLabelText('Tải tệp lên') as HTMLInputElement;
+      const inputClick = jest.spyOn(fileInput, 'click');
+      userEvent.click(uploadButton);
+      expect(inputClick).toHaveBeenCalledTimes(1);
+
+      const dropzone = screen.getByTestId('attachment-dropzone');
+      const dropped = new File(['abc'], 'dropped.pdf', { type: 'application/pdf' });
+      fireEvent.dragEnter(dropzone, { dataTransfer: { files: [dropped] } });
+      expect(dropzone).toHaveClass('pm-dropzone--active');
+      fireEvent.dragOver(dropzone, { dataTransfer: { files: [dropped] } });
+      fireEvent.drop(dropzone, { dataTransfer: { files: [dropped] } });
+      expect(dropzone).not.toHaveClass('pm-dropzone--active');
+      await waitFor(() => expect(view.calls.filter((call) => call.route === 'POST /tasks/t1/attachments/fm-file/confirm')).toHaveLength(1));
+    } finally {
+      window.XMLHttpRequest = original;
+    }
   });
 
   it('rejects oversized uploads and displays server errors', async () => {
@@ -312,7 +370,7 @@ describe('TaskDetailPage', () => {
     const large = new File(['x'], 'fm-large.pdf', { type: 'application/pdf' });
     Object.defineProperty(large, 'size', { value: 11 });
     userEvent.upload(input, large);
-    expect(await screen.findByText('Chọn tệp có dung lượng từ 1 byte đến 10 byte.')).toBeInTheDocument();
+    expect(await screen.findByText('Chọn tệp có dung lượng từ 1 B đến 10 B.')).toBeInTheDocument();
     expect(view.calls.filter((call) => call.route === 'POST /tasks/t1/attachments')).toHaveLength(0);
     fireEvent.change(input, { target: { files: [new File(['x'], 'fm-file.png', { type: 'image/png' })] } });
     expect(await screen.findByText('Loại tệp này không được phép.')).toBeInTheDocument();
@@ -321,15 +379,173 @@ describe('TaskDetailPage', () => {
     expect(await screen.findByText('Công việc đã bị xóa; không thể tải thêm tệp đính kèm.')).toBeInTheDocument();
   });
 
+  it('formats real attachment limits and friendly types in Vietnamese and English', async () => {
+    const realLimits = {
+      maxSizeBytes: 26_214_400,
+      maxFilesPerOwner: 50,
+      allowedMimeTypes: [
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+        'image/webp',
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'text/plain',
+        'text/csv',
+        'application/zip',
+        'application/x-zip-compressed',
+      ],
+      inlineMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+    };
+    renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => makeTask(),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t1/attachments': () => ({ items: [], limits: realLimits }),
+    });
+    expect(await screen.findByText('Tối đa 25 MB mỗi tệp, 50 tệp')).toBeInTheDocument();
+    expect(screen.getByText('Hỗ trợ: Hình ảnh, PDF, Word, Excel, PowerPoint, văn bản, CSV, ZIP')).toBeInTheDocument();
+
+    expect(formatFileSize(26_214_400)).toBe('25 MB');
+    expect(formatFileSize(1_536)).toBe('1.5 KB');
+    expect(
+      formatAllowedTypes(realLimits.allowedMimeTypes, (key) => i18n.t(`tasks:${key}`, { lng: 'en' })),
+    ).toBe('Images, PDF, Word, Excel, PowerPoint, text, CSV, ZIP');
+    expect(
+      i18n.t('tasks:attachmentLimitsSummary', {
+        lng: 'en',
+        max: formatFileSize(realLimits.maxSizeBytes),
+        count: realLimits.maxFilesPerOwner,
+      }),
+    ).toBe('Up to 25 MB per file, 50 files');
+  });
+
   it('hides attachment upload and delete from users without permission', async () => {
     renderTaskApp('/tasks/t1', [], {
       'GET /tasks/t1': () => makeTask({ assigneeId: 'bob', reporterId: 'boss' }), 'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'GET /tasks/t1/attachments': () => ({ limits, items: [{ fileId: 'fm-file', originalName: 'fm-file.pdf', mimeType: 'application/pdf', sizeBytes: 1, uploadedBy: 'dev1', createdAt: '2026-04-01T00:00:00Z' }] }),
     });
-    await screen.findByText(/fm-file.pdf · 1/);
+    expect(await screen.findByText('fm-file.pdf')).toBeInTheDocument();
+    expect(screen.getByText('1 B')).toBeInTheDocument();
     expect(screen.queryByLabelText('Tải tệp lên')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xóa fm-file.pdf' })).not.toBeInTheDocument();
+  });
+
+  it('hides custom fields section and schema version when task has no fields, and renders label/value pairs when fields exist', async () => {
+    const emptyTask = makeTask({ schemaVersion: 1, fields: [], customFields: {} });
+    const { unmount } = render(
+      renderWithAccess(
+        <BreadcrumbHost>
+          <Routes>
+            {resourceRoutes}
+            <Route path="*" element={null} />
+          </Routes>
+        </BreadcrumbHost>,
+        {
+          permissions: [],
+          api: fakeApi({
+            'GET /directory/users*': directoryPayload,
+            'GET /tasks/t1': () => emptyTask,
+            'GET /projects/p1': () => makeProject(),
+            'GET /projects/p1/members': () => membersPayload,
+            'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+          }).api,
+          path: '/tasks/t1',
+        },
+      ).element,
+    );
+    await screen.findByRole('heading', { name: emptyTask.title });
+    expect(screen.queryByRole('heading', { name: 'Thông tin bổ sung' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Phiên bản biểu mẫu|Schema version/i)).not.toBeInTheDocument();
+    unmount();
+
+    const withFields = makeTask({
+      schemaVersion: 3,
+      fields: [
+        {
+          key: 'context',
+          label: 'Bối cảnh',
+          type: 'text',
+          required: false,
+          defaultValue: null,
+          helpText: null,
+          order: 0,
+          active: true,
+          config: {},
+          options: [],
+        },
+        {
+          key: 'score',
+          label: 'Điểm đánh giá',
+          type: 'number',
+          required: false,
+          defaultValue: null,
+          helpText: null,
+          order: 1,
+          active: true,
+          config: {},
+          options: [],
+        },
+      ],
+      customFields: { context: 'Theo dõi khách hàng', score: 9 },
+    });
+    renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () => withFields,
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+    });
+    expect(await screen.findByRole('heading', { name: 'Thông tin bổ sung' })).toBeInTheDocument();
+    expect(screen.getByText('Bối cảnh')).toBeInTheDocument();
+    expect(screen.getByText('Theo dõi khách hàng')).toBeInTheDocument();
+    expect(screen.getByText('Điểm đánh giá')).toBeInTheDocument();
+    expect(screen.getByText('9')).toBeInTheDocument();
+    expect(screen.queryByText(/Phiên bản biểu mẫu|Schema version/i)).not.toBeInTheDocument();
+  });
+
+  it('highlights overdue due dates only when the task is not done and handles multiline/empty descriptions', async () => {
+    expect(isTaskOverdue('2020-01-01', 'todo', '2026-12-15')).toBe(true);
+    expect(isTaskOverdue('2020-01-01', 'done', '2026-12-15')).toBe(false);
+    expect(isTaskOverdue('2026-12-20', 'todo', '2026-12-15')).toBe(false);
+
+    renderTaskApp('/tasks/t1', [], {
+      'GET /tasks/t1': () =>
+        makeTask({
+          status: 'todo',
+          dueDate: '2020-01-05',
+          description: 'Dòng đầu\nDòng hai',
+        }),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t1/attachments': () => ({ items: [], limits }),
+    });
+    expect(await screen.findByText('Quá hạn')).toBeInTheDocument();
+    const desc = screen.getByText(/Dòng đầu/);
+    expect(desc).toHaveTextContent('Dòng đầu Dòng hai');
+    expect(desc.textContent).toBe('Dòng đầu\nDòng hai');
+
+    renderTaskApp('/tasks/t2', [], {
+      'GET /tasks/t2': () =>
+        makeTask({
+          id: 't2',
+          key: 'DXPM-13',
+          status: 'done',
+          dueDate: '2020-01-05',
+          description: '',
+        }),
+      'GET /projects/p1': () => makeProject(),
+      'GET /projects/p1/members': () => membersPayload,
+      'GET /tasks/t2/attachments': () => ({ items: [], limits }),
+      'GET /approvals*': () => ({ items: [], pageInfo: { limit: 50, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null } }),
+    });
+    expect(await screen.findByText('Chưa có mô tả cho công việc này.')).toBeInTheDocument();
+    expect(screen.getAllByText('Quá hạn')).toHaveLength(1);
   });
 
   it('reloads the task when its schema version conflicts', async () => {
@@ -476,8 +692,17 @@ describe('TaskDetailPage', () => {
       },
     });
 
-    userEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
-    userEvent.click(screen.getByRole('button', { name: 'Xóa công việc' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Thao tác khác' }));
+    userEvent.click(screen.getByRole('menuitem', { name: 'Xóa công việc' }));
+    let deleteDialog = await screen.findByRole('dialog', { name: 'Xóa công việc' });
+    userEvent.click(within(deleteDialog).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Xóa công việc' })).not.toBeInTheDocument());
+    expect(view.calls.filter((c) => c.route === 'DELETE /tasks/t1')).toHaveLength(0);
+
+    userEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
+    userEvent.click(screen.getByRole('menuitem', { name: 'Xóa công việc' }));
+    deleteDialog = await screen.findByRole('dialog', { name: 'Xóa công việc' });
+    userEvent.click(within(deleteDialog).getByRole('button', { name: 'Xóa công việc' }));
     expect(await screen.findByText('Chưa có công việc nào.')).toBeInTheDocument();
     const deleteIdx = view.calls.findIndex((c) => c.route === 'DELETE /tasks/t1');
     expect(deleteIdx).toBeGreaterThan(-1);

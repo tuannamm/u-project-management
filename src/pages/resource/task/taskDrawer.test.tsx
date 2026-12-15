@@ -72,6 +72,7 @@ function renderShellApp(path: string, handlers: Parameters<typeof fakeApi>[0], p
     'GET /directory/users*': () => ({ items: [{ userId: 'boss', username: 'boss', displayName: 'Nguyễn Minh' }, { userId: 'dev1', username: 'dev1', displayName: 'Trần Anh' }] }),
     'GET /approvals*': () => ({ items: [], pageInfo: { limit: 50, hasNext: false, hasPrev: false, nextCursor: null, prevCursor: null } }),
     'GET /tasks/t1/attachments': () => ({ items: [], limits: { maxSizeBytes: 1024, maxFilesPerOwner: 5, allowedMimeTypes: ['image/png'], inlineMimeTypes: ['image/png'] } }),
+    'GET /tasks/t1/comments*': () => ({ items: [], pageInfo: { limit: 50, hasNext: false, nextCursor: null } }),
     ...handlers,
   });
 
@@ -180,8 +181,10 @@ it('opens drawer from My Tasks and closes cleanly after deleting without refetch
 
   userEvent.click(await screen.findByRole('link', { name: 'Kiểm tra drawer' }));
   const drawer = await screen.findByRole('dialog', { name: /DXPM-1 · Kiểm tra drawer/ });
-  userEvent.click(within(drawer).getByRole('button', { name: 'Xóa' }));
-  userEvent.click(within(drawer).getByRole('button', { name: 'Xóa công việc' }));
+  userEvent.click(within(drawer).getByRole('button', { name: 'Thao tác khác' }));
+  userEvent.click(within(drawer).getByRole('menuitem', { name: 'Xóa công việc' }));
+  const deleteDialog = await screen.findByRole('dialog', { name: 'Xóa công việc' });
+  userEvent.click(within(deleteDialog).getByRole('button', { name: 'Xóa công việc' }));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   const deleteAt = view.calls.findIndex(c => c.route === 'DELETE /tasks/t1');

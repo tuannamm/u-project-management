@@ -74,7 +74,7 @@ export interface ApiClient {
   post: <T = unknown>(path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
   patch: <T = unknown>(path: string, body?: unknown) => Promise<T>;
   put: <T = unknown>(path: string, body?: unknown) => Promise<T>;
-  delete: <T = unknown>(path: string) => Promise<T>;
+  delete: <T = unknown>(path: string, body?: unknown) => Promise<T>;
 }
 
 /**
@@ -135,6 +135,6 @@ export function createApiClient({
     post: (path, body, options) => request('POST', path, body, options),
     patch: (path, body) => request('PATCH', path, body),
     put: (path, body) => request('PUT', path, body),
-    delete: (path) => request('DELETE', path),
+    delete: (path, body) => request('DELETE', path, body),
   };
 }

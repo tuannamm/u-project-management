@@ -62,7 +62,11 @@ function mockColumnRects() {
   screen.getAllByRole('region').forEach((el) => {
     const label = el.getAttribute('aria-label') || '';
     if (rects[label]) {
-      Object.defineProperty(el, 'getBoundingClientRect', { configurable: true, value: () => rects[label] });
+      // The drop target is inside the scroll container.
+      // eslint-disable-next-line testing-library/no-node-access
+      Object.defineProperty(el.querySelector('.kanban-column__items'), 'getBoundingClientRect', { configurable: true, value: () => ({ ...rects[label], top: 40, height: 360 }) });
+      // eslint-disable-next-line testing-library/no-node-access
+      Object.defineProperty(el.querySelector('.kanban-column__header'), 'getBoundingClientRect', { configurable: true, value: () => ({ ...rects[label], bottom: 40, height: 40 }) });
     }
   });
   screen.getAllByRole('article').forEach((card) => {
@@ -138,6 +142,24 @@ it('drags a todo card by its card body to In progress and marks disallowed colum
     fireEvent.mouseUp(document, { clientX: 205, clientY: 120 });
     act(() => { jest.advanceTimersByTime(60); });
 
+    expect(move).toHaveBeenCalledWith(todoTask, 'in_progress');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('moves a todo card when dropped on the In progress header', () => {
+  jest.useFakeTimers();
+  try {
+    setup(null, 'p', [], { todoItems: [todoTask] });
+    mockColumnRects();
+    const [card] = within(screen.getByRole('region', { name: 'Cần làm' })).getAllByRole('article');
+    fireEvent.mouseDown(card, { button: 0, clientX: 50, clientY: 80 });
+    fireEvent.mouseMove(document, { clientX: 200, clientY: 20 });
+    act(() => { jest.advanceTimersByTime(60); });
+    fireEvent.mouseMove(document, { clientX: 205, clientY: 20 });
+    fireEvent.mouseUp(document, { clientX: 205, clientY: 20 });
+    act(() => { jest.advanceTimersByTime(60); });
     expect(move).toHaveBeenCalledWith(todoTask, 'in_progress');
   } finally {
     jest.useRealTimers();

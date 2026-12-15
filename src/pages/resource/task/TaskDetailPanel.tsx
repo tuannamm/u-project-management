@@ -1,22 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../../api/apiClient';
-import { typesApi, type FieldDefinition } from '../../../api/typesApi';
+import { typesApi, type FieldDefinition, type FieldValue } from '../../../api/typesApi';
 import { approvalApi, type ApprovalRequest } from '../../../api/approvalApi';
 import { resourceApi, type Project, type Task, type TaskPriority, type TaskStatus } from '../../../api/resourceApi';
+import { cx } from '../../../components/cx';
 import { Alert } from '../../../components/kit/Alert';
 import { Avatar } from '../../../components/kit/Avatar';
 import { Badge } from '../../../components/kit/Badge';
 import { Button } from '../../../components/kit/Button';
-import { Card, CardBody, CardHeader } from '../../../components/kit/Card';
 import { DatePicker } from '../../../components/kit/DatePicker';
 import { Field, Input, Textarea } from '../../../components/kit/Field';
+import { IconAlertTriangle, IconMoreHorizontal, IconPencil, IconTrash } from '../../../components/kit/icons';
+import { Menu, type MenuEntry } from '../../../components/kit/Menu';
 import { Dialog } from '../../../components/kit/Overlays';
 import { Select, type SelectOption } from '../../../components/kit/Select';
 import { Skeleton, SkeletonText } from '../../../components/kit/Skeleton';
-import { shortTime } from '../../../components/kit/time';
-import { ConfirmButton } from '../../../components/resource/ConfirmButton';
 import { LinkButton } from '../../../components/resource/LinkButton';
 import { PRIORITIES, PRIORITY_LABEL, PRIORITY_TONE, TASK_STATUS_LABEL } from '../../../components/resource/labels';
 import { ProjectLockBanner } from '../../../components/resource/ProjectLockBanner';
@@ -29,13 +29,17 @@ import { useLoad } from '../../../hooks/useLoad';
 import { useMeId } from '../../../hooks/useMe';
 import { useUserNames } from '../../../hooks/useUserNames';
 import { canManageProject } from '../../../lib/projectPolicy';
-import { formatDate, formatMinutes } from '../../../lib/week';
+import { formatMinutes } from '../../../lib/week';
 import { usePermissions } from '../../../permissions/PermissionsProvider';
+import { isTaskOverdue } from './attachmentFormat';
 import { parseTaskLabels, validateTaskForm } from './taskValidation';
 import { CustomFieldInput } from './CustomFieldInput';
 import { TaskAttachments } from './TaskAttachments';
+import { TaskComments } from './TaskComments';
+import { formatTaskDate, formatTaskDateTime } from './taskDate';
 import { serverFieldErrors, validateFields, type FieldValues } from './customFields';
 import '../project/resource-pages.css';
+import './task-detail.css';
 
 const TRANSITION_BUTTON_LABEL: Record<TaskStatus, string> = {
   todo: 'transitionTodo',
@@ -58,9 +62,12 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
   const resource = useMemo(() => resourceApi(api), [api]);
   const approvals = useMemo(() => approvalApi(api), [api]);
   const meId = useMeId();
+  const descHeadingId = useId();
+  const customHeadingId = useId();
 
   const [editing, setEditing] = useState(false);
   const [reviewConfirmOpen, setReviewConfirmOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,6 +133,15 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
     };
   }, [data?.task, approvals, can]);
 
+  const customUserIds = useMemo(
+    () =>
+      (data?.task.fields ?? [])
+        .filter((f) => f.type === 'user')
+        .map((f) => data?.task.customFields?.[f.key])
+        .filter((v): v is string => typeof v === 'string' && v.length > 0),
+    [data?.task.fields, data?.task.customFields],
+  );
+
   const nameOf = useUserNames([
     data?.task.assigneeId,
     data?.task.reporterId,
@@ -133,9 +149,10 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
     approval?.decision?.by,
     ...(approval?.approvers ?? []),
     ...(data?.members.map((m) => m.userId) ?? []),
+    ...customUserIds,
   ]);
 
-  const wrapClass = mode === 'drawer' ? 'pm-task-panel pm-task-panel--drawer' : 'pm-page';
+  const wrapClass = mode === 'drawer' ? 'pm-task-panel pm-task-panel--drawer' : 'pm-page pm-task-page';
 
   if (error) {
     return (
@@ -163,22 +180,21 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
   }
 
   if (!data) {
+    const skeletonBody = (
+      <>
+        <Skeleton width={140} height={18} />
+        <Skeleton width="60%" height={28} />
+        <div className="pm-task-meta">
+          <SkeletonText lines={4} />
+        </div>
+        <div className="pm-task-section">
+          <SkeletonText lines={4} />
+        </div>
+      </>
+    );
     return (
       <div className={wrapClass} aria-busy="true" aria-label={t('loadingTask')}>
-        <Skeleton width={160} height={18} />
-        <Skeleton width="55%" height={28} />
-        <div className="pm-task-layout">
-          <Card>
-            <CardBody>
-              <SkeletonText lines={5} />
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <SkeletonText lines={6} />
-            </CardBody>
-          </Card>
-        </div>
+        {mode === 'page' ? <div className="pm-task-sheet">{skeletonBody}</div> : skeletonBody}
       </div>
     );
   }
@@ -187,13 +203,29 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
   const isManager = canManageProject(can, project);
   const locked = project.status !== 'active';
   const mayEdit = !locked && canEditTask(task, meId, isManager);
+  const canDelete = isManager && !locked;
+  const hasHeaderActions = mayEdit || canDelete;
   const assign = assignRules(task, meId, isManager);
   const allowedNext = mayEdit ? nextStatuses(task.status) : [];
+  const overdue = isTaskOverdue(task.dueDate, task.status);
+  const sortedFields = (task.fields ?? []).slice().sort((a, b) => a.order - b.order);
 
   const assigneeOptions: SelectOption[] = [
     { value: '', label: t('unassigned') },
     ...members.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
   ];
+
+  const overflowItems: MenuEntry[] = canDelete
+    ? [
+        {
+          label: t('delete'),
+          icon: <IconTrash aria-hidden="true" />,
+          danger: true,
+          disabled: busyAction,
+          onSelect: () => setDeleteConfirmOpen(true),
+        },
+      ]
+    : [];
 
   async function run(action: () => Promise<unknown>, successNotice?: string, after?: () => void) {
     setActionError(null);
@@ -219,55 +251,85 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
   const reviewedAt = task.reviewedAt ?? approval?.decision?.at;
   const reviewNote = task.reviewNote ?? approval?.decision?.note;
 
-  return (
-    <div className={wrapClass}>
-      <div className="pm-page-head">
-        <div>
-          <div className="pm-head-badges">
-            <Badge tone="brand">{task.key}</Badge>
-            <StatusBadge tone={TASK_TONE[task.status]} dot>
-              {TASK_STATUS_LABEL[task.status]}
-            </StatusBadge>
-            <StatusBadge tone={PRIORITY_TONE[task.priority]}>
-              {PRIORITY_LABEL[task.priority]}
-            </StatusBadge>
-            <TypeBadge type={task.type} />
-          </div>
-          {mode === 'page' && <h1>{task.title}</h1>}
-          <div className="pm-meta-strip">
-            <span className="pm-meta-strip__item">
-              <span>{t('projectLabel')}</span>
-              <Link to={`/projects/${project.id}/tasks`}>
-                {project.key} · {project.name}
-              </Link>
-            </span>
-          </div>
-        </div>
+  function renderCustomValue(field: FieldDefinition, raw: FieldValue | undefined): ReactNode {
+    if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0)) {
+      return <span className="pm-task-empty-val">—</span>;
+    }
+    const current = data?.currentType?.fields?.find((item) => item.key === field.key);
+    const optionLabel = (value: string) => {
+      const option = field.options.find((item) => item.value === value);
+      const now = current?.options.find((item) => item.value === value);
+      const inactive = option && (!option.active || (now && !now.active));
+      return `${option?.label ?? value}${inactive ? ` ${t('customInactive')}` : ''}`;
+    };
+    if (Array.isArray(raw)) return raw.map(optionLabel).join(', ');
+    if (field.type === 'select') return optionLabel(String(raw));
+    if (field.type === 'user') return nameOf(String(raw));
+    if (typeof raw === 'boolean') return t(raw ? 'customYes' : 'customNo');
+    if (field.type === 'date') return <span className="dtx-num">{formatTaskDate(String(raw))}</span>;
+    if (field.type === 'datetime') return <span className="dtx-num">{formatTaskDateTime(String(raw))}</span>;
+    if (field.type === 'url') {
+      const href = String(raw);
+      return /^https?:\/\//i.test(href) ? (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          {href}
+        </a>
+      ) : (
+        href
+      );
+    }
+    if (field.type === 'email') {
+      const address = String(raw);
+      return <a href={`mailto:${address}`}>{address}</a>;
+    }
+    if (field.type === 'textarea') return <span className="pm-task-desc">{String(raw)}</span>;
+    return String(raw);
+  }
 
-        {(mayEdit || (isManager && !locked)) && (
-          <div className="actions">
-            {mayEdit && (
-              <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                {t('edit')}
-              </Button>
-            )}
-            {isManager && !locked && (
-              <ConfirmButton
-                confirmLabel={t('delete')}
-                onConfirm={() =>
-                  void run(
-                    () => resource.deleteTask(task.id),
-                    undefined,
-                    () => onDeleted?.(project.id),
-                  )
-                }
-              >
-                {t('deleteButton')}
-              </ConfirmButton>
-            )}
+  const headerActions = hasHeaderActions && (
+    <div className="pm-task-head__actions">
+      {mayEdit && (
+        <Button size="sm" variant="secondary" disabled={busyAction} onClick={() => setEditing(true)}>
+          <IconPencil size={14} aria-hidden="true" />
+          <span>{t('edit')}</span>
+        </Button>
+      )}
+      {overflowItems.length > 0 && (
+        <Menu
+          align="end"
+          items={overflowItems}
+          trigger={
+            <Button size="sm" variant="ghost" icon aria-label={t('moreActions')}>
+              <IconMoreHorizontal size={16} />
+            </Button>
+          }
+        />
+      )}
+    </div>
+  );
+
+  const content = (
+    <>
+      {mode === 'page' ? (
+        <header className="pm-task-head">
+          <div className="pm-task-head__title">
+            <div className="pm-task-head__key">
+              <Badge tone="brand" size="sm">
+                {task.key}
+              </Badge>
+            </div>
+            <h1>{task.title}</h1>
           </div>
-        )}
-      </div>
+          {headerActions}
+        </header>
+      ) : (
+        hasHeaderActions && (
+          <div className="pm-task-head pm-task-head--drawer">
+            <span className="pm-task-section__title">{t('details')}</span>
+            {headerActions}
+          </div>
+        )
+      )}
 
       {locked && (
         <ProjectLockBanner status={project.status} context="task" reviewRound={project.reviewRound} />
@@ -283,151 +345,115 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
         </Alert>
       )}
 
-      <div className="pm-task-layout">
-        <div className="pm-task-main">
-          {task.status === 'in_review' && (
-            <Alert
-              tone="warn"
-              title={t('pendingApproval')}
-              action={
-                <div className="pm-alert-inline-actions">
-                  {approval ? (
-                    <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                      {t('openApproval')}
-                    </LinkButton>
-                  ) : (
-                    <LinkButton to="/approvals" variant="secondary" size="sm">
-                      {t('goToApprovals')}
-                    </LinkButton>
-                  )}
-                  <Button variant="ghost" size="sm" onClick={reload}>
-                    {t('checkAgain')}
-                  </Button>
-                </div>
-              }
-            >
-              <div>
-                {t('pendingExplanation')}
-              </div>
-              {approval?.approvers?.length ? (
-                <div className="pm-review-meta">
-                  <span>{t('reviewer', { name: approval.approvers.map((id) => nameOf(id)).join(', ') })}</span>
-                </div>
-              ) : null}
-            </Alert>
-          )}
-
-          {task.status === 'done' && (reviewerId || reviewedAt || approval) && (
-            <Alert
-              tone="ok"
-              title={t('reviewComplete')}
-              action={
-                approval ? (
-                  <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                    {t('viewApproval')}
-                  </LinkButton>
-                ) : undefined
-              }
-            >
-              <div className="pm-review-meta">
-                {reviewerId && <span>{t('reviewer', { name: nameOf(reviewerId) })}</span>}
-                {reviewedAt && <span>{t('timeLabel', { time: shortTime(reviewedAt) })}</span>}
-                {reviewNote && <span>{t('noteLabel', { note: reviewNote })}</span>}
-              </div>
-            </Alert>
-          )}
-
-          {task.status === 'in_progress' && (reviewerId || reviewedAt || reviewNote) && (
-            <Alert
-              tone="err"
-              title={t('reviewRejected')}
-              action={
-                approval ? (
-                  <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
-                    {t('viewApproval')}
-                  </LinkButton>
-                ) : undefined
-              }
-            >
-              <div className="pm-review-meta">
-                {reviewerId && <span>{t('rejectedBy', { name: nameOf(reviewerId) })}</span>}
-                {reviewedAt && <span>{t('timeLabel', { time: shortTime(reviewedAt) })}</span>}
-                {reviewNote && <span>{t('reasonLabel', { reason: reviewNote })}</span>}
-              </div>
-            </Alert>
-          )}
-
-          {task.schemaVersion != null && <Card>
-            <CardHeader title={t('customTitle')} />
-            <CardBody>
-              <p className="hint">{t('customSchemaVersion', { version: task.schemaVersion })}</p>
-              <dl className="pm-kv-list">{(task.fields ?? []).slice().sort((a, b) => a.order - b.order).map((field) => {
-                const current = data.currentType?.fields?.find((item) => item.key === field.key);
-                const inactive = !field.active || (current && !current.active);
-                const value = task.customFields?.[field.key];
-                const optionLabel = (v: string) => { const option = field.options.find((item) => item.value === v); const now = current?.options.find((item) => item.value === v); return `${option?.label ?? v}${option && (!option.active || (now && !now.active)) ? ` ${t('customInactive')}` : ''}`; };
-                const display = value == null ? '—' : Array.isArray(value) ? value.map(optionLabel).join(', ') : field.type === 'select' ? optionLabel(String(value)) : field.type === 'user' ? nameOf(String(value)) : typeof value === 'boolean' ? t(value ? 'customYes' : 'customNo') : String(value);
-                return <div className="pm-kv-row" key={field.key}><dt>{field.label}{inactive ? ` ${t('customInactive')}` : ''}</dt><dd>{display}</dd></div>;
-              })}</dl>
-            </CardBody>
-          </Card>}
-          <Card>
-            <CardHeader title={t('taskDescription')} />
-            <CardBody>
-              {task.description ? (
-                <p className="pm-task-desc">{task.description}</p>
+      {task.status === 'in_review' && (
+        <Alert
+          tone="warn"
+          title={t('pendingApproval')}
+          action={
+            <div className="pm-alert-inline-actions">
+              {approval ? (
+                <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
+                  {t('openApproval')}
+                </LinkButton>
               ) : (
-                <p className="hint" style={{ margin: 0 }}>
-                  {t('noDescription')}
-                </p>
+                <LinkButton to="/approvals" variant="secondary" size="sm">
+                  {t('goToApprovals')}
+                </LinkButton>
               )}
-            </CardBody>
-          </Card>
-          <TaskAttachments taskId={task.id} mayEdit={mayEdit} isManager={isManager && !locked} meId={meId} />
-        </div>
+              <Button variant="ghost" size="sm" onClick={reload}>
+                {t('checkAgain')}
+              </Button>
+            </div>
+          }
+        >
+          <div>{t('pendingExplanation')}</div>
+          {approval?.approvers?.length ? (
+            <div className="pm-review-meta">
+              <span>{t('reviewer', { name: approval.approvers.map((id) => nameOf(id)).join(', ') })}</span>
+            </div>
+          ) : null}
+        </Alert>
+      )}
 
-        <aside className="pm-task-side" aria-label={t('taskDetailsActions')}>
-          <Card>
-            {allowedNext.length > 0 && (
-              <div className="pm-side-section">
-                <h2 className="pm-side-section__title">{t('changeStatus')}</h2>
-                <div className="actions" role="group" aria-label={t('changeStatus')}>
-                  {allowedNext.map((next) =>
-                    next === 'in_review' ? (
-                      <Button
-                        key={next}
-                        size="sm"
-                        disabled={busyAction}
-                        onClick={() => setReviewConfirmOpen(true)}
-                      >
-                        {t(TRANSITION_BUTTON_LABEL[next])}
-                      </Button>
-                    ) : (
-                      <Button
-                        key={next}
-                        variant="secondary"
-                        size="sm"
-                        disabled={busyAction}
-                        onClick={() =>
-                          void run(
-                            () => resource.changeStatus(task.id, next, task.version),
-                            t('statusChanged', { status: TASK_STATUS_LABEL[next] }),
-                          )
-                        }
-                      >
-                        {t(TRANSITION_BUTTON_LABEL[next])}
-                      </Button>
-                    ),
-                  )}
-                </div>
-              </div>
-            )}
+      {task.status === 'done' && (reviewerId || reviewedAt || approval) && (
+        <Alert
+          tone="ok"
+          title={t('reviewComplete')}
+          action={
+            approval ? (
+              <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
+                {t('viewApproval')}
+              </LinkButton>
+            ) : undefined
+          }
+        >
+          <div className="pm-review-meta">
+            {reviewerId && <span>{t('reviewer', { name: nameOf(reviewerId) })}</span>}
+            {reviewedAt && <span>{t('timeLabel', { time: formatTaskDateTime(reviewedAt) })}</span>}
+            {reviewNote && <span>{t('noteLabel', { note: reviewNote })}</span>}
+          </div>
+        </Alert>
+      )}
 
-            <div className="pm-side-section" role="group" aria-label={t('assignTask')}>
-              <h2 className="pm-side-section__title">{t('assignment')}</h2>
+      {task.status === 'in_progress' && (reviewerId || reviewedAt || reviewNote) && (
+        <Alert
+          tone="err"
+          title={t('reviewRejected')}
+          action={
+            approval ? (
+              <LinkButton to={`/approvals/${encodeURIComponent(approval.id)}`} variant="secondary" size="sm">
+                {t('viewApproval')}
+              </LinkButton>
+            ) : undefined
+          }
+        >
+          <div className="pm-review-meta">
+            {reviewerId && <span>{t('rejectedBy', { name: nameOf(reviewerId) })}</span>}
+            {reviewedAt && <span>{t('timeLabel', { time: formatTaskDateTime(reviewedAt) })}</span>}
+            {reviewNote && <span>{t('reasonLabel', { reason: reviewNote })}</span>}
+          </div>
+        </Alert>
+      )}
+
+      <div className="pm-task-meta">
+        <dl className="pm-task-meta__grid">
+          <div className="pm-task-meta__item">
+            <dt>{t('status')}</dt>
+            <dd>
+              <StatusBadge tone={TASK_TONE[task.status]} dot>
+                {TASK_STATUS_LABEL[task.status]}
+              </StatusBadge>
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('priority')}</dt>
+            <dd>
+              <StatusBadge tone={PRIORITY_TONE[task.priority]}>
+                {PRIORITY_LABEL[task.priority]}
+              </StatusBadge>
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('type')}</dt>
+            <dd>
+              <TypeBadge type={task.type} />
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('project')}</dt>
+            <dd>
+              <Link className="pm-task-meta__link" to={`/projects/${project.id}/tasks`}>
+                {project.key} · {project.name}
+              </Link>
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('assignee')}</dt>
+            <dd role="group" aria-label={t('assignTask')}>
               {!locked && assign.pickAny ? (
-                <Field label={t('assigneeLabel')}>
+                <div className="pm-task-meta__select">
                   <Select
+                    size="sm"
                     aria-label={t('assignTo')}
                     searchable={members.length > 6}
                     searchPlaceholder={t('searchMembers')}
@@ -441,96 +467,182 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
                       )
                     }
                   />
-                </Field>
+                </div>
               ) : (
                 <>
                   <div className="pm-user-cell">
                     {task.assigneeId ? (
                       <>
                         <Avatar size="sm" shape="circle" name={nameOf(task.assigneeId)} title="" />
-                        <span>{nameOf(task.assigneeId)}</span>
+                        <span className="pm-user-cell__name">{nameOf(task.assigneeId)}</span>
                       </>
                     ) : (
                       <span className="hint">{t('unassigned')}</span>
                     )}
                   </div>
-                  {!locked && (assign.canSelfAssign || assign.canUnassignSelf) && (
-                    <div className="actions">
-                      {assign.canSelfAssign && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={busyAction}
-                          onClick={() =>
-                            void run(() => resource.assign(task.id, meId ?? null), t('selfAssigned'))
-                          }
-                        >
-                          {t('claim')}
-                        </Button>
-                      )}
-                      {assign.canUnassignSelf && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={busyAction}
-                          onClick={() => void run(() => resource.assign(task.id, null), t('selfUnassigned'))}
-                        >
-                          {t('unclaim')}
-                        </Button>
-                      )}
-                    </div>
+                  {!locked && assign.canSelfAssign && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyAction}
+                      onClick={() =>
+                        void run(() => resource.assign(task.id, meId ?? null), t('selfAssigned'))
+                      }
+                    >
+                      {t('claim')}
+                    </Button>
+                  )}
+                  {!locked && assign.canUnassignSelf && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyAction}
+                      onClick={() => void run(() => resource.assign(task.id, null), t('selfUnassigned'))}
+                    >
+                      {t('unclaim')}
+                    </Button>
                   )}
                 </>
               )}
-            </div>
-
-            <div className="pm-side-section">
-              <h2 className="pm-side-section__title">{t('details')}</h2>
-              <dl className="pm-kv-list">
-                <div className="pm-kv-row">
-                  <dt>{t('creator')}</dt>
-                  <dd>
-                    <span className="pm-user-cell">
-                      <Avatar size="sm" shape="circle" name={nameOf(task.reporterId)} title="" />
-                      <span>{nameOf(task.reporterId)}</span>
-                    </span>
-                  </dd>
-                </div>
-                <div className="pm-kv-row">
-                  <dt>{t('dueDate')}</dt>
-                  <dd className="dtx-num">{formatDate(task.dueDate)}</dd>
-                </div>
-                <div className="pm-kv-row">
-                  <dt>{t('estimateLabel')}</dt>
-                  <dd className="dtx-num">{task.estimateMinutes ? formatMinutes(task.estimateMinutes) : '—'}</dd>
-                </div>
-                <div className="pm-kv-row">
-                  <dt>{t('labels')}</dt>
-                  <dd>
-                    {task.labels.length ? (
-                      <div className="pm-tag-list">
-                        {task.labels.map((label) => (
-                          <Badge key={label} size="sm" tone="neutral">
-                            {label}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      '—'
-                    )}
-                  </dd>
-                </div>
-                {task.updatedAt && (
-                  <div className="pm-kv-row">
-                    <dt>{t('updated')}</dt>
-                    <dd className="dtx-num">{shortTime(task.updatedAt)}</dd>
-                  </div>
-                )}
-              </dl>
-            </div>
-          </Card>
-        </aside>
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('dueDate')}</dt>
+            <dd>
+              <span className={cx('dtx-num', overdue && 'pm-task-due--overdue')}>
+                {formatTaskDate(task.dueDate)}
+              </span>
+              {overdue && (
+                <Badge tone="err" size="sm" icon={<IconAlertTriangle size={12} />}>
+                  {t('overdue')}
+                </Badge>
+              )}
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('estimateLabel')}</dt>
+            <dd className="dtx-num">{task.estimateMinutes ? formatMinutes(task.estimateMinutes) : '—'}</dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('creator')}</dt>
+            <dd>
+              <span className="pm-user-cell">
+                <Avatar size="sm" shape="circle" name={nameOf(task.reporterId)} title="" />
+                <span className="pm-user-cell__name">{nameOf(task.reporterId)}</span>
+              </span>
+            </dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('created')}</dt>
+            <dd className="dtx-num pm-task-meta__time">{formatTaskDateTime(task.createdAt)}</dd>
+          </div>
+          <div className="pm-task-meta__item">
+            <dt>{t('updated')}</dt>
+            <dd className="dtx-num pm-task-meta__time">{task.updatedAt ? formatTaskDateTime(task.updatedAt) : '—'}</dd>
+          </div>
+          <div className="pm-task-meta__item pm-task-meta__item--full">
+            <dt>{t('labels')}</dt>
+            <dd>
+              {task.labels.length ? (
+                task.labels.map((label) => (
+                  <Badge key={label} size="sm" tone="neutral">
+                    {label}
+                  </Badge>
+                ))
+              ) : (
+                <span className="pm-task-empty-val">—</span>
+              )}
+            </dd>
+          </div>
+        </dl>
       </div>
+
+      {allowedNext.length > 0 && (
+        <div className="pm-task-status-bar">
+          <h2 className="pm-task-section__title">{t('changeStatus')}</h2>
+          <div className="actions" role="group" aria-label={t('changeStatus')}>
+            {allowedNext.map((next) =>
+              next === 'in_review' ? (
+                <Button
+                  key={next}
+                  size="sm"
+                  disabled={busyAction}
+                  onClick={() => setReviewConfirmOpen(true)}
+                >
+                  {t(TRANSITION_BUTTON_LABEL[next])}
+                </Button>
+              ) : (
+                <Button
+                  key={next}
+                  variant="secondary"
+                  size="sm"
+                  disabled={busyAction}
+                  onClick={() =>
+                    void run(
+                      () => resource.changeStatus(task.id, next, task.version),
+                      t('statusChanged', { status: TASK_STATUS_LABEL[next] }),
+                    )
+                  }
+                >
+                  {t(TRANSITION_BUTTON_LABEL[next])}
+                </Button>
+              ),
+            )}
+          </div>
+        </div>
+      )}
+
+      <section className="pm-task-section" aria-labelledby={descHeadingId}>
+        <h2 id={descHeadingId} className="pm-task-section__title">
+          {t('taskDescription')}
+        </h2>
+        {task.description?.trim() ? (
+          <p className="pm-task-desc">{task.description}</p>
+        ) : (
+          <p className="pm-task-empty">{t('noDescription')}</p>
+        )}
+      </section>
+
+      {sortedFields.length > 0 && (
+        <section
+          className="pm-task-section"
+          aria-labelledby={customHeadingId}
+          data-schema-version={task.schemaVersion ?? undefined}
+        >
+          <h2 id={customHeadingId} className="pm-task-section__title">
+            {t('customTitle')}
+          </h2>
+          <dl className="pm-task-fields-grid">
+            {sortedFields.map((field) => {
+              const current = data.currentType?.fields?.find((item) => item.key === field.key);
+              const inactive = !field.active || (current && !current.active);
+              const raw = task.customFields?.[field.key];
+              return (
+                <div
+                  key={field.key}
+                  className={cx('pm-task-field-item', field.type === 'textarea' && 'pm-task-field-item--wide')}
+                >
+                  <dt>
+                    {field.label}
+                    {inactive ? ` ${t('customInactive')}` : ''}
+                  </dt>
+                  <dd>{renderCustomValue(field, raw)}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+
+      <TaskAttachments taskId={task.id} mayEdit={mayEdit} isManager={canDelete} meId={meId} />
+
+      <TaskComments taskId={task.id} />
+    </>
+  );
+
+  return (
+    <div className={wrapClass}>
+      {mode === 'page' ? <div className="pm-task-sheet">{content}</div> : content}
 
       <Dialog
         open={reviewConfirmOpen}
@@ -554,6 +666,35 @@ export function TaskDetailPanel({ taskId, mode = 'page', onLoaded, onDeleted }: 
               }}
             >
               {t('confirmReview')}
+            </Button>
+          </>
+        }
+      />
+
+      <Dialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title={t('deleteConfirmTitle')}
+        description={t('deleteConfirmDescription', { key: task.key, title: task.title })}
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setDeleteConfirmOpen(false)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={busyAction}
+              onClick={() => {
+                setDeleteConfirmOpen(false);
+                void run(
+                  () => resource.deleteTask(task.id),
+                  undefined,
+                  () => onDeleted?.(project.id),
+                );
+              }}
+            >
+              {t('delete')}
             </Button>
           </>
         }

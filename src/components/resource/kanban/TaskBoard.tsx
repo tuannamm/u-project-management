@@ -89,21 +89,21 @@ function Card({ task, projectId, projectLocked, pending, nameOf, onMove, shouldS
 function Column({ status, column, dragging, eligible, isOrigin, projectId, projectLocked, pendingIds, nameOf, onMove, onCreate, retry, loadMore, shouldSuppressClick }: { status: TaskStatus; column: ReturnType<typeof useTaskBoard>['columns'][TaskStatus]; dragging: boolean; eligible: boolean; isOrigin: boolean; projectId?: string; projectLocked?: boolean; pendingIds: ReadonlySet<string>; nameOf: CardProps['nameOf']; onMove: CardProps['onMove']; onCreate?: () => void; retry: () => void; loadMore: () => void; shouldSuppressClick: CardProps['shouldSuppressClick'] }) {
   const { t } = useTranslation('tasks');
   const { setNodeRef, isOver } = useDroppable({ id: status, disabled: !eligible });
+  const { setNodeRef: setHeaderRef, isOver: isOverHeader } = useDroppable({ id: `${status}-header`, data: { status }, disabled: !eligible });
   const disallowed = dragging && !eligible && !isOrigin;
   return <section
-    ref={setNodeRef}
     data-drop-state={dragging ? (eligible ? 'eligible' : isOrigin ? 'origin' : 'disallowed') : undefined}
-    className={`kanban-column${eligible ? ' kanban-column--eligible' : ''}${disallowed ? ' kanban-column--disallowed' : ''}${isOver ? ' kanban-column--over' : ''}`}
+    className={`kanban-column${eligible ? ' kanban-column--eligible' : ''}${disallowed ? ' kanban-column--disallowed' : ''}${isOver || isOverHeader ? ' kanban-column--over' : ''}`}
     aria-label={TASK_STATUS_LABEL[status]}
   >
-    <header className="kanban-column__header"><h2>{TASK_STATUS_LABEL[status]}</h2><span className="kanban-column__count">{column.items.length}{column.hasMore ? '+' : ''}</span>{status === 'todo' && projectId && onCreate && <Button variant="ghost" size="sm" onClick={onCreate}>{t('add')}</Button>}</header>
-    <div className="kanban-column__body">
+    <header ref={setHeaderRef} className="kanban-column__header"><h2>{TASK_STATUS_LABEL[status]}</h2><span className="kanban-column__count">{column.items.length}{column.hasMore ? '+' : ''}</span>{status === 'todo' && projectId && onCreate && <Button variant="ghost" size="sm" onClick={onCreate}>{t('add')}</Button>}</header>
+    <div className="kanban-column__body"><div ref={setNodeRef} className="kanban-column__items">
       {column.items.map(task => <Card key={task.id} task={task} projectId={projectId} projectLocked={projectLocked} pending={pendingIds.has(task.id)} nameOf={nameOf} onMove={onMove} shouldSuppressClick={shouldSuppressClick} />)}
       {column.loading && <p role="status">{t('kanbanLoading')}</p>}
       {column.error && <div role="alert"><p>{t('loadError')}</p><Button variant="secondary" size="sm" onClick={retry}>{t('retry')}</Button></div>}
       {!column.loading && !column.error && column.items.length === 0 && <p className="kanban-column__empty">{t('kanbanEmpty')}</p>}
       {column.hasMore && !column.loading && !column.error && <Button variant="secondary" size="sm" onClick={loadMore}>{t('kanbanLoadMore')}</Button>}
-    </div>
+    </div></div>
   </section>;
 }
 
@@ -131,7 +131,8 @@ export function TaskBoard({ resource, projectId, projectLocked, filters, onCreat
     setActive(null);
     clearSuppression();
     const task = dragged.data.current?.task as TaskListItem | undefined;
-    if (task && over && TASK_STATUSES.includes(over.id as TaskStatus)) requestMove(task, over.id as TaskStatus);
+    const status = over?.data.current?.status ?? over?.id;
+    if (task && TASK_STATUSES.includes(status as TaskStatus)) requestMove(task, status as TaskStatus);
   };
   return <>
     {error && <p role="alert">{t('kanbanMoveError')}</p>}

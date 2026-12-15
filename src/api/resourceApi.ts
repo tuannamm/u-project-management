@@ -18,6 +18,29 @@ export interface AttachmentLimits {
   inlineMimeTypes: string[];
 }
 
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  body: string | null;
+  createdAt: string;
+  editedAt: string | null;
+  deleted: boolean;
+  version: number;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export interface TaskCommentPage {
+  items: TaskComment[];
+  pageInfo: {
+    limit: number;
+    hasNext: boolean;
+    nextCursor: string | null;
+  };
+}
+
 // Kiểu dữ liệu và route theo CONTRACT mục 3–4 (w-resource-management qua gateway).
 
 export interface Paged<T> {
@@ -448,6 +471,14 @@ export function resourceApi(api: ApiClient) {
     confirmAttachment: (id: string, fileId: string) => api.post<TaskAttachment>(`/tasks/${enc(id)}/attachments/${enc(fileId)}/confirm`),
     attachmentUrl: (id: string, fileId: string, disposition: 'inline' | 'attachment') => api.get<{ url: string; expiresAt: string }>(`/tasks/${enc(id)}/attachments/${enc(fileId)}/url?disposition=${disposition}`),
     deleteAttachment: (id: string, fileId: string) => api.delete<null>(`/tasks/${enc(id)}/attachments/${enc(fileId)}`),
+    listComments: (id: string, params: { cursor?: string; limit?: number } = {}) =>
+      api.get<TaskCommentPage>(`/tasks/${enc(id)}/comments${toQuery(params)}`),
+    addComment: (id: string, body: string) =>
+      api.post<TaskComment>(`/tasks/${enc(id)}/comments`, { body }),
+    editComment: (id: string, commentId: string, body: string, version: number) =>
+      api.patch<TaskComment>(`/tasks/${enc(id)}/comments/${enc(commentId)}`, { body, version }),
+    deleteComment: (id: string, commentId: string, version: number) =>
+      api.delete<TaskComment>(`/tasks/${enc(id)}/comments/${enc(commentId)}`, { version }),
     updateTask: (id: string, patch: UpdateTaskInput) => api.patch<Task>(`/tasks/${enc(id)}`, patch),
     changeStatus: (id: string, status: TaskStatus, version?: number) =>
       api.post<Task>(`/tasks/${enc(id)}/status`, { status, ...(version !== undefined && { version }) }),

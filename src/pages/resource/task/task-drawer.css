@@ -4,12 +4,12 @@
 
 .pm-task-panel--drawer {
   display: grid;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
 }
 
-.pm-task-panel--drawer .pm-task-layout {
-  grid-template-columns: minmax(0, 1fr);
+.dtx-drawer.pm-task-drawer .dtx-dialog__title {
+  overflow-wrap: anywhere;
 }
 
 .pm-task-drawer__full-link {

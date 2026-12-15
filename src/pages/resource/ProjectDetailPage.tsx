@@ -1,3 +1,4 @@
+import { formatDay } from '../../i18n/format';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -244,7 +245,7 @@ export function ProjectDetailPage() {
               <strong className="dtx-num">
                 {current.startDate || current.endDate
                   ? `${formatDate(current.startDate)} → ${formatDate(current.endDate)}`
-                  : t('createdAt', { date: formatDate(current.createdAt.slice(0, 10)) })}
+                  : t('createdAt', { date: formatDay(current.createdAt) })}
               </strong>
             </span>
           </div>

@@ -109,5 +109,8 @@
   "reviewText57": "Total:",
   "reviewText58": "Includes approved entries",
   "reviewText59": "No members or entries yet.",
-  "shortfall": " · Shortfall: {{time}}"
+  "shortfall": " · Shortfall: {{time}}",
+  "submitConfirm": "Submit",
+  "submitDialogSummary": "Submit time entries for {{from}} – {{to}} for approval.",
+  "includeApprovedHint": "By default, only unapproved or changed entries are sent. Check this to also include previously approved entries for re-review."
 }

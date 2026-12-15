@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useId } from 'react';
 import type { FieldDefinition, FieldValue } from '../../../api/typesApi';
 import { DatePicker } from '../../../components/kit/DatePicker';
+import { DateTimePicker } from '../../../components/kit/DateTimePicker';
 import { Button } from '../../../components/kit/Button';
 import { Field, Input, Textarea } from '../../../components/kit/Field';
 import { Select, type SelectOption } from '../../../components/kit/Select';
@@ -34,7 +35,7 @@ export function CustomFieldInput({ field, value, onChange, error, participants =
       break;
     case 'datetime': {
       const local = typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(Date.parse(value) - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-      control = <Input type="datetime-local" value={local} disabled={disabled} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
+      control = <DateTimePicker label={label} value={local} disabled={disabled} onValueChange={next => onChange(next ? new Date(next).toISOString() : null)} />;
       break;
     }
     default:

@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
-import { approvalApi, type ApprovalStatus } from '../../api/approvalApi';
-import { Alert, Button, Card, CursorPagination, DataTable, EmptyState, Select, Tabs } from '../../components/kit';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { approvalApi, type ApprovalRequest, type ApprovalStatus } from '../../api/approvalApi';
+import { Alert, Button, Card, CursorPagination, EmptyState, Select, Tabs } from '../../components/kit';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { useLoad } from '../../hooks/useLoad';
-import { intlLocale } from '../../i18n/format';
+import { useUserNames } from '../../hooks/useUserNames';
+import { formatDay } from '../../i18n/format';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { TimesheetReviewListPage } from '../resource/TimesheetReviewPages';
+import { ApprovalDetailPanel } from './ApprovalDetailPanel';
 import './approvals.css';
 
 const tones = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
@@ -16,6 +18,8 @@ export function ApprovalsPage() {
   const { t } = useTranslation('approvals');
   const { can } = usePermissions();
   const [params, setParams] = useSearchParams();
+  const { id } = useParams();
+  const navigate = useNavigate();
   const subject = params.get('type');
   const type = subject === 'project' || subject === 'timesheet' ? subject : 'task';
   const scopes = [
@@ -33,35 +37,44 @@ export function ApprovalsPage() {
     { to: '/approvals?type=timesheet', label: t('text9') },
     { to: '/approvals?type=project', label: t('text8') },
   ];
+  const select = useCallback((next?: string) => navigate({ pathname: next ? `/approvals/${encodeURIComponent(next)}` : '/approvals', search: params.toString() }), [navigate, params]);
+  const onLoaded = useCallback((request: ApprovalRequest) => {
+    if (!params.has('type') && ['task', 'timesheet', 'project'].includes(request.subject.type)) {
+      const next = new URLSearchParams(params);
+      next.set('type', request.subject.type);
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams]);
+
+  if (id && scope === 'weeks') return <Navigate replace to={{ pathname: '/approvals', search: params.toString() }} />;
 
   return (
-    <div className="pm-page">
+    <div className={`pm-page pm-approvals-page${id ? ' has-selection' : ''}`}>
       <div className="pm-page-head"><div><h1>{t('text0')}</h1><p className="hint">{t('text1')}</p></div></div>
-      <Card className="pm-tab-wrap pm-approvals">
-        <Tabs items={tabs} label={t('text6')} activePath={`/approvals?type=${type}`}>
-          <div className="pm-approval-filters">
-            <Select aria-label={t('scope')} value={scope} items={scopes}
-              onValueChange={next => setParams({ type, scope: next || 'inbox' })} />
-            {scope !== 'weeks' && (
-              <Select aria-label={t('text11')} value={status || ''}
+      <div className="pm-approvals-split">
+        <Card className="pm-tab-wrap pm-approvals pm-approvals-list-pane">
+          <Tabs items={tabs} label={t('text6')} activePath={`/approvals?type=${type}`}>
+            <div className="pm-approval-filters">
+              <Select aria-label={t('scope')} value={scope} items={scopes}
+                onValueChange={next => navigate({ pathname: '/approvals', search: new URLSearchParams({ type, scope: next || 'inbox' }).toString() })} />
+              {scope !== 'weeks' && <Select aria-label={t('text11')} value={status || ''}
                 onValueChange={next => setParams({ type, scope, status: next || '' })}
-                items={[{ value: '', label: t('text12') }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} />
+                items={[{ value: '', label: t('text12') }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} />}
+            </div>
+            {scope === 'weeks' ? <TimesheetReviewListPage /> : (
+              <Requests key={`${type}-${scope}-${status}`} type={type} scope={scope} status={status} labels={labels} selected={id} select={select} onLoaded={onLoaded} />
             )}
-          </div>
-          {scope === 'weeks' ? <TimesheetReviewListPage /> : (
-            <Requests key={`${type}-${scope}-${status}`} type={type} scope={scope} status={status} labels={labels} />
-          )}
-        </Tabs>
-      </Card>
+          </Tabs>
+        </Card>
+        {scope === 'weeks' && <div className="pm-approval-detail-pane"><EmptyState title={t('selectRequest')} /></div>}
+      </div>
     </div>
   );
 }
 
-function Requests({ type, scope, status, labels }: {
-  type: string;
-  scope: string;
-  status?: ApprovalStatus;
-  labels: Record<ApprovalStatus, string>;
+function Requests({ type, scope, status, labels, selected, select, onLoaded }: {
+  type: string; scope: string; status?: ApprovalStatus; labels: Record<ApprovalStatus, string>;
+  selected?: string; select: (id?: string) => void; onLoaded: (request: ApprovalRequest) => void;
 }) {
   const { t } = useTranslation('approvals');
   const { api } = usePermissions();
@@ -73,32 +86,39 @@ function Requests({ type, scope, status, labels }: {
     return scope === 'mine' ? service.listMine(query) : scope === 'all' ? service.listAll(query) : service.listInbox(query);
   }, [service, scope, status, type, cursors]);
   const { data, error, loading, reload } = useLoad(load);
-  if (error) return <Alert tone="err" title={t('text16')} action={<Button variant="secondary" onClick={reload}>{t('text17')}</Button>}>{error}</Alert>;
+  const items = data?.items || [];
+  const nameOf = useUserNames(items.map(item => item.requestedBy.type === 'user' ? item.requestedBy.id : undefined));
   const next = data?.pageInfo?.nextCursor;
-  return (
-    <>
-      <DataTable caption={t('text2')} loading={loading && !data} rows={data?.items || []} rowKey={item => item.id}
-        empty={<EmptyState title={t('text18')} />}
-        columns={[
-          { key: 'subject', header: t('text19'), render: item => (
-            <Link className="pm-approval-link" to={`/approvals/${encodeURIComponent(item.id)}`} state={{ filters: params.toString() }}>
-              {item.subject.label}
-            </Link>
-          ) },
-          { key: 'status', header: t('text21'), render: item => <StatusBadge dot tone={tones[item.status]}>{labels[item.status]}</StatusBadge> },
-          { key: 'created', header: t('text22'), render: item => new Date(item.createdAt).toLocaleDateString(intlLocale()) },
-          { key: 'view', mobileLabel: t('text23'), header: <span className="dtx-sr">{t('view')}</span>, align: 'right', render: item => (
-            <Link className="dtx-btn dtx-btn--secondary dtx-btn--sm" to={`/approvals/${encodeURIComponent(item.id)}`}
-              state={{ filters: params.toString() }} aria-label={`${t('view')} · ${item.subject.label}`}>{t('view')}</Link>
-          ) },
-        ]}
-      />
-      {(cursors.length > 0 || data?.pageInfo?.hasNext) && (
-        <div className="pm-tab-foot">
-          <CursorPagination hasPrev={cursors.length > 0} hasNext={!!data?.pageInfo?.hasNext && !!next} loading={loading}
-            onPrev={() => setCursors(s => s.slice(0, -1))} onNext={() => { if (next) setCursors(s => [...s, next]); }} />
-        </div>
-      )}
-    </>
-  );
+  const decided = () => {
+    const index = items.findIndex(item => item.id === selected);
+    reload();
+    if (index >= 0) select(items[index + 1]?.id || items[index - 1]?.id);
+  };
+  return <>
+    {error && <Alert tone="err" title={t('text16')} action={<Button variant="secondary" onClick={reload}>{t('text17')}</Button>}>{error}</Alert>}
+    {loading && !data && <p>{t('loading')}</p>}
+    {!loading && !error && items.length === 0 && <EmptyState title={t('text18')} />}
+    <div className="pm-approval-list" onKeyDown={event => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const index = items.findIndex(item => item.id === selected);
+      const target = Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+      if (!items[target]) return;
+      event.preventDefault();
+      select(items[target].id);
+      (event.currentTarget.querySelectorAll<HTMLAnchorElement>('a')[target])?.focus();
+    }}>
+      {items.map(item => <Link key={item.id} className={`pm-approval-row${selected === item.id ? ' is-selected' : ''}`}
+        to={{ pathname: `/approvals/${encodeURIComponent(item.id)}`, search: params.toString() }} aria-current={selected === item.id ? 'true' : undefined}>
+        <span className="pm-approval-row-top"><strong>{item.subject.label}</strong><StatusBadge dot tone={tones[item.status]}>{labels[item.status]}</StatusBadge></span>
+        <span className="pm-approval-row-meta">{item.scope?.label || '—'} · {item.requestedBy.type === 'system' ? t('text31') : nameOf(item.requestedBy.id)} · <time dateTime={item.createdAt}>{formatDay(item.createdAt)}</time></span>
+      </Link>)}
+    </div>
+    {(cursors.length > 0 || data?.pageInfo?.hasNext) && <div className="pm-tab-foot">
+      <CursorPagination hasPrev={cursors.length > 0} hasNext={!!data?.pageInfo?.hasNext && !!next} loading={loading}
+        onPrev={() => setCursors(s => s.slice(0, -1))} onNext={() => { if (next) setCursors(s => [...s, next]); }} />
+    </div>}
+    <div className="pm-approval-detail-pane">
+      {selected ? <><Button className="pm-approval-back" variant="secondary" onClick={() => select()}>{t('text54')}</Button><ApprovalDetailPanel key={selected} id={selected} onDecided={decided} onLoaded={onLoaded} /></> : <EmptyState title={t('selectRequest')} />}
+    </div>
+  </>;
 }

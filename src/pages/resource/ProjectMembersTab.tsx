@@ -1,3 +1,4 @@
+import { formatDay } from '../../i18n/format';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExportButton } from '../../components/resource/ExportButton';
@@ -17,7 +18,6 @@ import { resourceErrorMessage } from '../../components/resource/resourceError';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey';
 import { useMeId } from '../../hooks/useMe';
 import { useUserNames } from '../../hooks/useUserNames';
-import { formatDate } from '../../lib/week';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { useProject } from './projectContext';
 
@@ -126,7 +126,7 @@ export function ProjectMembersTab() {
           {
             key: 'addedAt',
             header: t('addedAt'),
-            render: (m) => <span className="dtx-num">{formatDate(m.addedAt.slice(0, 10))}</span>,
+            render: (m) => <span className="dtx-num">{formatDay(m.addedAt)}</span>,
           },
           {
             key: 'actions',

@@ -109,5 +109,8 @@
   "reviewText57": "Tổng:",
   "reviewText58": "Gồm bản ghi đã duyệt",
   "reviewText59": "Chưa có thành viên hoặc bản ghi.",
-  "shortfall": " · Thiếu: {{time}}"
+  "shortfall": " · Thiếu: {{time}}",
+  "submitConfirm": "Gửi duyệt",
+  "submitDialogSummary": "Gửi duyệt các bản ghi thời gian trong tuần {{from}} – {{to}}.",
+  "includeApprovedHint": "Mặc định chỉ gửi các bản ghi chưa duyệt hoặc có thay đổi. Chọn mục này để gửi lại cả các bản ghi đã được duyệt trước đó."
 }

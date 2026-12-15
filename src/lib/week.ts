@@ -1,7 +1,7 @@
 // Toán tuần cho chấm công. Ngày luôn là chuỗi 'YYYY-MM-DD' (không múi giờ) và tuần bắt đầu từ thứ Hai.
 // Tính bằng UTC để tránh lệch ngày do giờ mùa hè/múi giờ của trình duyệt.
 import i18n from '../i18n';
-import { intlLocale } from '../i18n/format';
+import { formatDate as formatKitDate } from '../components/kit/date';
 
 const DAY_MS = 86_400_000;
 
@@ -57,7 +57,7 @@ export const weekdayLabel = (date: string): string => i18n.language === 'vi'
 /** 2026-03-09 -> 09/03/2026 */
 export function formatDate(date?: string): string {
   if (!date) return '—';
-  return new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(toUtc(date));
+  return formatKitDate(date);
 }
 
 /** 90 -> "1g 30p", 0 -> "0p". */

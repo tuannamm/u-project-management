@@ -76,3 +76,6 @@
 .dtx-cal__foot { display: flex; justify-content: space-between; margin: 4px -8px -8px; padding: 4px; border-top: 1px solid var(--dtx-border); }
 .dtx-cal__only { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
 .dtx-cal__foot { flex-wrap: wrap; gap: 4px; }
+.dtx-datetime { display: flex; gap: 8px; align-items: flex-start; }
+.dtx-datetime .dtx-date { flex: 1; }
+.dtx-datetime > .dtx-input { width: 6.5rem; }

@@ -200,8 +200,8 @@ export function DatePicker({
   className,
   'aria-label': ariaLabel,
 }: DatePickerProps) {
-  const { t, i18n } = useTranslation('shared');
-  const format = formatProp ?? (i18n.language === 'en' ? 'MM/dd/yyyy' : DEFAULT_DATE_FORMAT);
+  const { t } = useTranslation('shared');
+  const format = formatProp ?? DEFAULT_DATE_FORMAT;
   const placeholder = placeholderProp ?? format.toLowerCase();
   const field = useFieldControlProps();
   const [inner, setInner] = useState(defaultValue);
@@ -348,8 +348,8 @@ export function DateRangePicker({
   name,
   className,
 }: DateRangePickerProps) {
-  const { t, i18n } = useTranslation('shared');
-  const format = formatProp ?? (i18n.language === 'en' ? 'MM/dd/yyyy' : DEFAULT_DATE_FORMAT);
+  const { t } = useTranslation('shared');
+  const format = formatProp ?? DEFAULT_DATE_FORMAT;
   const placeholder = placeholderProp ?? t('selectRange');
   const [inner, setInner] = useState(defaultValue);
   const range = value ?? inner;

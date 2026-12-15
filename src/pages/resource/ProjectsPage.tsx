@@ -1,3 +1,4 @@
+import { formatDay } from '../../i18n/format';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,6 @@ import { TypeFilter } from '../../components/resource/TypeSelect';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL } from '../../components/resource/labels';
 import { useLoad } from '../../hooks/useLoad';
 import { useUserNames } from '../../hooks/useUserNames';
-import { formatDate } from '../../lib/week';
 import { Can, usePermissions } from '../../permissions/PermissionsProvider';
 import './project/resource-pages.css';
 
@@ -276,7 +276,7 @@ export function ProjectsPage() {
                 header: t('created'),
                 render: (project) => (
                   <span className="dtx-num" title={shortTime(project.createdAt)}>
-                    {formatDate(project.createdAt.slice(0, 10))}
+                    {formatDay(project.createdAt)}
                   </span>
                 ),
               },

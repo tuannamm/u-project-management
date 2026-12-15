@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { ApiError } from '../../../api/apiClient';
 import type { FieldDefinition, FieldType } from '../../../api/typesApi';
 import { CustomFieldInput } from './CustomFieldInput';
+import { InlineDatetimeField } from './InlineTaskFields';
 import { serverFieldErrors, validateField, validateFields } from './customFields';
 
 const field = (type: FieldType): FieldDefinition => ({ key: 'field', label: 'Example', type, required: false, defaultValue: null, helpText: null, order: 0, active: true, config: {}, options: [{ value: 'a', label: 'A', active: true }] });
@@ -58,7 +59,9 @@ it('updates checkbox, multiselect, date and datetime inputs', () => {
   fireEvent.change(screen.getByLabelText('Example'), { target: { value: '29/02/2024' } });
   expect(onChange).toHaveBeenLastCalledWith('2024-02-29');
   rerender(<CustomFieldInput field={field('datetime')} value={null} onChange={onChange} />);
-  fireEvent.change(screen.getByLabelText('Example'), { target: { value: '2024-02-29T12:00' } });
+  fireEvent.change(screen.getByLabelText('Example'), { target: { value: '29/02/2024' } });
+  rerender(<CustomFieldInput field={field('datetime')} value={onChange.mock.calls[onChange.mock.calls.length - 1][0]} onChange={onChange} />);
+  fireEvent.change(screen.getByLabelText('Example (HH:mm)'), { target: { value: '12:00' } });
   expect(onChange).toHaveBeenLastCalledWith(new Date('2024-02-29T12:00').toISOString());
 });
 
@@ -66,4 +69,16 @@ it('maps required and invalid server errors and rejects oversized values', () =>
   expect(serverFieldErrors(new ApiError({ status: 422, code: 'CUSTOM_FIELD_REQUIRED', details: { fields: [{ key: 'one', rule: 'required' }, { key: null, rule: 'total_size' }] } }))).toEqual({ one: 'required' });
   expect(serverFieldErrors(new ApiError({ status: 422, code: 'CUSTOM_FIELD_INVALID', details: { fields: [{ key: 'two', rule: 'format' }] } }))).toEqual({ two: 'invalid' });
   expect(validateFields([], { many: 'é'.repeat(8192) }, []).$size).toBe('total_size');
+});
+
+
+it('round trips inline local datetime values through UTC', async () => {
+  const onSave = jest.fn().mockResolvedValue({ ok: true });
+  render(<InlineDatetimeField field={field('datetime')} value={new Date('2024-02-29T09:30').toISOString()} display="Existing" editable validate={() => undefined} onSave={onSave} />);
+  userEvent.click(screen.getByRole('button', { name: /Example/ }));
+  expect(screen.getByLabelText('Example')).toHaveValue('29/02/2024');
+  expect(screen.getByLabelText('Example (HH:mm)')).toHaveValue('09:30');
+  fireEvent.change(screen.getByLabelText('Example (HH:mm)'), { target: { value: '23:15' } });
+  userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+  expect(onSave).toHaveBeenCalledWith(new Date('2024-02-29T23:15').toISOString());
 });

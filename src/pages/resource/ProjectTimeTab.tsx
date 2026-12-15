@@ -8,6 +8,7 @@ import { timesheetApi } from '../../api/timesheetApi';
 import { Avatar } from '../../components/kit/Avatar';
 import { IconChevronLeft, IconChevronRight } from '../../components/kit/icons';
 import { Button } from '../../components/kit/Button';
+import { Dialog } from '../../components/kit/Overlays';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { TimesheetStatusBadge } from '../../components/resource/TimesheetParts';
 import { useLoad } from '../../hooks/useLoad';
@@ -32,6 +33,7 @@ export function ProjectTimeTab() {
   const [week, setWeek] = useState(() =>
     weekStartOf(weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam) ? weekParam : today()),
   );
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [includeApproved, setIncludeApproved] = useState(false);
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,13 +43,25 @@ export function ProjectTimeTab() {
   const entries = (data?.entries ?? []).filter(e => !e.deletedAt);
   const userIds = Array.from(new Set([...members.map(m => m.userId), ...entries.map(e => e.userId)]));
   const nameOf = useUserNames(userIds);
+  function openConfirm() {
+    setIncludeApproved(false);
+    setConfirmOpen(true);
+  }
+  function closeConfirm() {
+    if (busy) return;
+    setConfirmOpen(false);
+  }
   async function submit() {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true); setActionError('');
-    try { await sheets.submit(project.id, week, includeApproved); reload(); }
-    catch (failure) {
+    try {
+      await sheets.submit(project.id, week, includeApproved);
+      setConfirmOpen(false);
+      reload();
+    } catch (failure) {
       setActionError(errorMessage(failure));
+      setConfirmOpen(false);
       // Dự án vừa bị khóa: tải lại để hiện banner và ẩn thao tác gửi.
       if (failure instanceof ApiError && (failure.code === 'PROJECT_LOCKED' || failure.code === 'PROJECT_ARCHIVED')) reloadProject();
     }
@@ -55,6 +69,8 @@ export function ProjectTimeTab() {
   }
   const days = weekDays(week);
   const currentDay = today();
+  const canSubmit = !loading && !error && Boolean(data) && project.myRole === 'manager' && project.status === 'active' && data?.status !== 'submitted';
+  const submitLabel = data?.status === 'draft' ? t('reviewText54') : t('reviewText55');
   return (
     <div className="pm-week">
       <div className="pm-tab-head">
@@ -72,7 +88,12 @@ export function ProjectTimeTab() {
             <Button variant="ghost" onClick={() => setWeek(weekStartOf(currentDay))}>{t('thisWeek')}</Button>
           )}
         </div>
-        <ExportButton align="end" type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: days[6] }} />
+        <div className="pm-tab-head__actions">
+          {canSubmit && (
+            <Button disabled={busy} onClick={openConfirm}>{submitLabel}</Button>
+          )}
+          <ExportButton align="end" type="project-time-entries" params={{ projectId: project.id }} filters={{ from: week, to: days[6] }} />
+        </div>
       </div>
       {loading && <p role="status">{t('reviewText14')}</p>}
       {error && <p role="alert">{error} <Button onClick={reload}>{t('reviewText13')}</Button></p>}
@@ -123,13 +144,33 @@ export function ProjectTimeTab() {
           </div>
         ) : <p>{t('reviewText59')}</p>}
         <p className="hint">{t('reviewText56')}</p>
-        {project.myRole === 'manager' && project.status === 'active' && data.status !== 'submitted' && (
-          <div className="pm-week-submit">
-            <label><input type="checkbox" checked={includeApproved} onChange={e => setIncludeApproved(e.target.checked)} /> {t('reviewText53')}</label>
-            <Button disabled={busy} onClick={() => void submit()}>{data.status === 'draft' ? t('reviewText54') : t('reviewText55')}</Button>
-          </div>
-        )}
       </>}
+      {data && (
+        <Dialog
+          open={confirmOpen}
+          onOpenChange={(next) => { if (!next) closeConfirm(); }}
+          title={submitLabel}
+          description={t('submitDialogSummary', { from: formatDate(week), to: formatDate(days[6]) })}
+          footer={(
+            <>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={closeConfirm}>{t('reviewText45')}</Button>
+              <Button size="sm" disabled={busy} onClick={() => void submit()}>{t('submitConfirm')}</Button>
+            </>
+          )}
+        >
+          <div className="pm-dialog-form">
+            <label className="pm-week-include-approved">
+              <input
+                type="checkbox"
+                checked={includeApproved}
+                onChange={e => setIncludeApproved(e.target.checked)}
+              />
+              <span>{t('reviewText53')}</span>
+            </label>
+            <p className="pm-week-include-hint">{t('includeApprovedHint')}</p>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

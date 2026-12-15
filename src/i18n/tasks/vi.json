@@ -204,5 +204,13 @@
   "commentShortcutHint": "Ctrl+Enter để gửi",
   "commentTooLong": "Bình luận không được vượt quá {{max}} ký tự.",
   "commentConflict": "Bình luận này đã thay đổi, hãy tải lại để xem bản mới nhất",
-  "commentLoadError": "Không thể tải bình luận."
+  "commentLoadError": "Không thể tải bình luận.",
+  "editField": "Sửa {{field}}",
+  "clickToEdit": "Nhấn để chỉnh sửa",
+  "inlineVersionConflict": "Công việc này đã được người khác thay đổi",
+  "inlineShortcutHint": "Ctrl/Cmd+Enter để lưu",
+  "addLabel": "Thêm nhãn",
+  "addLabelPlaceholder": "Tên nhãn…",
+  "removeLabel": "Xóa nhãn {{label}}",
+  "dueDateCannotClear": "Không thể xóa trống hạn hoàn thành."
 }

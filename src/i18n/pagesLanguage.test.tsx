@@ -8,7 +8,7 @@ import { accountRoutes } from '../pages/account/routes';
 import { userManagementRoutes } from '../pages/user-management/routes';
 import { fakeApi, renderWithAccess } from '../testUtils';
 import i18n from './index';
-import { formatPersonName } from './format';
+import { formatDateTime, formatDay, formatPersonName } from './format';
 
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 
@@ -25,7 +25,7 @@ it('switches the approvals page (text and dates) between Vietnamese and English 
   await switchTo('en');
   expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
   expect(screen.getByText('Awaiting my approval')).toBeInTheDocument();
-  expect(screen.getByText('12/31/2026')).toBeInTheDocument();
+  expect(screen.getByText('31/12/2026')).toBeInTheDocument();
 });
 
 it('switches the user list and role pages', async () => {
@@ -63,4 +63,17 @@ it('orders person names by locale', async () => {
   await switchTo('en');
   expect(formatPersonName(name)).toBe('Lan Nguyễn');
   expect(formatPersonName({ firstName: ' Lan ' })).toBe('Lan');
+});
+
+it.each(['vi', 'en'] as const)('formats dates consistently in %s', async language => {
+  await switchTo(language);
+  const date = new Date(2026, 11, 31, 13, 5);
+  expect(formatDay('2026-12-31')).toBe('31/12/2026');
+  expect(formatDay(date)).toBe('31/12/2026');
+  expect(formatDateTime(date)).toBe('31/12/2026 13:05');
+});
+
+it('formats a timestamp using its local calendar day', () => {
+  const local = new Date(2026, 11, 16, 3, 0);
+  expect(formatDay(local.toISOString())).toBe('16/12/2026');
 });

@@ -3,6 +3,7 @@ import type { Tone } from '../../components/kit/Badge';
 import { formatHoursValue } from '../resource/project/budgetMath';
 import i18n from '../../i18n';
 import { intlLocale } from '../../i18n/format';
+import { formatDate } from '../../components/kit/date';
 
 /** Định dạng phút sang giờ tiếng Việt có đơn vị (vd. 90 -> "1,5 giờ"). */
 export function formatHours(minutes: number): string {
@@ -21,7 +22,7 @@ export function formatPercent(ratio: number): string {
 /** "2026-12-07" -> "07/12". */
 export function formatShortDay(isoDate: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
-  return new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`));
+  return formatDate(isoDate).slice(0, 5);
 }
 
 export const BUDGET_LEVEL_LABEL: Record<BudgetLevel, string> = {

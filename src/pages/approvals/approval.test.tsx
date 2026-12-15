@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { ApiError } from '../../api/apiClient';
 import { fakeApi, renderWithAccess } from '../../testUtils';
 import { ApprovalDetailPage, decisionError } from './ApprovalDetailPage';
@@ -21,7 +21,7 @@ it('renders budget details from the precheck problem', async () => {
   expect(decisionError(failure)).toContain('Ngân sách: 10 giờ');
   const fake = fakeApi({ 'GET /approvals/a': () => request, 'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }), 'POST /approvals/a/approve': () => { throw failure; } });
   const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: ['approvals:decide'], api: fake.api, path: '/approvals/a' });
-  render(element); fireEvent.click(await screen.findByRole('button', { name: 'Phê duyệt' }));
+  render(element); fireEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Vượt: 1 giờ'));
 });
 
@@ -36,7 +36,7 @@ it.each([
   const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions, api: fake.api, path: '/approvals/a' });
   render(element);
   await screen.findByRole('heading', { name: 'Review task' });
-  expect(Boolean(screen.queryByRole('button', { name: 'Phê duyệt' }))).toBe(allowed);
+  expect(Boolean(screen.queryByRole('button', { name: 'Duyệt' }))).toBe(allowed);
   expect(Boolean(screen.queryByRole('button', { name: 'Từ chối' }))).toBe(allowed);
 });
 
@@ -44,7 +44,7 @@ it('shows the inbox and assigned requests without decide permission', async () =
   const fake = fakeApi({ 'GET /approvals?subjectType=task&limit=10': () => ({ items: [{ ...request, approvers: ['me'] }], pageInfo: { hasNext: false, nextCursor: null } }) });
   const { element } = renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path: '/approvals' });
   render(element);
-  expect(await screen.findByRole('link', { name: 'Review task' })).toHaveAttribute('href', '/approvals/a');
+  expect(await screen.findByRole('link', { name: /Review task/ })).toHaveAttribute('href', '/approvals/a');
   expect(screen.getByRole('tab', { name: 'Công việc' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.queryByRole('button', { name: 'Xuất file' })).not.toBeInTheDocument();
   userEvent.click(screen.getByRole('combobox', { name: 'Phạm vi yêu cầu' }));
@@ -58,10 +58,10 @@ it('shows project timesheets only to authorized reviewers and blocks forged scop
     'GET /projects*': () => ({ items: [], pageInfo: {} }),
   });
   const path = '/approvals?type=timesheet&scope=weeks';
-  const first = render(renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path }).element);
+  const view = render(renderWithAccess(<ApprovalsPage />, { permissions: [], api: fake.api, path }).element);
   expect(await screen.findByText('Không có yêu cầu phù hợp')).toBeInTheDocument();
   expect(fake.calls.some(c => c.route.startsWith('GET /projects'))).toBe(false);
-  first.unmount();
+  view.unmount();
   render(renderWithAccess(<ApprovalsPage />, { permissions: ['timesheets:read-all'], api: fake.api, path }).element);
   expect(await screen.findByText('Bảng công theo dự án')).toBeInTheDocument();
   await waitFor(() => expect(fake.calls.some(c => c.route.startsWith('GET /projects'))).toBe(true));
@@ -76,7 +76,7 @@ it('renders requester and decision maker display names from the directory', asyn
   });
   const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a' });
   render(element);
-  expect(await screen.findByText('Người gửi: Nguyễn An')).toBeInTheDocument();
+  expect(await screen.findByText('Nguyễn An')).toBeInTheDocument();
   expect(await screen.findByText(/Trần Bình.*Đồng ý/)).toBeInTheDocument();
 });
 
@@ -87,7 +87,7 @@ it('labels system requesters and automatic decisions', async () => {
   });
   const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a' });
   render(element);
-  expect(await screen.findByText('Người gửi: Hệ thống')).toBeInTheDocument();
+  expect((await screen.findAllByText('Hệ thống')).length).toBeGreaterThan(0);
   expect(screen.getByText(/Tự động duyệt/)).toBeInTheDocument();
   expect(fake.calls.some(call => call.route.startsWith('GET /directory/users'))).toBe(false);
 });
@@ -102,10 +102,9 @@ it('filters and displays project approvals with link to the review page and form
     'GET /approvals?subjectType=task&limit=10': () => ({ items: [], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
     'GET /approvals?subjectType=project&limit=10': () => ({ items: [projectReq], pageInfo: { hasNext: false, hasPrev: false, nextCursor: null } }),
   });
-  const listView = renderWithAccess(<ApprovalsPage />, { permissions: ['approvals:decide'], api: fakeList.api, path: '/approvals' });
-  const { unmount } = render(listView.element);
+  const { unmount } = render(renderWithAccess(<ApprovalsPage />, { permissions: ['approvals:decide'], api: fakeList.api, path: '/approvals' }).element);
   userEvent.click(screen.getByRole('tab', { name: 'Dự án' }));
-  expect(await screen.findByRole('link', { name: 'Xem · Nộp dự án DXPM (Vòng 1)' })).toHaveAttribute('href', '/approvals/ap-proj');
+  expect(await screen.findByRole('link', { name: /Nộp dự án DXPM/ })).toHaveAttribute('href', '/approvals/ap-proj?type=project');
   await waitFor(() => expect(fakeList.calls.some(c => c.route === 'GET /approvals?subjectType=project&limit=10')).toBe(true));
   unmount();
 
@@ -164,15 +163,15 @@ it('filters and displays project approvals with link to the review page and form
     'GET /directory/users?*': () => ({ items: [{ userId: 'u', displayName: 'Nguyễn An' }] }),
     'POST /approvals/ap-proj/approve': () => { throw budgetFailure; },
   });
-  const detailView = renderWithAccess(
+  const { element } = renderWithAccess(
     <Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>,
     { permissions: ['approvals:decide'], api: fakeDetail.api, path: '/approvals/ap-proj' },
   );
-  render(detailView.element);
+  render(element);
   expect(await screen.findByText(/DXPM · Cổng DXPM/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Xem xét bản ghi và quyết toán dự án' })).toHaveAttribute('href', '/projects/p1/review');
   expect(screen.getByText(/Cảnh báo vượt ngân sách/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
   const errorAlert = await screen.findByText(/Vượt quá ngân sách giờ của dự án/);
   expect(errorAlert).toHaveTextContent('Ngân sách: 10 giờ');
   expect(errorAlert).toHaveTextContent('Đã dùng: 5 giờ');
@@ -202,6 +201,92 @@ it('reloads the project summary after approving until it leaves Chờ duyệt', 
   const { element } = renderWithAccess(<Routes><Route path="/approvals/:id" element={<ApprovalDetailPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a' });
   render(element);
   await screen.findByText(/Dự án: DXPM · Cổng · Trạng thái: Chờ duyệt/);
-  fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
   expect(await screen.findByText(/Dự án: DXPM · Cổng · Trạng thái: Hoàn tất/, undefined, { timeout: 4000 })).toBeInTheDocument();
+});
+
+
+it('selects rows, supports keyboard navigation and browser Back, and advances after approval', async () => {
+  let approved = false;
+  const second = { ...request, id: 'b', subject: { ...request.subject, label: 'Second task' } };
+  const fake = fakeApi({
+    'GET /approvals?subjectType=task&limit=10': () => ({ items: [{ ...request, status: approved ? 'approved' : 'pending' }, second], pageInfo: {} }),
+    'GET /approvals/a': () => ({ ...request, status: approved ? 'approved' : 'pending' }),
+    'GET /approvals/b': () => second,
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+    'POST /approvals/a/approve': () => { approved = true; return {}; },
+  });
+  const { element } = renderWithAccess(<Routes><Route path="/approvals/:id?" element={<ApprovalsPage />} /></Routes>, { permissions: ['approvals:decide'], api: fake.api, path: '/approvals' });
+  render(element);
+  const first = await screen.findByRole('link', { name: /Review task/ });
+  fireEvent.click(first);
+  expect(await screen.findByRole('heading', { name: 'Review task' })).toBeInTheDocument();
+  expect(first).toHaveAttribute('aria-current', 'true');
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  expect(await screen.findByRole('heading', { name: 'Second task' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại phê duyệt' }));
+  expect(screen.queryByRole('heading', { name: 'Second task' })).not.toBeInTheDocument();
+  fireEvent.click(first);
+  fireEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+  expect(await screen.findByRole('heading', { name: 'Second task' })).toBeInTheDocument();
+  await waitFor(() => expect(first).toHaveTextContent('Đã duyệt'));
+});
+
+it('opens a deep link with the request selected', async () => {
+  const fake = fakeApi({
+    'GET /approvals?subjectType=task&limit=10': () => ({ items: [request], pageInfo: {} }),
+    'GET /approvals/a': () => request,
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+  });
+  render(renderWithAccess(<Routes><Route path="/approvals/:id?" element={<ApprovalsPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a?type=task' }).element);
+  expect(await screen.findByRole('heading', { name: 'Review task' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: /Review task/ })).toHaveAttribute('aria-current', 'true');
+});
+
+it('loads a deep-linked request even when it is absent from the current list page', async () => {
+  const fake = fakeApi({
+    'GET /approvals?subjectType=task&limit=10': () => ({ items: [], pageInfo: { hasNext: true, nextCursor: 'later' } }),
+    'GET /approvals/a': () => request,
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+  });
+  render(renderWithAccess(<Routes><Route path="/approvals/:id?" element={<ApprovalsPage />} /></Routes>, { permissions: [], api: fake.api, path: '/approvals/a?type=task' }).element);
+  expect(await screen.findByRole('heading', { name: 'Review task' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Review task/ })).not.toBeInTheDocument();
+});
+
+it('clears selection when switching scope and when opening a weeks deep link', async () => {
+  const timesheet = { ...request, subject: { ...request.subject, type: 'timesheet' } };
+  const fake = fakeApi({
+    'GET /approvals?subjectType=timesheet&limit=10': () => ({ items: [timesheet], pageInfo: {} }),
+    'GET /approvals/a': () => timesheet,
+    'GET /projects*': () => ({ items: [], pageInfo: {} }),
+  });
+  const Location = () => <span data-testid="location">{useLocation().pathname}</span>;
+  const routes = <><Location /><Routes><Route path="/approvals/:id?" element={<ApprovalsPage />} /></Routes></>;
+  const { unmount } = render(renderWithAccess(routes, { permissions: ['timesheets:read-all'], api: fake.api, path: '/approvals/a?type=timesheet' }).element);
+  await screen.findByRole('heading', { name: 'Review task' });
+  userEvent.click(screen.getByRole('combobox', { name: 'Phạm vi yêu cầu' }));
+  userEvent.click(await screen.findByRole('option', { name: 'Bảng công theo dự án' }));
+  expect(await screen.findByText('Bảng công theo dự án')).toBeInTheDocument();
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/approvals$/);
+  unmount();
+  render(renderWithAccess(routes, { permissions: ['timesheets:read-all'], api: fake.api, path: '/approvals/a?type=timesheet&scope=weeks' }).element);
+  expect(await screen.findByText('Bảng công theo dự án')).toBeInTheDocument();
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/approvals$/);
+});
+
+it('keeps an off-page request selected and displays its updated status after approval', async () => {
+  let approved = false;
+  const other = { ...request, id: 'b', subject: { ...request.subject, label: 'Other request' } };
+  const fake = fakeApi({
+    'GET /approvals?subjectType=task&limit=10': () => ({ items: [other], pageInfo: {} }),
+    'GET /approvals/a': () => ({ ...request, status: approved ? 'approved' : 'pending' }),
+    'GET /tasks/t': () => ({ key: 'P-1', title: 'Task' }),
+    'POST /approvals/a/approve': () => { approved = true; return {}; },
+  });
+  render(renderWithAccess(<Routes><Route path="/approvals/:id?" element={<ApprovalsPage />} /></Routes>, { permissions: ['approvals:decide'], api: fake.api, path: '/approvals/a?type=task' }).element);
+  fireEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+  expect(await screen.findByText('Đã duyệt')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Review task' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Other request' })).not.toBeInTheDocument();
 });

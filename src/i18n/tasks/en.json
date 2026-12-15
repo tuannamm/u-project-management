@@ -204,5 +204,13 @@
   "commentShortcutHint": "Ctrl+Enter to send",
   "commentTooLong": "Comment must not exceed {{max}} characters.",
   "commentConflict": "This comment was changed, reload to see the latest",
-  "commentLoadError": "Could not load comments."
+  "commentLoadError": "Could not load comments.",
+  "editField": "Edit {{field}}",
+  "clickToEdit": "Click to edit",
+  "inlineVersionConflict": "This task was changed by someone else",
+  "inlineShortcutHint": "Ctrl/Cmd+Enter to save",
+  "addLabel": "Add label",
+  "addLabelPlaceholder": "Label name…",
+  "removeLabel": "Remove label {{label}}",
+  "dueDateCannotClear": "Due date cannot be cleared."
 }

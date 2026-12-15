@@ -66,5 +66,12 @@
   "projectSummary": "Dự án: {{key}} · {{name}} · Trạng thái: {{status}}{{round}} · Quản lý: {{manager}} · Thành viên: {{members}}",
   "round": " · Vòng duyệt {{number}}",
   "settlementDelta": " · Chênh lệch quyết toán: {{hours}} giờ",
-  "shortfall": " · Vượt: {{hours}} giờ"
+  "shortfall": " · Vượt: {{hours}} giờ",
+  "selectRequest": "Chọn một yêu cầu để xem chi tiết.",
+  "loading": "Đang tải…",
+  "viewTask": "Xem công việc",
+  "requester": "Người gửi",
+  "approvers": "Người duyệt",
+  "submittedEvent": "Đã gửi",
+  "approve": "Duyệt"
 }

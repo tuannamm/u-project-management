@@ -27,13 +27,31 @@
 .pm-week .pm-tab-head { justify-content: flex-start; }
 .pm-week-nav { margin-left: auto; }
 .pm-week-nav .dtx-btn--icon { width: 40px; min-height: 40px; }
-.pm-week-nav, .pm-week-submit, .pm-week-member {
+.pm-week-nav, .pm-week-member {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.pm-week-nav, .pm-week-submit { flex-wrap: wrap; font-size: var(--dtx-text-sm); }
-.pm-week-submit { justify-content: flex-end; gap: 16px; }
+.pm-week-nav { flex-wrap: wrap; font-size: var(--dtx-text-sm); }
+.pm-week-include-approved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--dtx-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.pm-week-include-approved input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.pm-week-include-hint {
+  margin: 0;
+  font-size: var(--dtx-text-xs);
+  color: var(--dtx-fg-muted);
+}
 .pm-week-scroll {
   overflow-x: auto;
   border-radius: 10px;

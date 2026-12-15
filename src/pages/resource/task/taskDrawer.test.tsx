@@ -149,13 +149,11 @@ it('opens drawer from Kanban board and My Tasks view and refreshes board after m
   const drawer = await screen.findByRole('dialog', { name: /DXPM-1 · Kiểm tra drawer/ });
   expect(screen.getByRole('region', { name: 'Cần làm' })).toBeInTheDocument();
 
-  userEvent.click(within(drawer).getByRole('button', { name: 'Sửa công việc' }));
-  const editDialog = await screen.findByRole('dialog', { name: 'Sửa công việc' });
-  const input = within(editDialog).getByLabelText('Tiêu đề *');
+  userEvent.click(within(drawer).getByRole('button', { name: 'Kiểm tra drawer' }));
+  const input = within(drawer).getByLabelText('Tiêu đề');
   userEvent.clear(input);
-  userEvent.type(input, 'Tiêu đề mới');
   const callsBefore = view.calls.filter(c => c.route.startsWith('GET /projects/p1/tasks')).length;
-  userEvent.click(within(editDialog).getByRole('button', { name: 'Lưu' }));
+  userEvent.type(input, 'Tiêu đề mới{enter}');
 
   const updatedDrawer = await screen.findByRole('dialog', { name: /DXPM-1 · Tiêu đề mới/ });
   await waitFor(() => expect(view.calls.filter(c => c.route.startsWith('GET /projects/p1/tasks')).length).toBeGreaterThan(callsBefore));
@@ -214,17 +212,17 @@ it('opens drawer from NotificationBell on current route and from ApprovalDetailP
     'GET /projects/p1/members': () => members,
   }, ['approvals:decide']);
 
-  const taskLink = await screen.findByRole('link', { name: /Xem chi tiết công việc/ });
+  const taskLink = await screen.findByRole('link', { name: /Xem công việc/ });
   userEvent.click(taskLink);
   expect(await screen.findByRole('dialog', { name: /DXPM-1 · Kiểm tra drawer/ })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Chi tiết phê duyệt' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Duyệt công việc' })).toBeInTheDocument();
   userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
   userEvent.click(screen.getByRole('button', { name: /Thông báo/ }));
   userEvent.click(await screen.findByRole('button', { name: /Giao việc mới/ }));
   expect(await screen.findByRole('dialog', { name: /DXPM-1 · Kiểm tra drawer/ })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Chi tiết phê duyệt' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Duyệt công việc' })).toBeInTheDocument();
 });
 
 it('closes SubmitProjectDialog and opens ?task= drawer when clicking an incomplete task link', async () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../../api/apiClient';
@@ -45,7 +45,7 @@ test('switches timesheet labels and dates when language changes', async () => {
   await screen.findByLabelText('PM-1, 09/03/2026, giờ');
   await act(async () => { await i18n.changeLanguage('en'); });
   expect(screen.getByRole('heading', { name: 'My timesheet' })).toBeInTheDocument();
-  expect(screen.getByLabelText('PM-1, 03/09/2026, hours')).toBeInTheDocument();
+  expect(screen.getByLabelText('PM-1, 09/03/2026, hours')).toBeInTheDocument();
 });
 
 test('member logs quarter hours, future days are disabled, and approval is read only', async () => {
@@ -109,17 +109,45 @@ test('submitted week prevents member edits', async () => {
   expect(await screen.findByLabelText('PM-1, 09/03/2026, giờ')).toBeDisabled();
 });
 
-test.each(['draft', 'approved'])('PM submits project week from %s with approved-entry option', async status => {
+test.each(['draft', 'approved'])('PM confirms %s timesheet with either approved-entry option', async status => {
   const fake = setup('/projects/p1/time', [], {
     'GET /projects/p1': () => ({ ...project, myRole: 'manager', managerId: 'me' }),
     'GET /projects/p1/members': () => ({ items: [member] }),
     'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(status),
     'POST /projects/p1/timesheets/2026-03-09/submit': () => sheet('submitted'),
   });
-  userEvent.click(await screen.findByLabelText('Bao gồm bản ghi đã duyệt'));
-  userEvent.click(screen.getByRole('button', { name: status === 'draft' ? 'Gửi duyệt bảng công' : 'Gửi lại bảng công' }));
-  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /projects/p1/timesheets/2026-03-09/submit', body: { includeApproved: true } }));
-  expect(screen.queryByRole('button', { name: /^(Duyệt|Mở lại)$/ })).not.toBeInTheDocument();
+  const label = status === 'draft' ? 'Gửi duyệt bảng công' : 'Gửi lại bảng công';
+  const button = await screen.findByRole('button', { name: label });
+  // The toolbar is a layout container without an accessible role.
+  // eslint-disable-next-line testing-library/no-node-access
+  expect(button.closest('.pm-tab-head__actions')).toContainElement(screen.getByRole('button', { name: 'Xuất file' }));
+  userEvent.click(button);
+  let dialog = screen.getByRole('dialog', { name: label });
+  const checkbox = within(dialog).getByLabelText('Bao gồm bản ghi đã duyệt');
+  expect(checkbox).not.toBeChecked();
+  userEvent.click(checkbox);
+  userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+  expect(fake.calls.some(call => call.route === 'POST /projects/p1/timesheets/2026-03-09/submit')).toBe(false);
+  userEvent.click(button);
+  dialog = screen.getByRole('dialog', { name: label });
+  expect(within(dialog).getByLabelText('Bao gồm bản ghi đã duyệt')).not.toBeChecked();
+  if (status === 'approved') userEvent.click(within(dialog).getByLabelText('Bao gồm bản ghi đã duyệt'));
+  userEvent.click(within(dialog).getByRole('button', { name: 'Gửi duyệt' }));
+  await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /projects/p1/timesheets/2026-03-09/submit', body: { includeApproved: status === 'approved' } }));
+});
+
+test.each([
+  ['member', 'active', 'draft'],
+  ['manager', 'completed', 'draft'],
+  ['manager', 'active', 'submitted'],
+])('hides submit for role %s, project %s, sheet %s', async (myRole, projectStatus, sheetStatus) => {
+  setup('/projects/p1/time', [], {
+    'GET /projects/p1': () => ({ ...project, myRole, status: projectStatus }),
+    'GET /projects/p1/members': () => ({ items: [member] }),
+    'GET /projects/p1/timesheets/weeks/2026-03-09': () => sheet(sheetStatus),
+  });
+  await screen.findByRole('table', { name: 'Thời gian theo tuần' });
+  expect(screen.queryByRole('button', { name: /Gửi.*bảng công/ })).not.toBeInTheDocument();
 });
 
 test('senior manager adjusts entry, sees budget warning and approval link', async () => {
@@ -183,8 +211,10 @@ test('PM cannot submit the same week twice while pending', async () => {
     [route]: () => pending,
   });
   const button = await screen.findByRole('button', { name: 'Gửi duyệt bảng công' });
-  fireEvent.click(button); fireEvent.click(button);
-  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi duyệt' });
+  fireEvent.click(confirm); fireEvent.click(confirm);
+  expect(confirm).toBeDisabled();
   expect(fake.calls.filter(call => call.route === route)).toHaveLength(1);
   await act(async () => { finish(sheet('submitted')); await pending; });
 });

@@ -66,5 +66,12 @@
   "projectSummary": "Project: {{key}} · {{name}} · Status: {{status}}{{round}} · Manager: {{manager}} · Members: {{members}}",
   "round": " · Review round {{number}}",
   "settlementDelta": " · Settlement difference: {{hours}} hours",
-  "shortfall": " · Over: {{hours}} hours"
+  "shortfall": " · Over: {{hours}} hours",
+  "selectRequest": "Select a request to see its details.",
+  "loading": "Loading…",
+  "viewTask": "View task",
+  "requester": "Requester",
+  "approvers": "Approvers",
+  "submittedEvent": "Submitted",
+  "approve": "Approve"
 }

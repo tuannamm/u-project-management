@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { DateRangePicker, type DateRange } from './DatePicker';
+import i18n from '../../i18n';
+import { DatePicker, DateRangePicker, type DateRange } from './DatePicker';
 
 const last: { value: DateRange | null } = { value: null };
 function Harness({ initial = { from: null, to: null } }: { initial?: DateRange }) {
@@ -72,4 +73,26 @@ test('keeps the popup inside a narrow viewport', () => {
     // eslint-disable-next-line testing-library/no-node-access
     expect(document.querySelector<HTMLElement>('.dtx-select-positioner')!.style.transform).toBe('translateX(-11px)');
   } finally { spy.mockRestore(); delete (document.documentElement as unknown as { clientWidth?: number }).clientWidth; }
+});
+
+
+test('English single picker displays and parses day-first dates', async () => {
+  await act(async () => { await i18n.changeLanguage('en'); });
+  const onChange = jest.fn();
+  render(<DatePicker aria-label="Date" defaultValue="2026-12-15" onValueChange={onChange} />);
+  expect(screen.getByLabelText('Date')).toHaveValue('15/12/2026');
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: '31/12/2026' } });
+  expect(onChange).toHaveBeenLastCalledWith('2026-12-31');
+  await act(async () => { await i18n.changeLanguage('vi'); });
+});
+
+test('English range picker displays day-first dates and commits calendar selections', async () => {
+  await act(async () => { await i18n.changeLanguage('en'); });
+  render(<Harness initial={{ from: '2026-12-15', to: '2026-12-31' }} />);
+  expect(trigger()).toHaveTextContent('15/12/2026 – 31/12/2026');
+  userEvent.click(trigger());
+  userEvent.click(day('2026-12-10'));
+  userEvent.click(day('2026-12-20'));
+  expect(last.value).toEqual({ from: '2026-12-10', to: '2026-12-20' });
+  await act(async () => { await i18n.changeLanguage('vi'); });
 });

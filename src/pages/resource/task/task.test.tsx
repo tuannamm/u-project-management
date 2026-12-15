@@ -549,15 +549,21 @@ describe('TaskDetailPage', () => {
   });
 
   it('reloads the task when its schema version conflicts', async () => {
-    const task = makeTask({ schemaVersion: 2, fields: [], customFields: {} });
+    const task = makeTask({
+      schemaVersion: 2,
+      fields: [{ key: 'severity', label: 'Severity', type: 'text', required: false, defaultValue: null, helpText: null, order: 0, active: true, config: {}, options: [] }],
+      customFields: { severity: 'low' },
+    });
     const view = renderTaskApp('/tasks/t1', [], {
       'GET /tasks/t1': () => task,
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'PATCH /tasks/t1': () => { throw new ApiError({ status: 409, code: 'SCHEMA_VERSION_CONFLICT' }); },
     });
-    userEvent.click(await screen.findByRole('button', { name: 'Sửa công việc' }));
-    userEvent.click(within(screen.getByRole('dialog', { name: 'Sửa công việc' })).getByRole('button', { name: 'Lưu' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Sửa Severity' }));
+    const input = screen.getByLabelText('Severity');
+    userEvent.clear(input);
+    userEvent.type(input, 'high{enter}');
     expect(await screen.findByText('Biểu mẫu đã thay đổi. Công việc đã được tải lại.')).toBeInTheDocument();
     await waitFor(() => expect(view.calls.filter((call) => call.route === 'GET /tasks/t1')).toHaveLength(2));
   });
@@ -573,11 +579,8 @@ describe('TaskDetailPage', () => {
     });
     expect(await screen.findByText('Old choice (ngừng dùng)')).toBeInTheDocument();
     expect(screen.getByText('Old severity (ngừng dùng)')).toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: 'Sửa công việc' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa công việc' });
-    userEvent.click(within(dialog).getByRole('combobox', { name: 'Old severity (ngừng dùng) *' }));
-    userEvent.click(within(dialog).getByRole('option', { name: 'New choice' }));
-    userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    userEvent.click(screen.getByRole('button', { name: 'Sửa Old severity (ngừng dùng) *' }));
+    userEvent.click(await screen.findByRole('option', { name: 'New choice' }));
     await waitFor(() => expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')?.body).toMatchObject({ version: 3, schemaVersion: 2, customFields: { severity: 'b' } }));
   });
 
@@ -587,14 +590,16 @@ describe('TaskDetailPage', () => {
       'GET /tasks/t1': () => task,
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
-      'PATCH /tasks/t1': () => task,
+      'PATCH /tasks/t1': () => ({ ...task, title: 'Bug mới', version: 4 }),
     });
     await screen.findByRole('heading', { name: task.title });
-    userEvent.click(screen.getByRole('button', { name: 'Sửa công việc' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa công việc' });
-    expect(within(dialog).getByText('Bug')).toBeInTheDocument();
-    expect(within(dialog).queryByRole('combobox', { name: 'Loại công việc' })).not.toBeInTheDocument();
-    userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(screen.getByText('Bug')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sửa Loại/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Loại công việc' })).not.toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: task.title }));
+    const titleInput = screen.getByLabelText('Tiêu đề');
+    userEvent.clear(titleInput);
+    userEvent.type(titleInput, 'Bug mới{enter}');
     await waitFor(() => expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')).toBeDefined());
     expect(view.calls.find((call) => call.route === 'PATCH /tasks/t1')?.body).not.toHaveProperty('typeId');
   });

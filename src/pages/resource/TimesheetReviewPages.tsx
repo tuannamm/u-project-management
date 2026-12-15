@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '../../api/errorMessage';
 import { resourceApi, type Project, type Task } from '../../api/resourceApi';
 import { timesheetApi, type Entry } from '../../api/timesheetApi';
-import { Button, DataTable, Field, Input, Select } from '../../components/kit';
+import { Button, DataTable, DatePicker, Field, Select } from '../../components/kit';
 import { LinkButton } from '../../components/resource/LinkButton';
 import { ProjectLockBanner } from '../../components/resource/ProjectLockBanner';
 import { TimesheetStatusBadge, WeekSummary } from '../../components/resource/TimesheetParts';
@@ -39,7 +39,7 @@ export function TimesheetReviewListPage() {
       </Field>
       {projects.cursor && <Button variant="secondary" disabled={projects.loading} onClick={projects.loadMore}>{t('reviewText4')}</Button>}
       <Field label={t('reviewText5')}>
-        <Input type="date" value={week} onChange={e => { setWeek(e.target.value); setCursor(''); }} />
+        <DatePicker value={week || null} onValueChange={value => { setWeek(value || ''); setCursor(''); }} />
       </Field>
       <Field label={t('reviewText6')}>
         <Select value={status} onValueChange={value => { setStatus(value || ''); setCursor(''); }}

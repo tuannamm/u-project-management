@@ -21,13 +21,14 @@ import { LinkButton } from '../../components/resource/LinkButton';
 import { StatusBadge } from '../../components/resource/StatusBadge';
 import { usePermissions } from '../../permissions/PermissionsProvider';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OffboardUserDialog } from './OffboardUserDialog';
 import { TemporaryPasswordDialog } from './TemporaryPasswordDialog';
 import { STATUS_TEXT } from './statusText';
 import { emailError } from './validation';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
 
-type Pending = 'status' | 'reset' | null;
+type Pending = 'status' | 'reset' | 'offboard' | null;
 
 /** Chi tiết user: sửa hồ sơ, đổi role, vô hiệu hoá/kích hoạt, gửi email đặt lại mật khẩu. */
 export function UserDetailPage() {
@@ -40,6 +41,7 @@ export function UserDetailPage() {
   const identity = useMemo(() => identityApi(api), [api]);
   const canWrite = can('users:write');
   const canReset = can('users:reset-password');
+  const canOffboard = can('workflows:manage');
   const authz = useMemo(() => authorizationApi(api), [api]);
   const canReadRoles = can('roles:read');
   const canAssign = can('roles:assign') && canReadRoles;
@@ -247,7 +249,7 @@ export function UserDetailPage() {
         </Card>
       )}
 
-      {(canWrite || canReset) && (
+      {(canWrite || canReset || (canOffboard && account.enabled)) && (
         <Card aria-labelledby="um-account-title">
           <CardHeader id="um-account-title" title={i18n.t('users:text85')} />
           <CardBody className="um-actions-list">
@@ -267,6 +269,12 @@ export function UserDetailPage() {
               <p className="hint">{i18n.t('users:resetHint')}</p>
               <Button variant="secondary" disabled={busy} onClick={() => setPending('reset')}>
                 {i18n.t('users:resetPassword')}
+              </Button>
+            </div>}
+            {canOffboard && account.enabled && <div className="um-action">
+              <p className="hint">{isSelf ? i18n.t('workflows:offboard.selfHint') : i18n.t('workflows:offboard.hint')}</p>
+              <Button variant="danger" disabled={busy || isSelf} onClick={() => setPending('offboard')}>
+                {i18n.t('workflows:offboard.action')}
               </Button>
             </div>}
           </CardBody>
@@ -291,6 +299,13 @@ export function UserDetailPage() {
           confirmLabel={i18n.t('users:resetPassword')}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
+        />
+      )}
+      {pending === 'offboard' && (
+        <OffboardUserDialog
+          user={account}
+          onClose={() => setPending(null)}
+          onStarted={() => void load()}
         />
       )}
     </div>

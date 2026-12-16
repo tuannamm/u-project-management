@@ -23,7 +23,8 @@ export type NavIconKey =
   | 'activities'
   | 'users'
   | 'settings'
-  | 'dead-letters';
+  | 'dead-letters'
+  | 'workflows';
 
 export interface NavEntry {
   to: string;
@@ -42,6 +43,7 @@ const ICONS: Record<NavIconKey, ReactNode> = {
   users: <IconUsers aria-hidden="true" />,
   settings: <IconSettings aria-hidden="true" />,
   'dead-letters': <IconActivity aria-hidden="true" />,
+  workflows: <IconActivity aria-hidden="true" />,
 };
 
 /**
@@ -67,6 +69,7 @@ export function navEntries(can: (permission: string) => boolean): NavEntry[] {
       ? [{ to: '/user-management', label: i18n.t("layout:s7"), group: 'admin' as const, icon: 'users' as const }]
       : []),
     ...(can('dlq:manage') ? [{ to: '/dead-letters', label: i18n.t('dlq:title'), group: 'admin' as const, icon: 'dead-letters' as const }] : []),
+    ...(can('workflows:manage') ? [{ to: '/workflows', label: i18n.t('workflows:nav'), group: 'admin' as const, icon: 'workflows' as const }] : []),
     ...(can('types:manage')
       ? [
           { to: '/settings', label: i18n.t('layout:settings'), group: 'admin' as const, icon: 'settings' as const },

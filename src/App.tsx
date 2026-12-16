@@ -16,6 +16,7 @@ import { resourceRoutes } from './pages/resource/routes';
 import { dlqRoutes } from './pages/dlq/routes';
 import { typeRoutes } from './pages/types/routes';
 import { userManagementRoutes } from './pages/user-management/routes';
+import { workflowRoutes } from './pages/workflows/routes';
 import { NotificationsProvider } from './realtime/NotificationsProvider';
 import { PermissionsProvider } from './permissions/PermissionsProvider';
 import { ExportsPage } from './pages/exports/ExportsPage';
@@ -42,6 +43,7 @@ export default function App() {
               {userManagementRoutes}
               {typeRoutes}
               {dlqRoutes}
+              {workflowRoutes}
               {resourceRoutes}
               {approvalRoutes}
               {notificationRoutes}

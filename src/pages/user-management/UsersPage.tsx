@@ -26,6 +26,7 @@ import { StatusBadge } from '../../components/resource/StatusBadge';
 import { useLoad } from '../../hooks/useLoad';
 import { Can, usePermissions } from '../../permissions/PermissionsProvider';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OffboardUserDialog } from './OffboardUserDialog';
 import { STATUS_TEXT as T } from './statusText';
 import '../resource/project/resource-pages.css';
 import './user-management.css';
@@ -49,11 +50,13 @@ export function UsersPage() {
   const [roles, setRoles] = useState<RoleMap>({});
   const [status, setStatus] = useState('all');
   const [pending, setPending] = useState<UserAccount | null>(null);
+  const [offboardTarget, setOffboardTarget] = useState<UserAccount | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'warn' | 'err'; text: string } | null>(null);
   const { user: me } = useAuth();
   const toast = useToast();
   const canWrite = can('users:write');
+  const canOffboard = can('workflows:manage');
 
   const load = useCallback(
     () => identity.listUsers({ offset, limit: PAGE_SIZE, search: search || undefined, enabled: status === 'all' ? undefined : status === 'enabled' }),
@@ -235,28 +238,45 @@ export function UsersPage() {
                 </StatusBadge>
               ),
             },
-            ...(canWrite
+            ...(canWrite || canOffboard
               ? [{
                   key: 'actions',
                   header: T.actions,
                   align: 'right' as const,
-                  render: (user: UserAccount) => (
-                    <Menu
-                      align="end"
-                      items={[{
-                        label: user.enabled ? T.disable : T.enable,
-                        description: user.userId === me?.id ? T.self : undefined,
-                        danger: user.enabled,
-                        disabled: busy || user.userId === me?.id,
-                        onSelect: () => setPending(user),
-                      }]}
-                      trigger={
-                        <Button variant="ghost" size="sm" icon aria-label={T.rowMenu(user.username)}>
-                          <IconMoreHorizontal aria-hidden="true" />
-                        </Button>
-                      }
-                    />
-                  ),
+                  render: (user: UserAccount) => {
+                    const items = [
+                      ...(canWrite
+                        ? [{
+                            label: user.enabled ? T.disable : T.enable,
+                            description: user.userId === me?.id ? T.self : undefined,
+                            danger: user.enabled,
+                            disabled: busy || user.userId === me?.id,
+                            onSelect: () => setPending(user),
+                          }]
+                        : []),
+                      ...(canOffboard && user.enabled
+                        ? [{
+                            label: i18n.t('workflows:offboard.action'),
+                            description: user.userId === me?.id ? i18n.t('workflows:offboard.selfHint') : undefined,
+                            danger: true,
+                            disabled: busy || user.userId === me?.id,
+                            onSelect: () => setOffboardTarget(user),
+                          }]
+                        : []),
+                    ];
+                    if (items.length === 0) return null;
+                    return (
+                      <Menu
+                        align="end"
+                        items={items}
+                        trigger={
+                          <Button variant="ghost" size="sm" icon aria-label={T.rowMenu(user.username)}>
+                            <IconMoreHorizontal aria-hidden="true" />
+                          </Button>
+                        }
+                      />
+                    );
+                  },
                 }]
               : []),
           ]}
@@ -285,6 +305,13 @@ export function UsersPage() {
           danger={pending.enabled}
           onConfirm={() => void changeStatus(pending)}
           onCancel={() => setPending(null)}
+        />
+      )}
+      {offboardTarget && (
+        <OffboardUserDialog
+          user={offboardTarget}
+          onClose={() => setOffboardTarget(null)}
+          onStarted={reload}
         />
       )}
     </Card>

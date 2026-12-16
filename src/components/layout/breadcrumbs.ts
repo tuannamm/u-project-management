@@ -104,6 +104,11 @@ export function breadcrumbsForPath(pathname: string): CrumbDef[] {
 
   if (root === 'notifications') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s23") }];
   if (root === 'dead-letters') return [{ label: i18n.t('layout:s0'), to: '/dashboard' }, { label: i18n.t('dlq:title') }];
+  if (root === 'workflows') {
+    return second
+      ? [{ label: i18n.t('workflows:title'), to: '/workflows' }, { label: decodeURIComponent(second) }]
+      : [{ label: i18n.t('layout:s0'), to: '/dashboard' }, { label: i18n.t('workflows:title') }];
+  }
   if (root === 'activities') return [{ label: i18n.t("layout:s0"), to: '/dashboard' }, { label: i18n.t("layout:s6") }];
 
   if (root === 'settings') {

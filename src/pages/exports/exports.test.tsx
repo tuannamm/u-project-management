@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../api/apiClient';
 import { ToastProvider } from '../../components/kit/Overlays';
 import { ExportButton } from '../../components/resource/ExportButton';
@@ -17,7 +17,7 @@ test('export sends type, filters, params, format and locale; permission hides it
   const trigger = screen.getByRole('button', { name: 'Export' });
   expect(trigger).toHaveAttribute('title', 'Export');
   expect(trigger.textContent).toBe('');
-  expect(trigger.querySelector('svg')).toBeInTheDocument();
+  expect(within(trigger).getByText('', { selector: 'svg' })).toBeInTheDocument();
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('menuitem', { name: 'XLSX' }));
   await waitFor(() => expect(fake.calls).toContainEqual({ route: 'POST /exports', body: { type: 'project-tasks', params: { projectId: 'dx-p' }, filters: { status: 'done' }, format: 'xlsx', locale: 'en' } }));
@@ -40,7 +40,7 @@ test('supports sm size, defaults align to end, and flips to start near narrow le
   fireEvent.click(trigger);
   const menu = screen.getByRole('menu');
   expect(menu).toHaveClass('pm-export-menu');
-  expect(menu.parentElement).toHaveClass('dtx-select-positioner--end');
+  expect(screen.getByText('', { selector: '.dtx-select-positioner--end:has([role=menu])' })).toContainElement(menu);
   fireEvent.click(trigger);
 
   const originalClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
@@ -50,7 +50,7 @@ test('supports sm size, defaults align to end, and flips to start near narrow le
   });
   try {
     fireEvent.click(trigger);
-    expect(screen.getByRole('menu').parentElement).not.toHaveClass('dtx-select-positioner--end');
+    expect(screen.queryByText('', { selector: '.dtx-select-positioner--end:has([role=menu])' })).not.toBeInTheDocument();
   } finally {
     view.unmount();
     if (originalClientWidth) Object.defineProperty(document.documentElement, 'clientWidth', originalClientWidth);

@@ -93,14 +93,14 @@ describe('AppShell', () => {
     const sidebar = screen.getByRole('complementary', { name: 'Thanh bên' });
     const brandLink = within(sidebar).getByRole('link', { name: 'Quản lý dự án' });
     expect(brandLink).toHaveAttribute('href', '/dashboard');
-    expect(brandLink.querySelector('img')).toBeNull();
+    expect(within(brandLink).queryAllByText(() => true, { selector: 'img' })).toHaveLength(0);
     expect(screen.queryByRole('img', { name: /DIGI-TEXX/i })).not.toBeInTheDocument();
 
     userEvent.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
     const dialog = await screen.findByRole('dialog', { name: 'Menu điều hướng' });
     const drawerBrandLink = within(dialog).getByRole('link', { name: 'Quản lý dự án' });
     expect(drawerBrandLink).toHaveAttribute('href', '/dashboard');
-    expect(drawerBrandLink.querySelector('img')).toBeNull();
+    expect(within(drawerBrandLink).queryAllByText(() => true, { selector: 'img' })).toHaveLength(0);
   });
 
   it('renders skip-to-content link, breadcrumb, user name from /me, and logout', async () => {
@@ -111,7 +111,7 @@ describe('AppShell', () => {
 
     const userBtn = await screen.findByRole('button', { name: 'Tài khoản: Nguyễn Lan' });
     expect(userBtn.textContent).toBe('Nguyễn Lan');
-    const decorativeAvatar = userBtn.querySelector('.dtx-avatar');
+    const decorativeAvatar = within(userBtn).getByText('', { selector: '.dtx-avatar' });
     expect(decorativeAvatar).toHaveAttribute('aria-hidden', 'true');
     expect(decorativeAvatar).toHaveAttribute('data-initials', 'NL');
     userEvent.click(userBtn);

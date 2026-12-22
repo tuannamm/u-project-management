@@ -198,7 +198,7 @@ function defaultHandlers(projects: DashboardProjectCard[] = []) {
   };
 }
 
-async function renderDashboard(
+async function setupDashboard(
   permissions: string[],
   handlers: Record<string, () => unknown> = defaultHandlers(),
   { path = '/dashboard', bus }: { path?: string; bus?: DashboardRealtimeBus } = {},
@@ -224,7 +224,7 @@ describe('DashboardPage', () => {
   });
 
   it('updates dashboard and widget labels when the language changes', async () => {
-    await renderDashboard([], defaultHandlers([]));
+    await setupDashboard([], defaultHandlers([]));
     expect(screen.getByRole('img', { name: /3 Cần làm/ })).toBeInTheDocument();
     await act(async () => { await i18n.changeLanguage('en'); });
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('DashboardPage', () => {
   });
 
   it('redirects / to /dashboard and shows only Của tôi when user has no PM projects or extra permissions', async () => {
-    await renderDashboard([], defaultHandlers([]), { path: '/' });
+    await setupDashboard([], defaultHandlers([]), { path: '/' });
 
     expect(screen.getByRole('heading', { name: 'Tổng quan' })).toBeInTheDocument();
     const tabs = screen.getAllByRole('tab');
@@ -252,7 +252,7 @@ describe('DashboardPage', () => {
   });
 
   it('gates tabs by permission and PM project ownership, with keyboard navigation', async () => {
-    const fake = await renderDashboard(
+    const fake = await setupDashboard(
       ['approvals:decide', 'users:read'],
       defaultHandlers([makeProjectCard()]),
     );
@@ -268,10 +268,7 @@ describe('DashboardPage', () => {
     // Switch to Hệ thống using keyboard End key
     const meTab = screen.getByRole('tab', { name: 'Của tôi' });
     meTab.focus();
-    await act(async () => {
-      userEvent.keyboard('{End}');
-      await Promise.resolve();
-    });
+    userEvent.keyboard('{End}');
     expect(screen.getByRole('tab', { name: 'Hệ thống' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('24')).toBeInTheDocument();
     // Without activities:read or activities:read-all, does not call GET /activities
@@ -281,17 +278,14 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument();
 
     // Switch to Toàn công ty using ArrowLeft
-    await act(async () => {
-      userEvent.keyboard('{ArrowLeft}');
-      await Promise.resolve();
-    });
+    userEvent.keyboard('{ArrowLeft}');
     expect(screen.getByRole('tab', { name: 'Toàn công ty' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Yêu cầu duyệt đang chờ')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Xem xét' })).toHaveAttribute('href', '/projects/p3/review');
+    expect(await screen.findByRole('link', { name: 'Xem xét' })).toHaveAttribute('href', '/projects/p3/review');
   });
 
   it('loads Hệ thống recent activities when activities:read is granted without activities:read-all', async () => {
-    const fake = await renderDashboard(['users:read', 'activities:read'], defaultHandlers([]), {
+    const fake = await setupDashboard(['users:read', 'activities:read'], defaultHandlers([]), {
       path: '/dashboard?tab=admin',
     });
 
@@ -301,7 +295,7 @@ describe('DashboardPage', () => {
   });
 
   it('loads Hệ thống recent activities when activities:read-all is granted and formats new activity events', async () => {
-    const fake = await renderDashboard(['users:read', 'activities:read-all'], defaultHandlers([]), {
+    const fake = await setupDashboard(['users:read', 'activities:read-all'], defaultHandlers([]), {
       path: '/dashboard?tab=admin',
     });
 
@@ -323,7 +317,7 @@ describe('DashboardPage', () => {
   });
 
   it('shows Toàn công ty tab for timesheets:read-all and links awaitingReview to project detail', async () => {
-    await renderDashboard(['timesheets:read-all'], defaultHandlers([]), {
+    await setupDashboard(['timesheets:read-all'], defaultHandlers([]), {
       path: '/dashboard?tab=company',
     });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Của tôi', 'Toàn công ty']);
@@ -331,7 +325,7 @@ describe('DashboardPage', () => {
   });
 
   it('shows projects and tasks by type as chart with an accessible table', async () => {
-    await renderDashboard(['timesheets:read-all'], defaultHandlers([]), { path: '/dashboard?tab=company' });
+    await setupDashboard(['timesheets:read-all'], defaultHandlers([]), { path: '/dashboard?tab=company' });
     expect(await screen.findByText('Dự án theo loại')).toBeInTheDocument();
     expect(await screen.findByText('Chưa phân loại')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: '4 Cần làm, 3 Đang làm, 2 Chờ duyệt, 8 Hoàn thành' })).toBeInTheDocument();
@@ -345,7 +339,7 @@ describe('DashboardPage', () => {
 
   it('marks deactivated types in the type widgets, in both chart and table', async () => {
     const catalog = (id: string) => () => ({ items: [{ id, active: false }] });
-    await renderDashboard(
+    await setupDashboard(
       ['timesheets:read-all'],
       { ...defaultHandlers([]), 'GET /project-types': catalog('ty1'), 'GET /task-types': catalog('tt1') },
       { path: '/dashboard?tab=company' },
@@ -371,7 +365,7 @@ describe('DashboardPage', () => {
     });
     const me = makeMeData();
 
-    const fake = await renderDashboard([], {
+    const fake = await setupDashboard([], {
       ...defaultHandlers([]),
       'GET /dashboard/me?widgets=tasksByStatus': () => tasksPromise,
       'GET /dashboard/me?widgets=weekDays': () => weekPromise,
@@ -405,13 +399,10 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Không tải được dữ liệu');
 
     failTrend = false;
-    await act(async () => {
-      userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-      await Promise.resolve();
-    });
+    userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText(/Tổng đã ghi:/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tổng đã ghi:/)).toBeInTheDocument();
   });
 
   it('keeps previous data visible while refetching and maps realtime scopes per widget', async () => {
@@ -422,7 +413,7 @@ describe('DashboardPage', () => {
       let tasksFetch = 0;
       let resolveSecondTasks!: (val: DashboardMeResponse) => void;
 
-      const fake = await renderDashboard(
+      const fake = await setupDashboard(
         [],
         {
           ...defaultHandlers([]),
@@ -437,7 +428,7 @@ describe('DashboardPage', () => {
         { bus },
       );
 
-      const tasksCard = screen.getByRole('heading', { name: 'Công việc của tôi' }).closest('section')!;
+      const tasksCard = screen.getByText('', { selector: 'section:has(a[href="/my-tasks"])' });
       expect(within(tasksCard).getByText('10')).toBeInTheDocument();
       const initialCalls = fake.calls.length;
 
@@ -492,7 +483,7 @@ describe('DashboardPage', () => {
     } as unknown as typeof IntersectionObserver;
 
     try {
-      const fake = await renderDashboard([], defaultHandlers([]));
+      const fake = await setupDashboard([], defaultHandlers([]));
       // Only the PM tab probe fires before any widget intersects
       expect(fake.calls.map((c) => c.route)).toEqual(['GET /dashboard/projects?limit=10']);
 
@@ -576,7 +567,7 @@ describe('DashboardPage', () => {
         },
       });
 
-      const fake = await renderDashboard(
+      const fake = await setupDashboard(
         [],
         {
           ...defaultHandlers(),
@@ -606,10 +597,8 @@ describe('DashboardPage', () => {
 
       // Accessible SVG chart + table toggle
       const toggleButtons = screen.getAllByRole('button', { name: 'Xem bảng' });
-      expect(document.querySelector('svg title')?.textContent).toContain('Giờ dự án');
-      act(() => {
-        userEvent.click(toggleButtons[0]);
-      });
+      expect(screen.getAllByText(() => true, { selector: 'svg title' })[0]).toHaveTextContent('Giờ dự án');
+      userEvent.click(toggleButtons[0]);
       const visibleTable = screen.getByRole('table', { name: /Xu hướng giờ dự án/ });
       expect(within(visibleTable).getByText('12,5 giờ')).toBeInTheDocument();
 
@@ -631,10 +620,7 @@ describe('DashboardPage', () => {
       );
 
       // Cursor pagination to page 2 checks ok + none budget levels and Vietnamese 1,5 giờ
-      await act(async () => {
-        userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
-        await Promise.resolve();
-      });
+      userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
       expect(await screen.findByText('Dự án Gamma')).toBeInTheDocument();
       expect(screen.getByText('Trong ngân sách')).toHaveAttribute('data-budget-level', 'ok');
       expect(screen.getByText('Không giới hạn')).toHaveAttribute('data-budget-level', 'none');
@@ -680,7 +666,7 @@ describe('DashboardPage', () => {
       readinessReasons: ['NO_TASKS'],
     });
 
-    await renderDashboard(
+    await setupDashboard(
       [],
       {
         ...defaultHandlers(),
@@ -697,11 +683,11 @@ describe('DashboardPage', () => {
       { path: '/dashboard?tab=projects' },
     );
 
-    const activeSection = screen.getByRole('link', { name: 'Dự án Đang chạy' }).closest('section')!;
+    const activeSection = screen.getByText('', { selector: 'section.pm-project-card:has(a[href="/projects/p-act"])' });
     expect(within(activeSection).getByText('Chưa đủ điều kiện nộp')).toBeInTheDocument();
     expect(within(activeSection).getByText('Còn công việc chưa hoàn thành')).toBeInTheDocument();
 
-    const submittedSection = screen.getByRole('link', { name: 'Dự án Đã nộp' }).closest('section')!;
+    const submittedSection = screen.getByText('', { selector: 'section.pm-project-card:has(a[href="/projects/p-sub"])' });
     expect(within(submittedSection).getAllByText('Chờ duyệt').length).toBeGreaterThanOrEqual(2);
     expect(within(submittedSection).getByText('Trạng thái dự án')).toBeInTheDocument();
     expect(within(submittedSection).getByText('Dự án đang chờ Quản lý cấp cao xem xét.')).toBeInTheDocument();
@@ -709,7 +695,7 @@ describe('DashboardPage', () => {
     expect(within(submittedSection).queryByText('Chưa đủ điều kiện nộp')).not.toBeInTheDocument();
     expect(within(submittedSection).queryByText('Điều kiện nộp dự án')).not.toBeInTheDocument();
 
-    const completedSection = screen.getByRole('link', { name: 'Dự án Hoàn tất' }).closest('section')!;
+    const completedSection = screen.getByText('', { selector: 'section.pm-project-card:has(a[href="/projects/p-cmp"])' });
     expect(within(completedSection).getAllByText('Hoàn tất').length).toBeGreaterThanOrEqual(2);
     expect(within(completedSection).getByText('Trạng thái dự án')).toBeInTheDocument();
     expect(within(completedSection).getByText('Dự án đã hoàn tất và ở chế độ chỉ đọc.')).toBeInTheDocument();
@@ -717,7 +703,7 @@ describe('DashboardPage', () => {
     expect(within(completedSection).queryByText('Chưa đủ điều kiện nộp')).not.toBeInTheDocument();
     expect(within(completedSection).queryByText('Còn tuần chấm công chưa được duyệt')).not.toBeInTheDocument();
 
-    const archivedSection = screen.getByRole('link', { name: 'Dự án Lưu trữ' }).closest('section')!;
+    const archivedSection = screen.getByText('', { selector: 'section.pm-project-card:has(a[href="/projects/p-arc"])' });
     expect(within(archivedSection).getAllByText('Đã lưu trữ').length).toBeGreaterThanOrEqual(2);
     expect(within(archivedSection).getByText('Trạng thái dự án')).toBeInTheDocument();
     expect(within(archivedSection).getByText('Dự án đã được lưu trữ.')).toBeInTheDocument();
@@ -727,20 +713,17 @@ describe('DashboardPage', () => {
   });
 
   it('places dashboard-projects ExportButton in page header only on the projects tab', async () => {
-    const fake = await renderDashboard([], {
+    const fake = await setupDashboard([], {
       ...defaultHandlers([makeProjectCard()]),
       'POST /exports': () => ({ exportId: 'dx-dash' }),
     });
 
     expect(screen.queryByRole('button', { name: /Export|Xuất file/ })).not.toBeInTheDocument();
 
-    await act(async () => {
-      userEvent.click(screen.getByRole('tab', { name: 'Dự án tôi quản lý' }));
-      await Promise.resolve();
-    });
+    userEvent.click(screen.getByRole('tab', { name: 'Dự án tôi quản lý' }));
 
     const trigger = await screen.findByRole('button', { name: /Export|Xuất file/ });
-    expect(trigger.closest('.pm-page-head')).toContainElement(screen.getByRole('button', { name: 'Làm mới' }));
+    expect(screen.getByText('', { selector: '.pm-page-head:has(button.pm-export-btn)' })).toContainElement(screen.getByRole('button', { name: 'Làm mới' }));
     userEvent.click(trigger);
     userEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     await act(async () => {

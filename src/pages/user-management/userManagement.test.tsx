@@ -21,7 +21,7 @@ const role = (over: Partial<Role> = {}): Role => ({
 const catalog = { items: [{ key: 'users:read' }, { key: 'users:write' }, { key: 'roles:read' }] };
 const noUsers = { items: [], total: 0, page: 1, limit: 10 };
 
-function renderModule(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0] = {}) {
+function setupModule(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0] = {}) {
   const fake = fakeApi({ 'GET /users?offset=0&limit=10': () => ({ items: [], offset: 0, limit: 10 }), 'GET /roles': () => ({ items: [role()] }), 'GET /users/abc': () => ({ userId: 'abc', username: 'abc', enabled: true, emailVerified: true }), ...handlers });
   const { element } = renderWithAccess(<ToastProvider><Routes>{userManagementRoutes}<Route path="*" element={null} /></Routes><Where /></ToastProvider>, { permissions, api: fake.api, path });
   render(element);
@@ -30,37 +30,37 @@ function renderModule(path: string, permissions: string[], handlers: Parameters<
 
 describe('module routing and tabs', () => {
   it('redirects /user-management to the first allowed tab', async () => {
-    renderModule('/user-management', ['roles:read']);
+    setupModule('/user-management', ['roles:read']);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/user-management/roles'));
     expect(screen.queryByRole('tab', { name: 'Người dùng' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Vai trò' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('hides the Roles tab without roles:read', async () => {
-    renderModule('/user-management', ['users:read']);
+    setupModule('/user-management', ['users:read']);
     await screen.findByRole('tab', { name: 'Người dùng' });
     expect(screen.queryByRole('tab', { name: 'Vai trò' })).not.toBeInTheDocument();
   });
 
   it('shows 403 when neither tab is allowed', async () => {
-    renderModule('/user-management/users', []);
+    setupModule('/user-management/users', []);
     expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument();
   });
 
   it('redirects legacy routes', async () => {
-    renderModule('/users/abc', ['users:read']);
+    setupModule('/users/abc', ['users:read']);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/user-management/users/abc'));
   });
 
   it('labels the tab panel with the selected tab', async () => {
-    renderModule('/user-management/roles', ['users:read', 'roles:read']);
+    setupModule('/user-management/roles', ['users:read', 'roles:read']);
     const roles = await screen.findByRole('tab', { name: 'Vai trò' });
     const panel = screen.getByRole('tabpanel', { name: 'Vai trò' });
     expect(roles).toHaveAttribute('aria-controls', panel.id);
   });
 
   it('moves between tabs with arrow keys, Home and End', async () => {
-    renderModule('/user-management/users', ['users:read', 'roles:read']);
+    setupModule('/user-management/users', ['users:read', 'roles:read']);
     const users = await screen.findByRole('tab', { name: 'Người dùng' });
     expect(users).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tab', { name: 'Vai trò' })).toHaveAttribute('tabindex', '-1');
@@ -80,7 +80,7 @@ describe('role detail', () => {
 
   it('saves only the diff: one add call and one remove call', async () => {
     const updated = role({ permissionKeys: ['users:write'] });
-    const fake = renderModule('/user-management/roles/editor', base, {
+    const fake = setupModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
@@ -102,7 +102,7 @@ describe('role detail', () => {
   });
 
   it('cancel reverts unsaved changes', async () => {
-    renderModule('/user-management/roles/editor', base, {
+    setupModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
@@ -116,7 +116,7 @@ describe('role detail', () => {
   });
 
   it('shows admin as read-only "Toàn bộ quyền"', async () => {
-    renderModule('/user-management/roles/admin', base, {
+    setupModule('/user-management/roles/admin', base, {
       'GET /roles/admin': () => role({ key: 'admin', name: 'Quản trị viên', kind: 'system', permissionKeys: [] }),
       'GET /permissions': () => catalog,
       'GET /roles/admin/users?page=1&limit=10': () => noUsers,
@@ -130,7 +130,7 @@ describe('role detail', () => {
   });
 
   it('disables delete while the role still has users', async () => {
-    renderModule('/user-management/roles/editor', base, {
+    setupModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role({ userCount: 2 }),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => ({ items: [{ userId: 'u1', assignedAt: '2026-01-01T00:00:00Z', assignedBy: 'x' }], total: 2, page: 1, limit: 10 }),
@@ -141,7 +141,7 @@ describe('role detail', () => {
   });
 
   it('allows delete for an empty custom role and returns to the list', async () => {
-    const fake = renderModule('/user-management/roles/editor', base, {
+    const fake = setupModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
@@ -156,7 +156,7 @@ describe('role detail', () => {
   });
 
   it('read-only users see disabled checkboxes and no save bar', async () => {
-    renderModule('/user-management/roles/editor', ['roles:read', 'permissions:read'], {
+    setupModule('/user-management/roles/editor', ['roles:read', 'permissions:read'], {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
@@ -168,7 +168,7 @@ describe('role detail', () => {
 
   it('maps a business error code to its message', async () => {
     const { ApiError } = await import('../../api/apiClient');
-    renderModule('/user-management/roles/editor', base, {
+    setupModule('/user-management/roles/editor', base, {
       'GET /roles/editor': () => role(),
       'GET /permissions': () => catalog,
       'GET /roles/editor/users?page=1&limit=10': () => noUsers,
@@ -185,7 +185,7 @@ describe('user account actions', () => {
   const account = { userId: 'abc', username: 'abc', email: 'abc@dtx.vn', enabled: true, emailVerified: true };
 
   it('locks the account only after confirmation', async () => {
-    const fake = renderModule('/user-management/users/abc', ['users:read', 'users:write'], {
+    const fake = setupModule('/user-management/users/abc', ['users:read', 'users:write'], {
       'GET /users/abc': () => account,
       'PATCH /users/abc/status': () => ({ ...account, enabled: false }),
     });
@@ -200,7 +200,7 @@ describe('user account actions', () => {
   });
 
   it('hides reset without permission', async () => {
-    renderModule('/user-management/users/abc', ['users:read', 'users:write'], { 'GET /users/abc': () => account });
+    setupModule('/user-management/users/abc', ['users:read', 'users:write'], { 'GET /users/abc': () => account });
     await screen.findByRole('button', { name: 'Vô hiệu hoá tài khoản' });
     expect(screen.queryByRole('button', { name: 'Reset mật khẩu' })).not.toBeInTheDocument();
   });
@@ -208,7 +208,7 @@ describe('user account actions', () => {
   it('confirms reset, copies the password, and clears it on close', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    const view = renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+    const view = setupModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
       'GET /users/abc': () => account,
       'POST /users/abc/password-reset': () => ({ userId: 'abc', temporaryPassword: 'Secret123ABC', sessionsRevoked: true }),
     });
@@ -225,7 +225,7 @@ describe('user account actions', () => {
   });
 
   it('warns when existing sessions could not be signed out', async () => {
-    renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+    setupModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
       'GET /users/abc': () => account,
       'POST /users/abc/password-reset': () => ({ userId: 'abc', temporaryPassword: 'Secret123ABC', sessionsRevoked: false }),
     });
@@ -237,7 +237,7 @@ describe('user account actions', () => {
 
   it('shows a reset error without exposing a password', async () => {
     const { ApiError } = await import('../../api/apiClient');
-    renderModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
+    setupModule('/user-management/users/abc', ['users:read', 'users:reset-password'], {
       'GET /users/abc': () => account,
       'POST /users/abc/password-reset': () => { throw new ApiError({ status: 403, code: 'FORBIDDEN' }); },
     });
@@ -251,7 +251,7 @@ describe('user account actions', () => {
 
 describe('create forms', () => {
   it('shows inline errors and does not call the API for an invalid user', async () => {
-    const fake = renderModule('/user-management/users/new', ['users:read', 'users:write']);
+    const fake = setupModule('/user-management/users/new', ['users:read', 'users:write']);
     userEvent.type(await screen.findByLabelText('Email'), 'sai');
     userEvent.click(screen.getByRole('button', { name: 'Tạo' }));
     expect(screen.getByText('Nhập tên đăng nhập.')).toBeInTheDocument();
@@ -260,7 +260,7 @@ describe('create forms', () => {
   });
 
   it('shows the temporary password after creating a user', async () => {
-    renderModule('/user-management/users/new', ['users:read', 'users:write'], {
+    setupModule('/user-management/users/new', ['users:read', 'users:write'], {
       'POST /users': () => ({ userId: 'abc', temporaryPassword: 'NewSecret123' }),
     });
     userEvent.type(await screen.findByLabelText('Tên đăng nhập'), 'abc');
@@ -274,7 +274,7 @@ describe('create forms', () => {
 
   it('goes to the created account when only the initial password failed', async () => {
     const { ApiError } = await import('../../api/apiClient');
-    renderModule('/user-management/users/new', ['users:read', 'users:write'], {
+    setupModule('/user-management/users/new', ['users:read', 'users:write'], {
       'POST /users': () => { throw new ApiError({ status: 502, code: 'ACCOUNT_CREATED_PASSWORD_FAILED', details: { userId: 'abc' } }); },
     });
     userEvent.type(await screen.findByLabelText('Tên đăng nhập'), 'abc');
@@ -286,7 +286,7 @@ describe('create forms', () => {
 
   it('keeps typing focus in the create-role dialog and flags a duplicate key', async () => {
     const { ApiError } = await import('../../api/apiClient');
-    renderModule('/user-management/roles', ['roles:read', 'roles:write'], {
+    setupModule('/user-management/roles', ['roles:read', 'roles:write'], {
       'POST /roles': () => { throw new ApiError({ status: 409, code: 'ROLE_CONFLICT' }); },
     });
     userEvent.click(await screen.findByRole('link', { name: 'Tạo vai trò' }));
@@ -309,7 +309,7 @@ describe('user list activate/disable', () => {
   const list = () => ({ items: rows, offset: 0, limit: 10 });
 
   it('disables a user from the row menu only after confirmation', async () => {
-    const fake = renderModule('/user-management/users', ['users:read', 'users:write'], {
+    const fake = setupModule('/user-management/users', ['users:read', 'users:write'], {
       'GET /users?offset=0&limit=10': list,
       'PATCH /users/abc/status': () => null,
     });
@@ -323,7 +323,7 @@ describe('user list activate/disable', () => {
   });
 
   it('offers activate for a disabled user and blocks acting on yourself', async () => {
-    renderModule('/user-management/users', ['users:read', 'users:write'], { 'GET /users?offset=0&limit=10': list });
+    setupModule('/user-management/users', ['users:read', 'users:write'], { 'GET /users?offset=0&limit=10': list });
     userEvent.click(await screen.findByRole('button', { name: 'Thao tác cho off' }));
     expect(screen.getByRole('menuitem', { name: 'Kích hoạt' })).toBeEnabled();
     userEvent.click(screen.getByRole('button', { name: 'Thao tác cho myself' }));
@@ -331,7 +331,7 @@ describe('user list activate/disable', () => {
   });
 
   it('filters by status and hides row actions without users:write', async () => {
-    const fake = renderModule('/user-management/users', ['users:read'], {
+    const fake = setupModule('/user-management/users', ['users:read'], {
       'GET /users?offset=0&limit=10': list,
       'GET /users?offset=0&limit=10&enabled=false': () => ({ items: [rows[2]], offset: 0, limit: 10 }),
     });

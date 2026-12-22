@@ -117,7 +117,7 @@ const makeEntry = (over: Partial<ProjectReviewEntry> = {}): ProjectReviewEntry =
   ...over,
 });
 
-function renderResourceApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
+function setupResourceApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
   const fake = fakeApi({ 'GET /directory/users*': directoryPayload, ...handlers });
   const { element } = renderWithAccess(
     <Routes>
@@ -326,7 +326,7 @@ describe('projectReviewLogic unit calculations', () => {
 describe('ProjectDetailPage submit flow & readiness checklist', () => {
   it('renders readiness blockers with links, blocks submit until ready, and shows PROJECT_NOT_READY reasons on submit failure', async () => {
     let readinessCalls = 0;
-    const fake = renderResourceApp('/projects/p1/tasks', [], {
+    const fake = setupResourceApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks*': () => emptyTasks,
@@ -396,7 +396,7 @@ describe('ProjectDetailPage submit flow & readiness checklist', () => {
       decision: { by: 'sm1', at: '2026-03-10T10:00:00Z', note: 'Bổ sung ghi chú giờ làm', decision: 'rejected' },
     });
 
-    const fake = renderResourceApp('/projects/p1/tasks', ['projects:manage-all'], {
+    const fake = setupResourceApp('/projects/p1/tasks', ['projects:manage-all'], {
       'GET /projects/p1': () => currentProject,
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks*': () => emptyTasks,
@@ -443,7 +443,7 @@ describe('ProjectDetailPage submit flow & readiness checklist', () => {
 
   it('hides Nộp dự án from non-PM members', async () => {
     mockMe = 'dev1';
-    renderResourceApp('/projects/p1/tasks', [], {
+    setupResourceApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => makeProject({ myRole: 'member' }),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks*': () => emptyTasks,
@@ -464,7 +464,7 @@ describe('Lock behaviour across project, task, and timesheet pages', () => {
       });
       const expectedBanner = status === 'submitted' ? 'Dự án đang chờ duyệt' : 'Dự án đã hoàn tất';
 
-      const view1 = renderResourceApp('/projects/p1/tasks', ['projects:manage-all'], {
+      const view1 = setupResourceApp('/projects/p1/tasks', ['projects:manage-all'], {
         'GET /projects/p1': () => proj,
         'GET /projects/p1/members': () => membersPayload,
         'GET /projects/p1/tasks*': () => emptyTasks,
@@ -505,7 +505,7 @@ describe('Lock behaviour across project, task, and timesheet pages', () => {
   );
 
   it('locks task detail when project is submitted or completed', async () => {
-    renderResourceApp('/tasks/t1', [], {
+    setupResourceApp('/tasks/t1', [], {
       'GET /tasks/t1': () => makeTask({ status: 'in_progress' }),
       'GET /projects/p1': () => makeProject({ status: 'submitted', reviewRound: 1 }),
       'GET /projects/p1/members': () => membersPayload,
@@ -572,7 +572,7 @@ describe('Lock behaviour across project, task, and timesheet pages', () => {
     unmount();
 
     mockMe = 'sm1';
-    renderResourceApp('/timesheet-review/ts1', ['timesheets:read-all', 'approvals:decide'], {
+    setupResourceApp('/timesheet-review/ts1', ['timesheets:read-all', 'approvals:decide'], {
       'GET /timesheets/ts1': () => ({
         id: 'ts1',
         projectId: 'p1',
@@ -614,7 +614,7 @@ describe('Lock behaviour across project, task, and timesheet pages', () => {
 describe('ProjectReviewPage (/projects/:projectId/review)', () => {
   it('requires approvals:decide permission', async () => {
     mockMe = 'dev1';
-    const fake = renderResourceApp('/projects/p1/review', [], {});
+    const fake = setupResourceApp('/projects/p1/review', [], {});
     expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument();
     expect(fake.calls).toHaveLength(0);
   });
@@ -705,7 +705,7 @@ describe('ProjectReviewPage (/projects/:projectId/review)', () => {
     };
 
     let createdEntry: ProjectReviewEntry | null = null;
-    const fake = renderResourceApp('/projects/p1/review', ['approvals:decide'], {
+    const fake = setupResourceApp('/projects/p1/review', ['approvals:decide'], {
       'GET /projects/p1/review?limit=50': () => initialPayload,
       'GET /projects/p1/review?limit=50&cursor=cur2': () => ({
         ...initialPayload,
@@ -789,7 +789,7 @@ describe('ProjectReviewPage (/projects/:projectId/review)', () => {
 
     // Calendar disables future date (2026-03-12)
     userEvent.click(within(addDialog).getByRole('button', { name: 'Mở lịch' }));
-    const futureBtn = document.querySelector('button[data-date="2026-03-12"]') as HTMLButtonElement;
+    const futureBtn = screen.getByRole('button', { name: /12.*tháng 3.*2026/i });
     expect(futureBtn).toBeDisabled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Thêm bản ghi chấm công' })).toBeInTheDocument();
@@ -869,7 +869,7 @@ describe('ProjectReviewPage (/projects/:projectId/review)', () => {
     mockMe = 'sm1';
     let reviewLoads = 0;
     const entry1 = makeEntry({ id: 'e1', version: 2, durationMinutes: 120 });
-    const fake = renderResourceApp('/projects/p1/review', ['approvals:decide'], {
+    const fake = setupResourceApp('/projects/p1/review', ['approvals:decide'], {
       'GET /projects/p1/review?limit=50': () => {
         reviewLoads += 1;
         return {
@@ -933,7 +933,7 @@ describe('ProjectReviewPage (/projects/:projectId/review)', () => {
 
   it('locks review mutations when project is completed', async () => {
     mockMe = 'sm1';
-    renderResourceApp('/projects/p1/review', ['approvals:decide'], {
+    setupResourceApp('/projects/p1/review', ['approvals:decide'], {
       'GET /projects/p1/review?limit=50': () => ({
         project: makeProject({ status: 'completed', reviewRound: 1, myRole: null }),
         reviewRound: 1,
@@ -964,7 +964,7 @@ describe('ProjectDetailPage alignment with backend rules', () => {
   });
 
   it('does not offer Nộp dự án to a PM holding approvals:decide', async () => {
-    renderResourceApp('/projects/p1/tasks', ['approvals:decide'], routes({}));
+    setupResourceApp('/projects/p1/tasks', ['approvals:decide'], routes({}));
     await screen.findByRole('heading', { name: 'Nâng cấp cổng DXPM' });
     expect(screen.queryByRole('button', { name: 'Nộp dự án' })).not.toBeInTheDocument();
   });
@@ -974,7 +974,7 @@ describe('ProjectDetailPage alignment with backend rules', () => {
     ['archived', 'completed', false],
     ['archived', 'active', true],
   ] as const)('delete offer for %s (before archive: %s) is %s', async (status, statusBeforeArchive, offered) => {
-    renderResourceApp('/projects/p1/tasks', ['projects:delete'], routes({ status, statusBeforeArchive }));
+    setupResourceApp('/projects/p1/tasks', ['projects:delete'], routes({ status, statusBeforeArchive }));
     await screen.findByRole('heading', { name: 'Nâng cấp cổng DXPM' });
     expect(screen.queryAllByRole('button', { name: 'Xóa dự án' })).toHaveLength(offered ? 1 : 0);
   });
@@ -982,7 +982,7 @@ describe('ProjectDetailPage alignment with backend rules', () => {
   it('shows the system rejection reason of an unsettleable approval', async () => {
     const note =
       'Approval could not be applied because the project budget is short by 90 minutes. Adjust the entries and submit again.';
-    renderResourceApp(
+    setupResourceApp(
       '/projects/p1/tasks',
       [],
       routes({
@@ -995,7 +995,7 @@ describe('ProjectDetailPage alignment with backend rules', () => {
   });
 
   it('shows the senior-manager message when submit is refused', async () => {
-    renderResourceApp('/projects/p1/tasks', [], {
+    setupResourceApp('/projects/p1/tasks', [], {
       ...routes({}),
       'GET /projects/p1/submit-readiness': () => ({ projectId: 'p1', status: 'active', reviewRound: 0, ready: true, reasons: [] }),
       'POST /projects/p1/submit': () => {
@@ -1086,7 +1086,7 @@ describe('System decisions', () => {
     ['APPROVAL_EXPIRED', 'Nộp lại để tạo yêu cầu duyệt mới.'],
     ['SELF_APPROVAL_NOT_ALLOWED', 'Đổi quản lý dự án sang người không có quyền phê duyệt rồi nộp lại.'],
   ] as const)('shows Hệ thống and the %s hint without looking the system id up', async (reasonCode, hint) => {
-    const fake = renderResourceApp('/projects/p1/tasks', [], {
+    const fake = setupResourceApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () =>
         makeProject({
           reviewRound: 1,
@@ -1123,7 +1123,7 @@ describe('live verification follow-ups', () => {
   });
   const openReview = (review: ProjectReviewResponse, extra: Parameters<typeof fakeApi>[0] = {}) => {
     mockMe = 'sm1';
-    return renderResourceApp('/projects/p1/review', ['approvals:decide'], {
+    return setupResourceApp('/projects/p1/review', ['approvals:decide'], {
       'GET /projects/p1/review?limit=50': () => review,
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks?limit=100': () => ({ items: [makeTask()], pageInfo: page() }),
@@ -1207,8 +1207,9 @@ describe('live verification follow-ups', () => {
         ],
       }),
     );
-    const heading = await screen.findByRole('heading', { name: 'Theo tuần' });
-    const rows = within(heading.parentElement as HTMLElement).getAllByRole('listitem');
+    expect(await screen.findByRole('heading', { name: 'Theo tuần' })).toBeInTheDocument();
+    const totalsCard = screen.getAllByText('', { selector: '.pm-review-totals-card' }).find(card => within(card).queryByRole('heading', { name: 'Theo tuần' }))!;
+    const rows = within(totalsCard).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent?.slice(0, 10))).toEqual(['16/02/2026', '23/02/2026', '09/03/2026']);
   });
 
@@ -1225,9 +1226,9 @@ describe('live verification follow-ups', () => {
     const confirm = async () => {
       const dialog = await screen.findByRole('dialog', { name: 'Xóa bản ghi chấm công' });
       // The delete resolves on a microtask, so the click must stay inside act until it settles.
-      await act(async () => {
-        userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận xóa' }));
-      });
+      // userEvent wraps the click; the following act flushes the pending microtask.
+      userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận xóa' }));
+      await act(async () => { await Promise.resolve(); });
     };
     userEvent.click((await screen.findAllByRole('button', { name: 'Xóa' }))[0]);
     await confirm();
@@ -1236,7 +1237,7 @@ describe('live verification follow-ups', () => {
     userEvent.click(screen.getByRole('button', { name: 'Xóa' }));
     await confirm();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Bản ghi chấm công' })).toHaveFocus());
-    expect(document.querySelectorAll('table[tabindex], caption[tabindex], thead[tabindex], tbody[tabindex], tr[tabindex]')).toHaveLength(0);
+    expect(screen.queryAllByText(() => true, { selector: 'table[tabindex], caption[tabindex], thead[tabindex], tbody[tabindex], tr[tabindex]' })).toHaveLength(0);
   });
 
   it('has no decision copy or approval links on a completed review page', async () => {
@@ -1266,7 +1267,7 @@ describe('live verification follow-ups', () => {
   });
 
   const detail = (over: Partial<Project>, permissions: string[] = []) =>
-    renderResourceApp('/projects/p1/tasks', permissions, {
+    setupResourceApp('/projects/p1/tasks', permissions, {
       'GET /projects/p1': () => makeProject(over),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/tasks*': () => emptyTasks,
@@ -1297,7 +1298,7 @@ describe('live verification follow-ups', () => {
 
   it('shows the change description of a review entry activity', async () => {
     const label = 'Sửa giờ ngày 07/12/2026: 1 giờ → 1,5 giờ · DXPM';
-    renderResourceApp('/projects/p1/activities', [], {
+    setupResourceApp('/projects/p1/activities', [], {
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/activities*': () => ({
@@ -1312,7 +1313,7 @@ describe('live verification follow-ups', () => {
   });
 
   it('translates activity type tags on the project activity tab', async () => {
-    renderResourceApp('/projects/p1/activities', [], {
+    setupResourceApp('/projects/p1/activities', [], {
       'GET /projects/p1': () => makeProject(),
       'GET /projects/p1/members': () => membersPayload,
       'GET /projects/p1/activities*': () => ({

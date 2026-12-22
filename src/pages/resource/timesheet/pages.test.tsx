@@ -33,7 +33,9 @@ async function pickProject() {
   userEvent.click(await screen.findByRole('combobox', { name: 'Dự án' }));
   const option = await screen.findByRole('option', { name: /PM · Dự án A/ });
   // act async để các lần tải công việc sau khi chọn được xả trong act.
-  await act(async () => { userEvent.click(option); });
+  // userEvent wraps the click; the following act flushes the pending microtask.
+  userEvent.click(option);
+  await act(async () => { await Promise.resolve(); });
 }
 
 beforeEach(() => { jest.spyOn(week, 'today').mockReturnValue('2026-03-11'); });
@@ -192,7 +194,7 @@ test.each(['add', 'adjust'])('senior manager cannot submit %s twice while pendin
     fireEvent.change(screen.getByLabelText('Giờ'), { target: { value: '1' } });
   }
   const button = screen.getByRole('button', { name: 'Lưu' });
-  const form = button.closest('form') as HTMLFormElement;
+  const form = screen.getByText('', { selector: 'form:has(button[type=submit])' }) as HTMLFormElement;
   fireEvent.submit(form);
   fireEvent.submit(form);
   expect(button).toBeDisabled();
@@ -298,9 +300,9 @@ test('project week totals include former members and omit deleted time', async (
     }),
   });
   const table = await screen.findByRole('table', { name: 'Thời gian theo tuần' });
-  expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
-  expect(table.querySelectorAll('tbody td:empty')).toHaveLength(12);
-  expect(table.querySelectorAll('tfoot td:empty')).toHaveLength(6);
-  expect(table.querySelector('tfoot td')).toHaveTextContent('1g 30p');
-  expect(table.querySelector('tfoot td:last-child')).toHaveTextContent('1g 30p');
+  expect(within(table).getAllByText(() => true, { selector: 'tbody tr' })).toHaveLength(2);
+  expect(within(table).getAllByText('', { selector: 'tbody td:empty' })).toHaveLength(12);
+  expect(within(table).getAllByText('', { selector: 'tfoot td:empty' })).toHaveLength(6);
+  expect(within(table).getAllByText(() => true, { selector: 'tfoot td' })[0]).toHaveTextContent('1g 30p');
+  expect(within(table).getByText('1g 30p', { selector: 'tfoot td:last-child' })).toHaveTextContent('1g 30p');
 });

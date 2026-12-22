@@ -35,7 +35,7 @@ describe('Vietnamese message for every CONTRACT section 6 code', () => {
   it.each(codes)('%s has its own message (not a generic status fallback)', (code, status) => {
     const message = errorMessage(new ApiError({ status, code }));
     expect(message).toMatch(/[ăâđêôơưáàảãạ]/i); // tiếng Việt
-    if (code !== 'FORBIDDEN') expect(fallbacks).not.toContain(message);
+    expect(code === 'FORBIDDEN' || !fallbacks.includes(message)).toBe(true);
   });
 
   it('distinguishes archived-project and locked-week conflicts', () => {

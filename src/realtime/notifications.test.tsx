@@ -151,3 +151,33 @@ it('maps task.due_soon label, warning tone, localized content, and task detail l
   expect(screen.getByText('PRJ-12 “Hoàn thiện API” is due in 2 days (Dec 15)')).toBeInTheDocument();
   expect(screen.getAllByText('Task due soon').length).toBeGreaterThanOrEqual(2);
 });
+
+it('maps user and workflow notification links to their detail routes', async () => {
+  const userItem: NotificationRecord = {
+    ...item,
+    id: 'n-user',
+    template: 'user.status_drift_detected',
+    title: 'Account status drift detected',
+    body: 'Account Alex has a status mismatch.',
+    link: { type: 'user', id: 'u-1' },
+  };
+  const workflowItem: NotificationRecord = {
+    ...item,
+    id: 'n-wf',
+    template: 'workflow.completed',
+    title: 'Offboarding completed',
+    body: 'Offboarding completed for Alex',
+    link: { type: 'workflow', id: 'wf-1' },
+  };
+
+  expect(notificationPath(userItem)).toBe('/user-management/users/u-1');
+  expect(notificationPath({ ...userItem, link: { type: 'user', id: 'a/b' } })).toBe('/user-management/users/a%2Fb');
+  expect(notificationPath(workflowItem)).toBe('/workflows/wf-1');
+
+  const fake = fakeApi({
+    'GET /notifications?limit=10': () => ({ items: [userItem, workflowItem], pageInfo: {} }),
+  });
+  render(renderWithAccess(<NotificationsPage />, { permissions: [], api: fake.api, path: '/notifications' }).element);
+  expect(await screen.findByRole('link', { name: /Account Alex has a status mismatch/ })).toHaveAttribute('href', '/user-management/users/u-1');
+  expect(screen.getByRole('link', { name: /Offboarding completed for Alex/ })).toHaveAttribute('href', '/workflows/wf-1');
+});

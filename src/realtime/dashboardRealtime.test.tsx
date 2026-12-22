@@ -168,12 +168,12 @@ describe('dashboard realtime over Centrifugo', () => {
     const bus = createDashboardRealtimeBus(200);
     let meCalls = 0;
     let companyCalls = 0;
-    let parentRenders = 0;
-    let siblingRenders = 0;
-    let affectedRenders = 0;
+    let parentCount = 0;
+    let siblingCount = 0;
+    let affectedCount = 0;
 
     function AffectedWidget() {
-      affectedRenders += 1;
+      affectedCount += 1;
       const scopes = useMemo<DashboardScope[]>(() => ['me'], []);
       const load = useCallback(async () => ({ value: `me-${++meCalls}` }), []);
       const { containerRef, data } = useDashboardWidget({ load, scopes });
@@ -185,7 +185,7 @@ describe('dashboard realtime over Centrifugo', () => {
     }
 
     function UnaffectedSibling() {
-      siblingRenders += 1;
+      siblingCount += 1;
       const scopes = useMemo<DashboardScope[]>(() => ['company'], []);
       const load = useCallback(async () => ({ value: `company-${++companyCalls}` }), []);
       const { containerRef, data } = useDashboardWidget({ load, scopes });
@@ -197,7 +197,7 @@ describe('dashboard realtime over Centrifugo', () => {
     }
 
     function Parent() {
-      parentRenders += 1;
+      parentCount += 1;
       const mountedRef = useRef(true);
       void mountedRef;
       return (
@@ -221,9 +221,9 @@ describe('dashboard realtime over Centrifugo', () => {
 
     expect(screen.getByTestId('affected')).toHaveTextContent('me-1');
     expect(screen.getByTestId('sibling')).toHaveTextContent('company-1');
-    const baselineParentRenders = parentRenders;
-    const baselineSiblingRenders = siblingRenders;
-    const baselineAffectedRenders = affectedRenders;
+    const baselineParentCount = parentCount;
+    const baselineSiblingCount = siblingCount;
+    const baselineAffectedCount = affectedCount;
 
     // 20 rapid signals for 'me' and 'project:x'
     act(() => {
@@ -241,10 +241,10 @@ describe('dashboard realtime over Centrifugo', () => {
     expect(meCalls).toBe(2);
     expect(companyCalls).toBe(1);
     expect(screen.getByTestId('affected')).toHaveTextContent('me-2');
-    expect(parentRenders).toBe(baselineParentRenders);
-    expect(siblingRenders).toBe(baselineSiblingRenders);
+    expect(parentCount).toBe(baselineParentCount);
+    expect(siblingCount).toBe(baselineSiblingCount);
     // Only the affected widget re-rendered for refetching + resolved data (not 20x!)
-    expect(affectedRenders - baselineAffectedRenders).toBeLessThanOrEqual(2);
+    expect(affectedCount - baselineAffectedCount).toBeLessThanOrEqual(2);
 
     bus.dispose();
   });

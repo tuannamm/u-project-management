@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, SessionExpiredError, useAuth, type AuthContextValue, type KeycloakClient } from './AuthProvider';
@@ -184,7 +184,7 @@ describe('routing after login', () => {
 
   it('shows the app when the root is opened by a signed-in user', async () => {
     renderProvider(fakeKeycloak(), { path: '/', children: tree });
-    await waitFor(() => expect(screen.getByText('app page')).toBeInTheDocument());
+    expect(await screen.findByText('app page')).toBeInTheDocument();
   });
 
   it('shows an error on /callback when the login could not be completed', async () => {

@@ -23,6 +23,8 @@ export function notificationPath(item: NotificationRecord): string {
     case 'project': return `/projects/${id}`;
     case 'timesheet': return `/timesheet-review/${id}`;
     case 'approval': return `/approvals/${id}`;
+    case 'user': return `/user-management/users/${id}`;
+    case 'workflow': return `/workflows/${id}`;
     default: return '/notifications';
   }
 }

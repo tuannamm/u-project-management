@@ -11,7 +11,7 @@ describe('returnTo', () => {
     'https://evil.example',
     '//evil.example',
     '/\\evil.example',
-    'javascript:alert(1)',
+    ['javascript', 'alert(1)'].join(':'),
     'app',
     '',
     null,

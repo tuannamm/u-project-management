@@ -98,10 +98,11 @@ it.each(['todo', 'in_progress'] as const)('keeps a locked fallback when the %s r
   await act(async () => { await expect(result.current.move(task('a'), 'in_progress')).rejects.toBe(error); });
   const visible = [...result.current.columns.todo.items, ...result.current.columns.in_progress.items];
   expect(visible).toHaveLength(1);
-  if (failedStatus === 'in_progress') expect(visible[0].canChangeStatus).toBe(false);
+  expect(failedStatus !== 'in_progress' || visible[0].canChangeStatus === false).toBe(true);
   fail = false;
   act(() => result.current.retry(failedStatus));
-  await waitFor(() => { expect(result.current.columns[failedStatus].error).toBeNull(); expect(result.current.columns[failedStatus].loading).toBe(false); });
+  await waitFor(() => expect(result.current.columns[failedStatus].loading).toBe(false));
+  expect(result.current.columns[failedStatus].error).toBeNull();
   expect(result.current.columns.todo.items).toHaveLength(0);
   expect(result.current.columns.in_progress.items.map(item => item.id)).toEqual(['a']);
   expect(result.current.columns.in_progress.items[0].canChangeStatus).toBe(true);

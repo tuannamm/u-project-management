@@ -32,7 +32,7 @@ async function pickType(dialog: HTMLElement) {
   userEvent.click(await within(dialog).findByRole('option', { name: 'Lỗi' }));
 }
 
-function renderApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
+function setupApp(path: string, permissions: string[], handlers: Parameters<typeof fakeApi>[0]) {
   const taskTypes = () => ({ items: [{ id: 'ty1', code: 'BUG', name: 'Lỗi', color: 'err', icon: 'alert', active: true, description: null, version: 1 }] });
   const fake = fakeApi({ 'GET /directory/users*': directory, 'GET /task-types': taskTypes, ...handlers });
   const { element } = renderWithAccess(<Routes>{resourceRoutes}<Route path="*" element={null} /></Routes>, { permissions, api: fake.api, path });
@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe('idempotency key on create forms', () => {
   it('reuses the key when retrying after an error and renews it after success', async () => {
-    const fake = renderApp('/projects/p1/tasks', [], {
+    const fake = setupApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => project(),
       'GET /projects/p1/members': () => members,
       'GET /projects/p1/tasks*': emptyTaskPage,
@@ -95,7 +95,7 @@ describe('idempotency key on create forms', () => {
 
 describe('IDEMPOTENCY_KEY_USED', () => {
   it('uses a fresh key on the next attempt', async () => {
-    const fake = renderApp('/projects/p1/tasks', [], {
+    const fake = setupApp('/projects/p1/tasks', [], {
       'GET /projects/p1': () => project(),
       'GET /projects/p1/members': () => members,
       'GET /projects/p1/tasks*': emptyTaskPage,
@@ -129,7 +129,7 @@ describe('task detail: legal status buttons', () => {
   });
 
   it('offers only the next states for a member (no reopen of a done task)', async () => {
-    renderApp('/tasks/t1', [], handlers(task({ status: 'in_progress' }), project()));
+    setupApp('/tasks/t1', [], handlers(task({ status: 'in_progress' }), project()));
     const group = await screen.findByRole('group', { name: 'Chuyển trạng thái' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Đưa về Cần làm',
@@ -138,7 +138,7 @@ describe('task detail: legal status buttons', () => {
   });
 
   it('hides all status buttons on a done task for a plain member', async () => {
-    const view = renderApp('/tasks/t1', [], handlers(task({ status: 'done' }), project()));
+    const view = setupApp('/tasks/t1', [], handlers(task({ status: 'done' }), project()));
     await screen.findByRole('heading', { name: 'Làm việc' });
     expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
     expect(view.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
@@ -146,19 +146,19 @@ describe('task detail: legal status buttons', () => {
 
   it('hides manual status buttons on done and in_review tasks even for the project manager', async () => {
     mockMe = 'boss';
-    const doneView = renderApp('/tasks/t1', [], handlers(task({ status: 'done' }), project({ myRole: 'manager' })));
+    const doneView = setupApp('/tasks/t1', [], handlers(task({ status: 'done' }), project({ myRole: 'manager' })));
     await screen.findByRole('heading', { name: 'Làm việc' });
     expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
     expect(doneView.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
 
-    renderApp('/tasks/t1', [], handlers(task({ status: 'in_review' }), project({ myRole: 'manager' })));
+    setupApp('/tasks/t1', [], handlers(task({ status: 'in_review' }), project({ myRole: 'manager' })));
     expect(await screen.findByText('Đang chờ phê duyệt')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
   });
 
   it('sends the version when changing task status', async () => {
     mockMe = 'boss';
-    const view = renderApp('/tasks/t1', [], {
+    const view = setupApp('/tasks/t1', [], {
       ...handlers(task({ status: 'todo' }), project({ myRole: 'manager' })),
       'POST /tasks/t1/status': () => task({ status: 'in_progress', version: 4 }),
     });
@@ -172,13 +172,13 @@ describe('task detail: legal status buttons', () => {
   });
 
   it('lets a member take an unassigned task but not pick another assignee', async () => {
-    renderApp('/tasks/t1', [], handlers(task({ assigneeId: null, reporterId: 'x' }), project()));
+    setupApp('/tasks/t1', [], handlers(task({ assigneeId: null, reporterId: 'x' }), project()));
     expect(await screen.findByRole('button', { name: 'Nhận việc này' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Giao cho')).not.toBeInTheDocument();
   });
 
   it('is read-only on an archived project', async () => {
-    renderApp('/tasks/t1', [], handlers(task(), project({ status: 'archived' })));
+    setupApp('/tasks/t1', [], handlers(task(), project({ status: 'archived' })));
     await screen.findByText('Dự án đã lưu trữ nên công việc chỉ xem được.');
     expect(screen.queryByRole('group', { name: 'Chuyển trạng thái' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sửa công việc' })).not.toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('remove member requires a reassignee', () => {
 
   it('retries with reassignTo after MEMBER_HAS_TASKS and blocks submit until one is chosen', async () => {
     const removeCalls: unknown[] = [];
-    renderApp('/projects/p1/members', [], {
+    setupApp('/projects/p1/members', [], {
       ...base,
       'POST /projects/p1/members/bob/remove': (body) => {
         removeCalls.push(body);
@@ -219,7 +219,7 @@ describe('remove member requires a reassignee', () => {
   });
 
   it('never offers removal of the manager, nor to a plain member', async () => {
-    renderApp('/projects/p1/members', [], { ...base, 'GET /projects/p1': () => project({ myRole: 'member' }) });
+    setupApp('/projects/p1/members', [], { ...base, 'GET /projects/p1': () => project({ myRole: 'member' }) });
     await screen.findByRole('table');
     expect(screen.queryByRole('button', { name: /Gỡ/ })).not.toBeInTheDocument();
   });
@@ -230,7 +230,7 @@ describe('project tabs and actions by permission', () => {
   const common = { 'GET /projects/p1/members': () => members, ...tasksEmpty };
 
   it('shows the time tab only for the PM, read-all or timesheets:read-all', async () => {
-    const view = renderApp('/projects/p1', [], { ...common, 'GET /projects/p1': () => project({ myRole: 'member' }) });
+    const view = setupApp('/projects/p1', [], { ...common, 'GET /projects/p1': () => project({ myRole: 'member' }) });
     await screen.findByRole('tab', { name: 'Công việc' });
     expect(screen.queryByRole('tab', { name: 'Chấm công' })).not.toBeInTheDocument();
     expect(view.calls.length).toBeGreaterThan(0);
@@ -242,37 +242,37 @@ describe('project tabs and actions by permission', () => {
     ['projects:read-all', ['projects:read-all'], null],
     ['timesheets:read-all', ['timesheets:read-all'], null],
   ])('shows the time tab for %s', async (_name, permissions, myRole) => {
-    renderApp('/projects/p1', permissions, { ...common, 'GET /projects/p1': () => project({ myRole }) });
+    setupApp('/projects/p1', permissions, { ...common, 'GET /projects/p1': () => project({ myRole }) });
     expect(await screen.findByRole('tab', { name: 'Chấm công' })).toBeInTheDocument();
   });
 
   it('shows archive/restore only to manage-all and delete only to projects:delete on archived projects', async () => {
-    renderApp('/projects/p1', ['projects:manage-all'], { ...common, 'GET /projects/p1': () => project({ status: 'archived' }) });
+    setupApp('/projects/p1', ['projects:manage-all'], { ...common, 'GET /projects/p1': () => project({ status: 'archived' }) });
     expect(await screen.findByRole('button', { name: 'Khôi phục' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xóa dự án' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sửa dự án' })).not.toBeInTheDocument();
   });
 
   it('treats projects:manage-all as permission to see project time', async () => {
-    renderApp('/projects/p1', ['projects:manage-all'], { ...common, 'GET /projects/p1': () => project({ myRole: null }) });
+    setupApp('/projects/p1', ['projects:manage-all'], { ...common, 'GET /projects/p1': () => project({ myRole: null }) });
     expect(await screen.findByRole('tab', { name: 'Chấm công' })).toBeInTheDocument();
   });
 
   it('shows delete to projects:delete only when archived', async () => {
-    renderApp('/projects/p1', ['projects:delete'], { ...common, 'GET /projects/p1': () => project({ status: 'archived' }) });
+    setupApp('/projects/p1', ['projects:delete'], { ...common, 'GET /projects/p1': () => project({ status: 'archived' }) });
     expect(await screen.findByRole('button', { name: 'Xóa dự án' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu trữ' })).not.toBeInTheDocument();
   });
 
   it('gives a plain member no admin actions', async () => {
-    renderApp('/projects/p1', [], { ...common, 'GET /projects/p1': () => project() });
+    setupApp('/projects/p1', [], { ...common, 'GET /projects/p1': () => project() });
     await screen.findByRole('tab', { name: 'Công việc' });
     expect(screen.queryByRole('group', { name: 'Thao tác dự án' })).not.toBeInTheDocument();
   });
 
   it('navigates to project list after delete without refetching the deleted project', async () => {
     let deleted = false;
-    const view = renderApp('/projects/p1/tasks', ['projects:delete'], {
+    const view = setupApp('/projects/p1/tasks', ['projects:delete'], {
       'GET /projects/p1': () => {
         if (deleted) throw new ApiError({ status: 404, code: 'PROJECT_NOT_FOUND' });
         return project({ status: 'archived' });
@@ -308,7 +308,7 @@ describe('task detail: delete without refetch', () => {
   it('navigates to project tasks after delete without refetching the deleted task', async () => {
     mockMe = 'boss';
     let deleted = false;
-    const view = renderApp('/tasks/t1', [], {
+    const view = setupApp('/tasks/t1', [], {
       'GET /tasks/t1': () => {
         if (deleted) throw new ApiError({ status: 404, code: 'TASK_NOT_FOUND' });
         return task();

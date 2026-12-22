@@ -286,7 +286,7 @@ describe('TaskComments', () => {
       const view = renderComments({
         'GET /tasks/t1/comments*': () => ({ items: [], pageInfo: { limit: 50, hasNext: false, nextCursor: null } }),
         'POST /tasks/t1/comments': (body) => {
-          if (failAdd) throw new ApiError({ status: 503, code: 'DEPENDENCY_UNAVAILABLE' });
+          if (failAdd) throw new ApiError({ status: 503, code: 'WRITE_CONTENTION' });
           const text = (body as { body: string }).body;
           return makeComment({ id: `c-new-${++nextSeq}`, body: text, version: 1 });
         },
@@ -302,6 +302,7 @@ describe('TaskComments', () => {
 
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(input).toHaveValue('   Nội dung mới   ');
+      expect(view.calls.filter((c) => c.route === 'POST /tasks/t1/comments')).toHaveLength(1);
 
       failAdd = false;
       userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
